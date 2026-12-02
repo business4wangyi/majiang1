@@ -71,6 +71,11 @@
 - 状态：强制
 - 验证方式：提交抽查路径是否入库；运行时态是否被 `.superpowers/.gitignore` 拦住
 
+9. 需求：必须人工场景的判定、清单与留痕（自动化不得冒充人工结论）
+- 规则：docs/standards/testing/manual-acceptance.md（docs/standards/testing/quality.md 第 7 节强制配套）
+- 状态：强制
+- 验证方式：人工验收按 MJ-MAN-* 清单执行并按该文第 4 节模板留痕；Agent 不得自批人工项
+
 ## 迭代节奏
 - 新需求进入前：先补映射，再开始实现。
 - 每日扫描后：将中高优先级问题回写到本文件。
@@ -81,3 +86,4 @@
 - 2026-11-25：提交规则新增「提交后必须推送」，同步更新 `commit-policy.md` 与 `git-mcp-automation.md`。
 - 2026-11-14：对齐 quantification 定封顶模型；落地触发表、E0 沟通/提交、delivery-flow 与 Web UI 脊骨；明确不引入 OpenSpec。
 - 2026-11-20：强制 `docs/superpowers/{specs,plans}` 与可管理 `.superpowers` 产物入库；运行时态仍忽略。
+- 2026-12-02：新增 `docs/standards/testing/manual-acceptance.md` 人工验收规则（映射关系第 9 条），补登记批次 2 遗留项。

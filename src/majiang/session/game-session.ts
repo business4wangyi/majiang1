@@ -58,6 +58,8 @@ export interface GameSessionOptions {
 export interface SessionActionInput {
   id: string;
   tileIndex?: number;
+  /** 仅 id='chi'：吃法下标（0 起），对应快照 chi 动作 chiCombinations 的顺序；多组时必填，单组可省略 */
+  chiCombinationIndex?: number;
 }
 
 export class SessionActionError extends Error {
@@ -193,7 +195,7 @@ export class GameSession {
     }
 
     if (this.game.state === GameState.WAITING_ACTION) {
-      await this.applyHumanResponse(action.id);
+      await this.applyHumanResponse(action);
     } else if (action.id === 'discard') {
       await this.applyHumanDiscard(action.tileIndex);
     } else if (action.id === 'hu') {
@@ -322,7 +324,8 @@ export class GameSession {
     await this.advanceAiUntilHumanOrEnd();
   }
 
-  private async applyHumanResponse(actionId: string): Promise<void> {
+  private async applyHumanResponse(action: SessionActionInput): Promise<void> {
+    const actionId = action.id;
     const pending = this.game.pendingAction;
     if (!pending || !pending.tile) {
       throw new SessionActionError('no pending response');
@@ -334,12 +337,42 @@ export class GameSession {
     }
 
     const tile = pending.tile;
-    this.clearResponseWindow();
+
+    // 失败原子性：先校验再执行，响应窗只在动作成功后关闭；失败时手牌/响应窗零脏写
+    let chiCombinationIndex: number | undefined;
+    if (enumAction === PlayerAction.CHI) {
+      const combinations = RuleEngine.findChiCombinations(human.handTiles, tile);
+      if (combinations.length === 0) {
+        throw new SessionActionError('chi not available');
+      }
+      if (action.chiCombinationIndex !== undefined) {
+        if (
+          !Number.isInteger(action.chiCombinationIndex) ||
+          action.chiCombinationIndex < 0 ||
+          action.chiCombinationIndex >= combinations.length
+        ) {
+          throw new SessionActionError(
+            `invalid chiCombinationIndex: ${String(action.chiCombinationIndex)} (combinations=${combinations.length})`
+          );
+        }
+        chiCombinationIndex = action.chiCombinationIndex;
+      } else if (combinations.length > 1) {
+        throw new SessionActionError(
+          `chi combination selection required: ${combinations.length} combinations available`
+        );
+      } else {
+        chiCombinationIndex = 0;
+      }
+    }
+    if (enumAction === PlayerAction.HU && !RuleEngine.canHu(human, tile)) {
+      throw new SessionActionError('hu not available');
+    }
 
     if (enumAction === PlayerAction.PASS) {
       await this.withHumanAutoPass(async () => {
         await this.handler.checkOtherPlayersResponse(tile);
       });
+      this.clearResponseWindow();
       if (this.handler.checkGameEnd() || this.game.getRemainingTiles() <= 0) {
         this.game.setState(GameState.ENDED);
         this.markWinnerStats();
@@ -357,6 +390,7 @@ export class GameSession {
 
     if (enumAction === PlayerAction.HU) {
       this.handler.handlePlayerHu(human, tile);
+      this.clearResponseWindow();
       this.markWinnerStats();
       return;
     }
@@ -364,6 +398,7 @@ export class GameSession {
     if (enumAction === PlayerAction.PENG) {
       const ok = await this.handler.handlePeng(human, tile);
       if (!ok) throw new SessionActionError('peng failed');
+      this.clearResponseWindow();
       this.game.setState(GameState.PLAYING);
       return;
     }
@@ -371,13 +406,15 @@ export class GameSession {
     if (enumAction === PlayerAction.GANG) {
       const ok = await this.handler.handleGang(human, tile);
       if (!ok) throw new SessionActionError('gang failed');
+      this.clearResponseWindow();
       this.game.setState(GameState.PLAYING);
       return;
     }
 
     if (enumAction === PlayerAction.CHI) {
-      const ok = await this.handler.handleChi(human, tile);
+      const ok = await this.handler.handleChi(human, tile, chiCombinationIndex);
       if (!ok) throw new SessionActionError('chi failed');
+      this.clearResponseWindow();
       this.game.setState(GameState.PLAYING);
       return;
     }
@@ -768,7 +805,7 @@ export class GameSession {
 
   /**
    * 固定响应窗：北家打出 5万，人类为下家且手握 4万+6万 → 能吃。
-   * 须清掉 3/7 万，否则 findChiCombinations 多组会走 CLI 选组并在 API 超时失败。
+   * 清掉 3/7 万保证唯一组合，守单组无选择路径；多组吃由 chiCombinationIndex 选组（见多组吃回归）。
    */
   private installChiReadyFixture(): void {
     const players = this.game.getAllPlayers();

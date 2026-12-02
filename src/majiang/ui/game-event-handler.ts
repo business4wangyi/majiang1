@@ -837,7 +837,11 @@ export class GameEventHandler {
    * @param tile 要吃的牌
    * @returns 是否成功吃牌
    */
-  public async handleChi(player: Player, tile: Tile): Promise<boolean> {
+  public async handleChi(
+    player: Player,
+    tile: Tile,
+    selectedCombinationIndex?: number
+  ): Promise<boolean> {
     // 使用 RuleEngine 检查玩家是否可以吃
     if (!RuleEngine.canChi(player, tile)) {
       displayManager.printError(`${player.name} 不能吃 ${tile.toString()}`);
@@ -853,8 +857,19 @@ export class GameEventHandler {
 
     let selectedCombination: Tile[];
 
-    // 仅一种组合时直接吃（API/夹具无需额外 payload）；多种仍交互选
-    if (possibleCombinations.length === 1) {
+    // 会话/API 已明确选组时直接采用（组合来自 RuleEngine 计算，不自造判定）
+    if (selectedCombinationIndex !== undefined) {
+      if (
+        !Number.isInteger(selectedCombinationIndex) ||
+        selectedCombinationIndex < 0 ||
+        selectedCombinationIndex >= possibleCombinations.length
+      ) {
+        displayManager.printError("无效的吃牌组合选择");
+        return false;
+      }
+      selectedCombination = possibleCombinations[selectedCombinationIndex];
+    } else if (possibleCombinations.length === 1) {
+      // 仅一种组合时直接吃（API/夹具无需额外 payload）；多种仍交互选
       selectedCombination = possibleCombinations[0];
     } else if (player.type === PlayerType.HUMAN) {
       displayManager.print(`请选择要吃的组合：`);

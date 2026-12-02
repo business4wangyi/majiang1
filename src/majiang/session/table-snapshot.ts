@@ -17,6 +17,8 @@ export interface TableActionView {
   available: boolean;
   reasonText: string;
   isPrimaryPath?: boolean;
+  /** 仅吃动作：core 计算的全部吃法（每组三张牌面文字），下标即提交时的 chiCombinationIndex */
+  chiCombinations?: string[][];
 }
 
 export interface TableSeatView {
@@ -245,8 +247,21 @@ export function buildTableSnapshotFromGame(
     ? seatIdAt(players.indexOf(current))
     : selfSeatId;
 
+  const availableActions = mapEngineActions(game, phase);
   const lastTile = game.getLastDiscardedTile();
   const pending = game.pendingAction;
+  // 吃法明细只透传 core 计算结果，会话/界面不自造判定
+  if (phase === 'response_window' && pending?.tile && selfPlayer) {
+    const chiAction = availableActions.find((a) => a.id === 'chi' && a.available);
+    if (chiAction) {
+      const combos = RuleEngine.findChiCombinations(selfPlayer.handTiles, pending.tile);
+      if (combos.length > 0) {
+        chiAction.chiCombinations = combos.map((combo) =>
+          combo.map((t) => t.toString())
+        );
+      }
+    }
+  }
   const turnHint =
     phase === 'ended'
       ? '本局已结束'
@@ -267,7 +282,7 @@ export function buildTableSnapshotFromGame(
     seats,
     selfHand: selfPlayer ? selfPlayer.handTiles.map((t) => t.toString()) : [],
     discardRiver: buildDiscardRiver(players),
-    availableActions: mapEngineActions(game, phase),
+    availableActions,
     resultSummary: buildResultSummary(game, phase, options.resultTypeHint),
     latestEvent: {
       actor: pending ? seatIdAt(pending.fromPlayerId) : '系统',

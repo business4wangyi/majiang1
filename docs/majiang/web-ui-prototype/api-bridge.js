@@ -66,15 +66,22 @@
       }
       body.tileIndex = payload.selectedTileIndex;
     }
+    if (actionId === "chi" && payload && Number.isInteger(payload.chiCombinationIndex)) {
+      body.chiCombinationIndex = payload.chiCombinationIndex;
+    }
 
     const result = await requestJson("POST", `/games/${gameId}/actions`, body);
     if (!result.ok) {
+      // 被拒时把服务端最新快照随结果带回，界面须采纳它恢复（不得停留在旧态冻结）
+      const serverSnapshot = result.json && result.json.snapshot;
       return {
         ok: false,
         error: makeError((result.json && result.json.error) || `动作被拒 (${result.status})`, {
           status: result.status,
-          snapshot: result.json && result.json.snapshot,
+          snapshot: serverSnapshot,
         }),
+        snapshot: serverSnapshot,
+        nextModel: serverSnapshot,
       };
     }
 

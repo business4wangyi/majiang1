@@ -27,6 +27,10 @@
       available: Boolean(action.available),
       reasonText: action.reasonText || "核心状态未提供原因",
       isPrimaryPath: Boolean(action.isPrimaryPath),
+      // 服务端透传的吃法明细（core 计算结果），界面只展示/回传下标，不自造判定
+      chiCombinations: Array.isArray(action.chiCombinations)
+        ? action.chiCombinations.map((combo) => (Array.isArray(combo) ? combo.slice() : []))
+        : undefined,
     };
   }
 

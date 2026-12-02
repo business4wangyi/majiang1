@@ -101,7 +101,8 @@ describe('discard-ranker · 现物危险度', () => {
 describe('AIPlayer · P1 接入', () => {
   it('getAIMove 在现物场景下打出安全字牌', () => {
     const id = tid();
-    const ai = new AIPlayer('测AI');
+    // P1 须显式开启：默认 legacy 不看现物危险度（见 AIPlayer 策略解析与 P2 测例的显式传参）
+    const ai = new AIPlayer('测AI', 'p1');
     ai.handTiles = [
       new Tile(TileType.WAN, 1, id.next()),
       new Tile(TileType.WAN, 2, id.next()),

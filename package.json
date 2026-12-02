@@ -9,6 +9,8 @@
     "build": "tsc",
     "dev": "ts-node src/majiang/index.ts",
     "test": "node scripts/test/run-mocha-cjs.js",
+    "test:unit": "MAJIANG_TEST_TIER=unit node scripts/test/run-mocha-cjs.js",
+    "test:integration": "MAJIANG_TEST_TIER=integration node scripts/test/run-mocha-cjs.js",
     "majiang:web:acceptance": "node scripts/test/majiang-webui-acceptance.js",
     "majiang:web:e2e": "MAJIANG_E2E_SUITE=smoke node scripts/test/majiang-web-e2e.js",
     "majiang:web:e2e:full": "MAJIANG_E2E_SUITE=full node scripts/test/majiang-web-e2e.js",

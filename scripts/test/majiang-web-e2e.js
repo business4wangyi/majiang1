@@ -317,6 +317,9 @@ async function playToEndViaUi(baseUrl) {
     // 随机局偶发副露连环，400 步不够；800 覆盖长牌河仍不牺牲超时失败
     const maxSteps = 800;
     let lastSnap = null;
+    // ponytail: 指纹连续不变即动作未推进（如被拒后界面冻结），带快照快速失败，不空转耗尽 800 步
+    let lastFingerprint = null;
+    let unchangedSteps = 0;
     while (steps < maxSteps) {
       steps += 1;
       const snap = await page.evaluate(() => {
@@ -334,6 +337,25 @@ async function playToEndViaUi(baseUrl) {
         };
       });
       lastSnap = snap;
+
+      const fingerprint = JSON.stringify([
+        snap.phase,
+        snap.actions,
+        snap.selfHand,
+        snap.wallCount,
+        snap.resultOpen,
+      ]);
+      if (fingerprint === lastFingerprint) {
+        unchangedSteps += 1;
+        if (unchangedSteps >= 3) {
+          throw new Error(
+            `UI e2e stuck: state unchanged for ${unchangedSteps + 1} steps at step ${steps}: ${JSON.stringify({ snap, actionsSeen })}`
+          );
+        }
+      } else {
+        lastFingerprint = fingerprint;
+        unchangedSteps = 0;
+      }
 
       for (const id of snap.actions || []) {
         actionsSeen[id] = (actionsSeen[id] || 0) + 1;
@@ -387,6 +409,30 @@ async function playToEndViaUi(baseUrl) {
         const actionId = pickResponseAction(snap.actions);
         if (!actionId) {
           throw new Error(`response_window without actions at step ${steps}: ${JSON.stringify(snap)}`);
+        }
+        // 多组吃：点「吃」只打开选组界面（无 POST），须在选组界面点第一组才提交
+        if (actionId === 'chi') {
+          const chiCombinations = await page.evaluate(() =>
+            window.__majiangE2e.getChiCombinations
+              ? window.__majiangE2e.getChiCombinations()
+              : []
+          );
+          if (Array.isArray(chiCombinations) && chiCombinations.length > 1) {
+            await page.evaluate(async () => {
+              await window.__majiangE2e.submit('chi');
+            });
+            await Promise.all([
+              page.waitForResponse(
+                (r) => r.url().includes('/actions') && r.request().method() === 'POST',
+                { timeout: 120000 }
+              ),
+              page.click('[data-chi-combination-index="0"]'),
+            ]);
+            actionsSeen['did:chi'] = (actionsSeen['did:chi'] || 0) + 1;
+            actionsSeen['did:chi:selected-first'] =
+              (actionsSeen['did:chi:selected-first'] || 0) + 1;
+            continue;
+          }
         }
         await Promise.all([
           page.waitForResponse(

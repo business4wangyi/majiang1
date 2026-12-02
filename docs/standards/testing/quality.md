@@ -34,6 +34,18 @@
 - 涉及控制台输出时应 stub 或捕获输出，避免污染测试日志。
 - 涉及单例或全局状态时必须在 `beforeEach` / `afterEach` 中重置。
 
+#### 两层单独运行（文件级分层，不搬动 `tests/**`）
+
+分层单一事实源为 `scripts/test/test-tiers.js` 中的集成测试文件清单（相对 `tests/` 的路径）：
+
+| 层 | 命令 | 范围 |
+| --- | --- | --- |
+| 单元 | `npm run test:unit` | 全部 `tests/**/*.test.ts` 减去集成清单 |
+| 集成 | `npm run test:integration` | 仅集成清单所列文件 |
+| 全部（默认回归） | `npm test` | 全部文件，行为不变（等价 `MAJIANG_TEST_TIER=all`） |
+
+分类口径（文件级）：新测试文件默认进单元层，无需登记；只有被测边界跨模块时（`core + ui` 对局流程、`core + strategy` 适配、`session` / `api` / `bridge`、解析器或外部文件、双表面契约、目录一致性守卫等）才登记进集成清单。同一文件只要含跨模块用例即整文件归集成层。清单中文件不存在时运行脚本会明确报错，不得静默少跑。
+
 ### 1.3 回归测试
 
 默认回归入口：
@@ -46,6 +58,7 @@ npm test
 
 - 通过 `scripts/test/run-mocha-cjs.js` 执行 `tests/**/*.test.ts`。
 - 覆盖麻将核心规则、胡牌牌型、UI 输入、日志，以及黑白棋 Edax 解析相关回归。
+- 耗时与通过情况以实际运行结果为准（当前用例规模下本地约十余秒量级，随机器负载变化），不作必然全绿的固定断言。
 - 脚本会拦截测试中的 `process.exit(0)`，防止被测代码提前吞掉测试进程。
 
 每日回归入口：
@@ -73,6 +86,12 @@ npm run regression:web
 - 视觉金标为阶段 B 实现帧（大厅 + 局内桌 1440×900）；通过 ≠ 视觉冲顶毕业。
 - 场景矩阵见 [majiang-web-e2e-matrix.md](majiang-web-e2e-matrix.md)。
 
+PR / 提交门禁（`.github/workflows/test-gate.yml`，`pull_request` / `push` 到 `develop`、`main` 及手动触发）：
+
+- 硬门禁三层（可并行）：`unit-integration`（`npm run test:unit` 与 `npm run test:integration` 分步跑）、`dual-smoke`（`npm run majiang:dual:smoke`）、`web-e2e-smoke`（`npm run majiang:web:e2e`；脚本用 `playwright-core` + 系统 Chrome，CI 装系统 Chrome 并注入 `MAJIANG_CHROME_BIN`，不使用 Playwright 自带浏览器）。失败时上传 `.tmp/acceptance/` 下已有 JSON 报告为构建产物（该脚本不产出的路径不虚构）。
+- 视觉金标 `majiang:web:visual` 在 CI 中为单独的**观察 job（不阻断合并）**：金标是 1440×900 像素级比对（差异上限 0.2%），基线在本地渲染环境生成，云端字体/渲染差异易误报，先收集实际差异率再决定是否升硬门禁；其硬口径仍走本地/独立 `npm run regression:web`，不得以观察 job 代替。
+- 与每日回归分工：每日回归（`daily-regression.yml`）定时跑全量 `npm test` 并生成报告；PR 门禁在每次提交/PR 时跑分层 + 双表面/Web 烟雾做快速拦截，两者互补、不互相替代。
+
 ## 2. 测试目录与命名
 
 ### 2.1 目录规则
@@ -80,6 +99,7 @@ npm run regression:web
 - 测试文件放在 `tests/<game>/` 下，与 `src/<game>/` 模块对应。
 - 麻将胡牌条件测试放在 `tests/majiang/win-conditions/`。
 - 共享测试构造器放在对应游戏目录下，例如 `tests/majiang/test-utils.ts`。
+- 测试资源总索引（分层命令、资源地图、新增资源落位规则）见 [tests/README.md](../../../tests/README.md)。
 - 不在 `src/` 中混放测试文件，除非该目录本身是示例或演示代码且不进入默认回归。
 
 ### 2.2 命名规则
@@ -177,6 +197,8 @@ Web UI 测试不得在前端重写麻将规则判断；可用动作与结算结�
 npm test
 ```
 
+改动范围明确时，可先按范围跑对应层快速反馈（纯规则/计分/纯函数先跑 `npm run test:unit`，跨模块/会话/API 改动先跑 `npm run test:integration`），提交前仍推荐以 `npm test` 全量为准。
+
 若改动涉及 TypeScript 类型、跨模块导出、构建脚本，建议额外执行：
 
 ```bash
@@ -191,6 +213,7 @@ npm run build
 ## 7. 文档与验收
 
 - 需求、设计或 UI 交互文档新增验收矩阵时，应同步考虑是否需要测试用例或手工验收清单。
+- 涉及「必须人工」场景时 **MUST** 按 [manual-acceptance.md](manual-acceptance.md) 的清单执行与留痕，不得以自动化通过替代人工结论。
 - 文档中的验收点应可追踪到测试、脚本、人工验证步骤或后续 TODO。
 - 测试报告、每日回归报告、门禁报告属于过程产物；若写入仓库，应说明生成方式和适用范围。
 

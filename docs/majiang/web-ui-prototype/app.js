@@ -37,6 +37,7 @@ const appState = {
   tableSnapshot: createDefaultTableSnapshot(),
   selectedTileIndex: null,
   selectedActionId: null,
+  chiChoices: null,
   submitting: false,
   inlineError: null,
   lastLobbyError: null,
@@ -705,6 +706,25 @@ function renderActionBar(model) {
   };
 
   let hasSecondaryActions = false;
+  // 多组吃选组入口：只展示服务端透传的吃法（牌面文字口径），点选后回传下标
+  const chiChoicesEl = document.getElementById("chiCombinationChoices");
+  if (chiChoicesEl) {
+    chiChoicesEl.innerHTML = "";
+    const choices = scope === "response" && Array.isArray(appState.chiChoices) ? appState.chiChoices : [];
+    chiChoicesEl.classList.toggle("hidden", choices.length === 0);
+    choices.forEach((combo, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "action-btn action-seal chi-combination-btn";
+      btn.setAttribute("data-chi-combination-index", String(idx));
+      btn.textContent = `吃法${idx + 1}：${combo.join(" ")}`;
+      btn.disabled = lockAllActions || model.submitting;
+      btn.addEventListener("click", () => {
+        submitAction("chi", idx);
+      });
+      chiChoicesEl.appendChild(btn);
+    });
+  }
   document.getElementById("availableActionTitle").textContent = scope === "response" ? "可响应：" : scope === "turn" ? "可操作：" : "当前动作：";
   document.querySelectorAll("[data-action-id]").forEach((btn) => {
     const actionId = btn.getAttribute("data-action-id");
@@ -1153,13 +1173,28 @@ async function createGame() {
   }
 }
 
-async function submitAction(actionId) {
+async function submitAction(actionId, chiCombinationIndex) {
   if (appState.phase === "table_loading" || appState.tableSnapshot.phase === "ended") {
     appState.inlineError = makeRecoverableError("本局已结束或仍在加载，当前不可提交动作");
     showToast("当前不可操作", "error");
     rerender();
     return;
   }
+  // 点「吃」且服务端给出多组吃法时，先在动作区选组（不直接提交，避免无选择被拒）
+  if (actionId === "chi" && !Number.isInteger(chiCombinationIndex)) {
+    const currentModel = getCurrentViewModel();
+    const chiAction = (currentModel.availableActions || []).find((a) => a.id === "chi");
+    const combos =
+      chiAction && Array.isArray(chiAction.chiCombinations) ? chiAction.chiCombinations : [];
+    if (combos.length > 1) {
+      appState.selectedActionId = actionId;
+      appState.chiChoices = combos;
+      appState.inlineError = null;
+      rerender();
+      return;
+    }
+  }
+  if (actionId !== "chi") appState.chiChoices = null;
   appState.selectedActionId = actionId;
   appState.submitting = true;
   appState.inlineError = null;
@@ -1172,10 +1207,23 @@ async function submitAction(actionId) {
       selectedTileIndex: appState.selectedTileIndex,
       selectedTile: appState.selectedTileIndex === null ? null : model.selfHand[appState.selectedTileIndex],
     };
+    if (Number.isInteger(chiCombinationIndex)) payload.chiCombinationIndex = chiCombinationIndex;
     const result = await handler({ actionId, payload, model });
 
     if (!result.ok) {
       appState.inlineError = result.error || makeRecoverableError("操作失败");
+      // 被服务端拒绝时采纳服务端最新快照恢复界面，避免停留在旧态冻结
+      const serverSnapshot =
+        result.snapshot ||
+        result.nextModel ||
+        (result.error &&
+          result.error.diagnosticContext &&
+          result.error.diagnosticContext.snapshot);
+      if (serverSnapshot) {
+        appState.tableSnapshot = serverSnapshot;
+        appState.selectedTileIndex = null;
+        appState.chiChoices = null;
+      }
       withTableUpdate({ diagnostics: { ...appState.tableSnapshot.diagnostics, lastError: appState.inlineError } });
       showToast(appState.inlineError.message, "error");
       return;
@@ -1183,6 +1231,7 @@ async function submitAction(actionId) {
 
     appState.inlineError = null;
     appState.selectedTileIndex = null;
+    appState.chiChoices = null;
     appState.tableSnapshot = result.nextModel;
     showToast("操作成功", "normal");
 
@@ -1614,6 +1663,7 @@ window.resetMajiangPrototype = function resetMajiangPrototype() {
   appState.tableSnapshot = createDefaultTableSnapshot();
   appState.selectedTileIndex = null;
   appState.selectedActionId = null;
+  appState.chiChoices = null;
   appState.submitting = false;
   appState.inlineError = null;
   appState.contextExpanded = false;
@@ -1671,8 +1721,16 @@ window.__majiangE2e = {
     })),
   getResultSummary: () =>
     (appState.tableSnapshot && appState.tableSnapshot.resultSummary) || null,
-  async submit(actionId) {
-    await submitAction(actionId);
+  getChiCombinations: () => {
+    const chiAction = ((appState.tableSnapshot && appState.tableSnapshot.availableActions) || []).find(
+      (a) => a && a.id === "chi"
+    );
+    return chiAction && Array.isArray(chiAction.chiCombinations)
+      ? chiAction.chiCombinations.map((combo) => combo.slice())
+      : [];
+  },
+  async submit(actionId, chiCombinationIndex) {
+    await submitAction(actionId, chiCombinationIndex);
   },
   async discardFirst() {
     if (!appState.tableSnapshot || !appState.tableSnapshot.selfHand.length) {

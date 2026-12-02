@@ -1,5 +1,21 @@
+const path = require('path');
 const glob = require('glob');
 const Mocha = require('mocha');
+const {
+  resolveTier,
+  filterFilesByTier,
+  assertIntegrationFilesExist,
+} = require('./test-tiers');
+
+let tier;
+const testsRoot = path.resolve(__dirname, '../../tests');
+try {
+  tier = resolveTier(process.env.MAJIANG_TEST_TIER);
+  assertIntegrationFilesExist(testsRoot);
+} catch (err) {
+  console.error(err.message);
+  process.exit(2);
+}
 
 require('ts-node/register');
 
@@ -12,7 +28,8 @@ process.exit = ((code = 0) => {
 });
 
 const mocha = new Mocha();
-for (const file of glob.sync('tests/**/*.test.ts', { absolute: true })) {
+const allFiles = glob.sync('tests/**/*.test.ts', { absolute: true });
+for (const file of filterFilesByTier(allFiles, tier, testsRoot)) {
   mocha.addFile(file);
 }
 

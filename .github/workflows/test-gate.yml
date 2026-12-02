@@ -1,0 +1,155 @@
+name: Test Gate
+
+# PR / 提交门禁：本地已跑通命令接入 CI（与每日回归分工见 docs/standards/testing/quality.md 1.3）。
+# 默认分支为 develop（origin/HEAD 指向 develop）；main 一并纳入，仓库无 main 时该分支触发不生效、无副作用。
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+# 同分支新运行自动取消旧运行，避免过期结果排队占用。
+concurrency:
+  group: test-gate-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  unit-integration:
+    name: unit + integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm run test:unit
+
+      - name: Integration tests
+        run: npm run test:integration
+
+  dual-smoke:
+    name: dual smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # 脚本自起服务（随机端口 127.0.0.1）、无浏览器依赖，直接跑即可。
+      - name: Dual-surface smoke
+        run: npm run majiang:dual:smoke
+
+      - name: Upload dual smoke report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dual-smoke-report
+          path: .tmp/acceptance/majiang-dual-smoke.json
+          if-no-files-found: ignore
+
+  web-e2e-smoke:
+    name: web e2e smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # 脚本依赖 playwright-core + 系统 Chrome（MAJIANG_CHROME_BIN，默认值为 mac 路径），
+      # 不是 Playwright 自带浏览器，故不跑 playwright install，改为装系统 Chrome 并注入该变量。
+      - name: Install Google Chrome
+        run: |
+          if ! command -v google-chrome >/dev/null 2>&1; then
+            wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+            sudo apt-get update
+            sudo apt-get install -y ./google-chrome-stable_current_amd64.deb
+          fi
+          echo "MAJIANG_CHROME_BIN=$(command -v google-chrome)" >> "$GITHUB_ENV"
+
+      - name: Web e2e smoke
+        run: npm run majiang:web:e2e
+
+      - name: Upload web e2e report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-e2e-report
+          path: .tmp/acceptance/majiang-web-e2e.json
+          if-no-files-found: ignore
+
+  # 视觉金标：单独观察 job，不阻断合并（continue-on-error）。
+  # 理由：金标为 1440x900 像素级比对（通道容差 12、差异上限 0.2%），基线在本地渲染环境生成，
+  # Ubuntu 字体/渲染差异易误报；先收集 CI 实际差异率再决定是否升硬门禁。
+  # 本地/独立硬口径不变：npm run regression:web（含 majiang:web:visual）。
+  web-visual:
+    name: web visual (observe, non-blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Google Chrome
+        run: |
+          if ! command -v google-chrome >/dev/null 2>&1; then
+            wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+            sudo apt-get update
+            sudo apt-get install -y ./google-chrome-stable_current_amd64.deb
+          fi
+          echo "MAJIANG_CHROME_BIN=$(command -v google-chrome)" >> "$GITHUB_ENV"
+
+      - name: Web visual golden
+        run: npm run majiang:web:visual
+
+      - name: Upload web visual report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-visual-report
+          path: .tmp/acceptance/visual/
+          if-no-files-found: ignore

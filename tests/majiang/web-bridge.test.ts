@@ -169,6 +169,11 @@ describe('CAP-WEB-BRIDGE / MJ-ACC-WEB-01+02', function () {
         model: acted.nextModel,
       });
       expect(illegal.ok).to.equal(false);
+      // 被拒时须带回服务端最新快照，供界面采纳恢复（不冻结在旧态）
+      const recovered = illegal.snapshot || illegal.nextModel;
+      expect(recovered, '被拒结果应携带服务端快照').to.exist;
+      expect(recovered.phase).to.equal(acted.nextModel.phase);
+      expect(recovered.selfHand).to.deep.equal(acted.nextModel.selfHand);
     } finally {
       await new Promise<void>((resolve, reject) =>
         server.close((err) => (err ? reject(err) : resolve()))
