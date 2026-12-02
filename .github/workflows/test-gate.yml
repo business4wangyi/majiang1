@@ -61,7 +61,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # 脚本自起服务（随机端口 127.0.0.1）、无浏览器依赖，直接跑即可。
+      # 脚本自起服务（随机端口 127.0.0.1），但 MJ-ACC-WEB-01 内部会调用浏览器版 e2e，
+      # 同样依赖 playwright-core + 系统 Chrome（MAJIANG_CHROME_BIN，默认值为 mac 路径），故须装 Chrome。
+      - name: Install Google Chrome
+        run: |
+          if ! command -v google-chrome >/dev/null 2>&1; then
+            wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+            sudo apt-get update
+            sudo apt-get install -y ./google-chrome-stable_current_amd64.deb
+          fi
+          echo "MAJIANG_CHROME_BIN=$(command -v google-chrome)" >> "$GITHUB_ENV"
+
       - name: Dual-surface smoke
         run: npm run majiang:dual:smoke
 
