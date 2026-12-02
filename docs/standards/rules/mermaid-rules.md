@@ -1,6 +1,8 @@
 # Mermaid 语法规范
 
-> **R1** — 画流程图 / 架构图 / 时序图时 **SHOULD Read**。
+> **R1** — 画流程图 / 架构图 / 时序图时 **SHOULD Read**。本文件为摘要；疑难语法（标签以 `#` 开头、状态图、数组索引等）深读子模块正文。
+> - **source**: `standards/global/common/docs/mermaid-rules.md`
+> - **submodulePin**: `4804d33`（registry 1.6.0）
 
 ## 硬约束
 

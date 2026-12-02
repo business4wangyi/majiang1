@@ -1,6 +1,9 @@
 # 安全红线（本仓）
 
 > **R1** — 涉及密钥、敏感操作、网络鉴权时 **MUST Read**。
+> - **source**: `standards/global/common/security/security-baseline.md`
+> - **submodulePin**: `4804d33`（registry 1.6.0）
+> - **项目覆盖**: [`../overrides/security-baseline.md`](../overrides/security-baseline.md)（Web 与游戏 core 边界增补）
 
 ## 1. 敏感信息
 

@@ -1,5 +1,9 @@
 # Git MCP 自动化规则（共享正文）
 
+> - **source**: `standards/global/common/vcs/git-mcp-automation.md`
+> - **submodulePin**: `4804d33`（registry 1.6.0）
+> - **项目覆盖**: [`../overrides/git-mcp-automation.md`](../overrides/git-mcp-automation.md)（提交后必须推送）
+
 ## 核心原则
 在满足条件时，允许自动调用 Git MCP 完成提交，减少手动 Git 操作。
 
@@ -24,6 +28,10 @@
 - 大规模高风险架构调整（例如超过约定规模）
 - 用户明确拒绝提交
 - 已知错误尚未修复
+
+## 拉取与同步
+
+按子模块正文 `standards/global/common/vcs/git-mcp-automation.md` 的「拉取与更新」执行：传输 **SSH 优先**、提交/拉取前先查未提交内容、优先快进合并，无法快进则停下说明。本文件不再另述。
 
 ## 推荐执行流程
 1. 检查触发条件。

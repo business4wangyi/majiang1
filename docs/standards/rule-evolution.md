@@ -71,6 +71,11 @@
 - 状态：强制
 - 验证方式：提交抽查路径是否入库；运行时态是否被 `.superpowers/.gitignore` 拦住
 
+10. 需求：总仓（AIRules）与本仓规则单一来源、防漂移
+- 规则：`standards/global` 子模块锁定（见 `docs/standards/README.md`）、`docs/standards/overrides/`、`docs/standards/rules/index.md`
+- 状态：强制
+- 验证方式：规则链审计（子模块存在、带 `source:` 文件与锁定提交一致）；总仓新规则先改子模块锁定，再改本地引读/覆盖
+
 9. 需求：必须人工场景的判定、清单与留痕（自动化不得冒充人工结论）
 - 规则：docs/standards/testing/manual-acceptance.md（docs/standards/testing/quality.md 第 7 节强制配套）
 - 状态：强制
@@ -87,3 +92,4 @@
 - 2026-11-14：对齐 quantification 定封顶模型；落地触发表、E0 沟通/提交、delivery-flow 与 Web UI 脊骨；明确不引入 OpenSpec。
 - 2026-11-20：强制 `docs/superpowers/{specs,plans}` 与可管理 `.superpowers` 产物入库；运行时态仍忽略。
 - 2026-12-02：新增 `docs/standards/testing/manual-acceptance.md` 人工验收规则（映射关系第 9 条），补登记批次 2 遗留项。
+- 2026-12-02：接入 AIRules 子模块 `standards/global` 并锁定提交 `4804d33`（registry 1.6.0，映射关系第 10 条）；共享文件加 `source:`/覆盖指引，新 agent 规则只引读不拷贝，Desktop Commander 两边统一废弃，删除 `.augment` 旧正文拷贝。同日补齐：总仓标签 `v1.6.0-rules-agent-exploration-ponytail` 已推远程；本仓已装 `.githooks/commit-msg`（直调子模块校验脚本，实测英文主题/正文被拦、中文通过）。

@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+# 提交说明校验：直接调用子模块总仓脚本，避免在本仓再抄一份校验逻辑。
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+validator="$root/standards/global/common/vcs/validate-commit-msg.sh"
+
+if [ ! -f "$validator" ]; then
+  echo "commit-msg: 未找到总仓校验脚本，请先执行 git submodule update --init --recursive" >&2
+  exit 1
+fi
+
+exec sh "$validator" "$1"

@@ -1,7 +1,8 @@
 # 规则清单（R2 任务触发表）
 
 > 按任务类型读取对应规则。E0 = 强制 MUST Read；R1 = 常用 SHOULD/按触发 MUST。  
-> 正文均在本目录或 `docs/standards/testing/`、`docs/product/`；`.cursor/rules/*.mdc` 仅薄引读。
+> 正文均在本目录或 `docs/standards/testing/`、`docs/product/`；`.cursor/rules/*.mdc` 仅薄引读。  
+> 共享基线来自 `standards/global/` 子模块（AIRules，锁定提交 `4804d33` / registry 1.6.0）；带 `source:` 的文件按其指引深读子模块，本仓差异见 `docs/standards/overrides/`。
 
 ## 任务触发表
 
@@ -17,7 +18,10 @@
 | spec / superpowers / brainstorm / SDD 产物入库 | [superpowers-artifacts.md](superpowers-artifacts.md) | **SHOULD Read**；提交产物时 **MUST** | R1 |
 | mermaid / 流程图 / 架构图 | [mermaid-rules.md](mermaid-rules.md) | **SHOULD Read** | R1 |
 | git MCP / gh pr / 自动化提交 | [git-mcp-automation.md](git-mcp-automation.md) | **SHOULD Read** | R1 |
-| 长任务 / Desktop Commander / 进程工具 | [desktop-commander-mcp-priority.md](desktop-commander-mcp-priority.md) | **SHOULD Read** | R1 |
+| 探索源码 / 改码 / CodeGraph / Read | [code-exploration-discipline.md](code-exploration-discipline.md) | **MUST Read** | R1 |
+| 写代码 / 精简实现 / 修 Bug 查调用方 | [ponytail.md](ponytail.md) | **SHOULD Read** | R1 |
+| Agent 工具选择 | [agent-tool-discipline.md](agent-tool-discipline.md) | **SHOULD Read** | R1 |
+| 长任务 / 进程工具 | [desktop-commander-mcp-priority.md](desktop-commander-mcp-priority.md)（已废弃，改用标准终端） | **SHOULD Read** | R1 |
 
 ## 规则清单
 
@@ -31,7 +35,10 @@
 | [mermaid-rules.md](mermaid-rules.md) | R1 | 图语法硬约束 |
 | [git-mcp-automation.md](git-mcp-automation.md) | R1 | Git 自动化提交流程 |
 | [superpowers-artifacts.md](superpowers-artifacts.md) | R1 | spec / plans / `.superpowers` 产物入库 |
-| [desktop-commander-mcp-priority.md](desktop-commander-mcp-priority.md) | R1 | 长任务工具优先级 |
+| [desktop-commander-mcp-priority.md](desktop-commander-mcp-priority.md) | R1 | 已废弃：长任务改用标准终端（与总仓 legacy 一致） |
+| [code-exploration-discipline.md](code-exploration-discipline.md) | R1 | 代码探索纪律（引读子模块） |
+| [agent-tool-discipline.md](agent-tool-discipline.md) | R1 | Agent 工具纪律（引读子模块） |
+| [ponytail.md](ponytail.md) | R1 | Ponytail 精简开发（引读子模块） |
 | [../testing/quality.md](../testing/quality.md) | R1 | 测试与质量保障 |
 | [../testing/manual-acceptance.md](../testing/manual-acceptance.md) | R1 | 人工验收场景清单、判定与留痕 |
 

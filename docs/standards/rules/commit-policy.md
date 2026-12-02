@@ -1,6 +1,9 @@
 # 版本提交判定规范
 
 > **E0 强制执行** — 提交前 MUST Read。与具体 Git 客户端无关；命令细则见 [git-mcp-automation.md](git-mcp-automation.md)。
+> - **source**: `standards/global/common/vcs/commit-policy.md`
+> - **submodulePin**: `4804d33`（registry 1.6.0）
+> - **项目覆盖**: [`../overrides/commit-policy.md`](../overrides/commit-policy.md)（默认不主动提交、提交后必须推送等，冲突时覆盖优先）
 
 ## 必须满足（AND）
 
@@ -50,6 +53,12 @@ type(scope): 中文主题
 
 **推荐**：`docs(standards): 落地规则触发表与定封顶流程`  
 **不推荐**：`docs(standards): add rules index`
+
+## 提交说明校验钩子
+
+- 本仓 `.githooks/commit-msg` 直接调用子模块校验脚本 `standards/global/common/vcs/validate-commit-msg.sh`，不另抄一份。
+- 每台电脑启用一次：`git submodule update --init --recursive` 后执行 `git config core.hooksPath .githooks`。
+- 未启用钩子的电脑不受拦截，提交前须自行按本文件检查中文主题与正文。
 
 ## 与自动化的关系
 

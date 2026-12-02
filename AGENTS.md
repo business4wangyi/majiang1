@@ -9,26 +9,30 @@
 5. **涉及 security / 密钥**：须 **MUST Read** `docs/standards/rules/security-baseline.md`（R1）  
 6. **涉及改码 / 分层**：须 **MUST Read** `docs/standards/rules/development.md`（R1）  
 7. **涉及测试 / 回归**：须 **MUST Read** `docs/standards/testing/quality.md`（R1）  
-8. **涉及 spec / superpowers / brainstorm / SDD 产物**：须 **SHOULD Read** `docs/standards/rules/superpowers-artifacts.md`（R1）；提交产物时 **MUST**  
+8. **涉及 spec / superpowers / brainstorm / SDD 产物**：须 **SHOULD Read** `docs/standards/rules/superpowers-artifacts.md`（R1）；提交产物时 **MUST** 
+8a. **涉及探索源码 / 改码**：须 **MUST Read** `docs/standards/rules/code-exploration-discipline.md`（R1，引读子模块）；写代码前 **SHOULD Read** `docs/standards/rules/ponytail.md`  
 9. Cursor 可同时读 `.cursor/rules/00-standards-index.mdc`（薄入口，**不替代**第 1 步）  
-10. **涉及规则/规范/IDE 入口修改**：`.cursor/rules/*.mdc` 只做薄引读；正文只写在 `docs/standards/` 或 `docs/product/`
+10. **涉及规则/规范/IDE 入口修改**：`.cursor/rules/*.mdc` 只做薄引读；本仓正文只写在 `docs/standards/` 或 `docs/product/`，共享正文只改总仓后更新子模块锁定（见 `docs/standards/README.md` 同步流程）
 
 ## 规范源（SSOT）
 
-- **正文源**：`docs/standards/rules/`、`docs/standards/testing/`、`docs/product/`  
-- **注册入口**：`docs/standards/rules/index.md`  
+- **共享基线**：`standards/global/`（AIRules 子模块，锁定提交见 `docs/standards/README.md`）；共享规则以子模块为上游正文源
+- **本仓正文**：`docs/standards/rules/`、`docs/standards/testing/`、`docs/product/`（含引读文件与本仓专属规则）
+- **本仓差异**：`docs/standards/overrides/`（对共享基线的覆盖，冲突时优先于子模块）
+- **注册入口**：`docs/standards/rules/index.md` 
 - **演进闭环**：`docs/standards/rule-evolution.md`
 
-禁止把 IDE 私有目录当作唯一规范来源。
+禁止把 IDE 私有目录当作唯一规范来源；禁止在本机绝对路径引用总仓。
 
 ## 规范优先级（高 → 低）
 
-1. 本文件 `AGENTS.md` 项目专属约束  
-2. `docs/standards/overrides/`（若存在）  
-3. `docs/standards/rules/` 与 `docs/product/`（含 E0）  
-4. `docs/standards/testing/`  
-5. `.cursor/rules/*.mdc`、`.codex/AGENTS.md`、`.augment/rules/*`（薄入口）  
-6. 其他参考文档
+1. 本文件 `AGENTS.md` 项目专属约束 
+2. `docs/standards/overrides/`（对共享基线的本仓覆盖） 
+3. `docs/standards/rules/` 与 `docs/product/`（含 E0 与本仓专属正文） 
+4. `docs/standards/testing/` 
+5. `standards/global/` 子模块共享基线（被上述覆盖时服从覆盖） 
+6. `.cursor/rules/*.mdc`、`.codex/AGENTS.md`、`.augment/rules/*`（薄入口） 
+7. 其他参考文档
 
 ## 冲突处理
 

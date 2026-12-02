@@ -1,0 +1,3 @@
+[submodule "standards/global"]
+	path = standards/global
+	url = git@github.com:fzq2016/AIRules.git
