@@ -1,0 +1,114 @@
+---
+description: 新增或移动 H5 项目文件时必须应用：文件与目录管理规范
+alwaysApply: false
+generatedFrom: stacks/h5/file-management.md
+managedBy: ide-rules-sync
+projectionMode: full
+---
+
+<!-- projection:full generated; do not edit -->
+
+# 文件与目录管理规范
+
+> 后续功能扩展与维护均需按本规则执行。若与既有约定冲突，以本规则为准；本规则未覆盖处沿用 [project-rules.mdc](project-rules.mdc)。
+
+## 1. 根目录约定
+
+- **原则**：根目录为项目标准入口，**若非必要，不在根目录下新增文件**。
+- **允许保留的根目录文件**：
+  - `README.md` - 项目说明与入口
+  - `package.json` / `package-lock.json` - 依赖与脚本
+  - `playwright.config.js` / `playwright-remote.config.js` - 测试配置
+  - `.gitignore` / `.context-config.json` - 版本与上下文配置
+- **禁止**：在根目录新增业务代码、临时脚本、调试输出等；新功能应放入对应二级/多级目录。
+
+## 2. 二级目录与 README
+
+- **适用范围**：所有二级目录（即项目根下直接子目录），**以下目录除外**：
+  - `.cursor`（IDE 配置）
+  - `logs`（运行时日志）
+  - `node_modules`（依赖）
+  - `playwright-report`（测试报告）
+  - `test-results`（测试产物）
+- **强制要求**：上述以外的每个二级目录必须包含 **README.md**，用于：
+  - 说明该目录的职责与边界
+  - 列出子目录/重要文件索引与简要说明
+  - 指向相关文档或脚本的入口
+- **目录结构原则**：二级目录**若非必要，不直接放置业务文件**；应以功能划分到**三级目录、四级目录**等，每级目录同样需要 **README.md** 对该级进行说明。
+- **例外**：仅当该二级目录为**与 npm 脚本直接对应的脚本集合**（如 `scripts/`）时，可保留入口与核心文件于该级，其余按功能分子目录（如 `scripts/emulators/`）。**其他二级目录（含 `admin` 等）均按标准规则**：业务文件放入功能子目录，每级配 README。
+
+## 3. 代码目录的文档归属（scripts / tests / www / admin）
+
+- **原则**：`scripts/`、`tests/`、`www/`、`admin/` 及其子目录下的**说明性文档（README.md）**统一放在 **`docs/`** 下，与代码路径一一对应；**代码目录内不保留 README**，仅保留正式文档于 docs。
+- **映射规则**：
+  - `tests/` 下文档 → `docs/tests/`（如 `tests/README.md` → `docs/tests/README.md`，`tests/integration/README.md` → `docs/tests/integration/README.md`）
+  - `scripts/` 下文档 → `docs/scripts/`（如 `scripts/test/README.md` → `docs/scripts/test/README.md`）
+  - `www/` 下文档 → `docs/www/`（如 `www/m/README.md` → `docs/www/m/README.md`）
+  - `admin/` 下文档 → `docs/admin/`（如 `admin/web/README.md` → `docs/admin/web/README.md`）
+- **代码目录**：不放置 README；新增代码子目录时，仅在 `docs/` 下建立对应路径并编写正式 README。
+
+## 4. 多级目录与 README（非代码目录）
+
+- **每一级功能目录**（含三级、四级及更深，且不属于 3 中代码目录树）均应有 **README.md**，内容至少包括：
+  - 本目录用途
+  - 子目录或关键文件列表与简短说明
+  - 与上下游目录/模块的关系（如适用）
+- **命名**：目录名使用小写、连字符（kebab-case），例如：`coding-standards`、`data_templete`（已有拼写保留时可沿用）。
+- **简化**：若某级目录**仅含同质文件**（如仅若干 `*.spec.js`）且上级 README 已完整索引，该级 README 可仅含一句用途说明并指向上级索引。
+
+## 5. 与现有规范的衔接
+
+- **测试**：测试文件置于 `tests/` 下，按功能分类（见下文「文件组织规范」）；测试目录的说明文档放在 `docs/tests/`，代码目录内不放置 README（见第 3 节）。
+- **脚本**：正式脚本放在 `scripts/`；临时/调试脚本放在 `scripts/debug/` 或 `temp/`，并确保被 `.gitignore` 忽略。**scripts 目录结构**（必须遵守）：
+  - **按功能分子目录**：所有脚本须按功能放入子目录，**不得在 `scripts/` 根下放置业务脚本**；各子目录说明文档放在 `docs/scripts/`，代码目录内不放置 README。
+  - **子目录**：`test/`（测试执行与共用）、`emulators/`（模拟器与安卓/真机测试）、`verify/`（MCP/报告验证）、`performance/`（性能与资源监控）、`logs/`（日志采集与管理）、`debug/`（临时调试，已忽略提交）。
+  - **新增脚本**：须放入上述对应功能子目录。
+- **文档**：项目文档集中在 `docs/`，按主题分子目录（如 `architecture/`、`config/`、`tests/`、`scripts/`、`www/`、`admin/`），每个子目录有 README 索引。测试相关文档统一在 `docs/tests/`（已合并原 `docs/testing`）。
+- **前端资源**：H5 页面与静态资源在 `www/` 下按模块组织（如 `www/m/`、`www/m/js/`）；目录说明文档在 `docs/www/`，代码目录内不放置 README。`admin/` 同理，说明文档在 `docs/admin/`。
+
+## 6. 文件组织规范
+
+### 测试文件组织
+
+- 所有测试文件必须放置在 `tests/` 目录下，按功能分类组织。
+
+**目录结构**：
+```
+tests/
+├── compatibility/          # 兼容性测试
+│   ├── *.spec.js           # 各种兼容性测试用例
+│   └── CrossPlatformTestRunner.js  # 跨平台测试运行器
+├── security/               # 安全测试
+│   └── *.spec.js           # 安全相关测试用例
+└── utils/                  # 测试工具
+    ├── test-helpers.js     # 测试辅助函数
+    └── *.spec.js           # 工具函数测试
+```
+
+**测试文件命名**：以 `.spec.js` 或 `.test.js` 结尾；文件名使用 kebab-case（如 `plugin-details.spec.js`）。
+
+**测试文件内容**：含清晰描述注释；用 `test.describe()` 分组；用例名称使用中文；含适当错误处理与日志。
+
+### 临时文件与调试脚本
+
+**禁止提交的类型**：`*.tmp`、`*.temp`、`*.log`、`*.bak`、`*~`、`.DS_Store`、`Thumbs.db`、`test-results/`、`playwright-report/`、`debug-*.js`、`test-*.js`、`temp-*.js` 等。
+
+**临时/调试存放位置**：`scripts/debug/`（调试脚本）、`temp/`（临时文件）。项目根目录 `.gitignore` 中**必须**包含 `scripts/debug/`、`temp/`（及 `tmp/`），避免误提交。
+
+**正式脚本**：放在 `scripts/`，须有清晰文档说明和用途。
+
+## 7. 新增目录/文件时的自检
+
+- 新增二级目录时：必须同时新增该目录下的 **README.md**（代码目录 scripts/tests/www/admin 不放置 README，仅在 `docs/` 下建立对应路径并编写正式文档）。
+- 新增三级及以下目录时：必须同时新增该目录下的 **README.md**（同上，代码目录 scripts/tests/www/admin 不放置 README）。
+- 新增根目录文件前：确认是否可放入现有二级/多级目录；若确需放在根目录，需在变更说明中注明原因。
+
+## 8. 维护责任
+
+- 新增功能或重构目录时，同步更新受影响目录的 README.md。
+- 文档索引（如 `docs/README.md`）在新增/移除文档或目录时同步更新。
+
+---
+
+**最后更新**: 2026-02-14  
+**版本**: 1.5.0（代码目录 scripts/tests/www/admin 的 README 统一放在 docs/ 对应路径，代码目录内不保留 README）

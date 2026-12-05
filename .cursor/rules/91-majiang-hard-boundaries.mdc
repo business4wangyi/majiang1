@@ -1,0 +1,20 @@
+---
+description: 本仓硬边界：UI 不重写 core、自动化≠视觉冲顶、产物入库、中文说明（E0）
+alwaysApply: true
+generatedFrom: .cursor/rules-sources/majiang-hard-boundaries.md
+managedBy: ide-rules-sync
+projectionMode: full
+---
+
+<!-- projection:full generated; do not edit -->
+
+# 本仓硬边界（麻将 / 棋类）
+
+> **E0** — 改 UI、验收、交付结论时 MUST 遵守。规则正文以 Cursor `.cursor/rules` 为准。
+
+1. **UI 不重写 core**：麻将 / 棋类 UI 不得重写 `src/*/core/` 权威规则判定（胡、吃、碰、杠、胜负）。
+2. **自动化 ≠ 视觉冲顶**：功能自动化通过 ≠ 视觉冲顶通过；自动化通过 ≠ 人工验收通过。
+3. **产物入库**：`docs/superpowers/{specs,plans}` 与可管理 `.superpowers` 产物须入库；运行时态不入库（见 `superpowers-artifacts.md`）。
+4. **对人说明**：优先图表；主语言中文；专业英文名词首次中文解释（见 `communication-for-beginners.md`）。
+5. **提交说明**：中文（见 `90-commit-policy` + `commit-policy-override.md`）。
+6. **定封顶流程**：抬天花板 / 波次 / 脊骨 / UI 层 U0·U1·U2 / 冲顶 → 读 `docs/product/delivery-flow.md`。

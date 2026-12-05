@@ -1,0 +1,26 @@
+---
+description: 部署、运维、生产问题时必须应用：H5 环境与部署工作流
+alwaysApply: false
+generatedFrom: stacks/h5/workflow/environment-deployment.md
+managedBy: ide-rules-sync
+projectionMode: full
+---
+
+<!-- projection:full generated; do not edit -->
+
+## 环境与部署规范
+
+### 1. 环境安全
+- **禁止硬编码**：环境相关的地址、密钥、账号统一通过环境变量或配置中心注入，禁止写入代码库。
+- **隔离凭据**：各环境（开发/测试/预发/生产）使用独立凭据与权限，最小化泄露影响。
+- **配置资源版本化**：所有环境相关配置（`.xcconfig`、Info.plist 变更、bundle 资源等）需纳入版本管理，确保可审计、可追溯。
+
+### 2. DevOps 标准
+- **构建一致性**：使用 CI 在固定 Xcode 版本与固定构建参数下进行 `xcodebuild`，避免“本地可编译 CI 不可编译”
+- **代码签名安全**：区分环境使用独立证书/Provisioning Profile；密钥材料通过安全通道注入（Keychain/CI secrets），避免明文出现在脚本或日志中
+- **日志监控**：统一接入 App 运行日志与崩溃采集（按项目现有方案），确保问题可追踪、可预警
+
+### 3. 部署规范
+- **自动化流水线**：构建/归档/分发流程由 CI 执行（如 `xcodebuild archive`、上传内部测试渠道等），保证可重复与可追溯
+- **回滚策略**：以版本回退为主，明确回滚触发条件；必要时准备可用的配置/资源回退方案
+- **验收监控**：部署后执行关键路径验证（核心流程、鉴权/网络、WebView 交互、证件识别入口等），并关注崩溃率/错误率等信号

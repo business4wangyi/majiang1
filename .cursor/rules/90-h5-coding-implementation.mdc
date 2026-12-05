@@ -1,0 +1,56 @@
+---
+description: 编写或修改 H5 源码时必须应用：代码质量与实时审查规范
+alwaysApply: false
+generatedFrom: stacks/h5/coding-implementation.md
+managedBy: ide-rules-sync
+projectionMode: full
+globs:
+- '**/*.js'
+- '**/*.ts'
+- '**/*.vue'
+- '**/*.html'
+---
+
+<!-- projection:full generated; do not edit -->
+
+## 代码质量与实时审查规范
+
+### 1. 代码质量标准
+- **函数粒度**：函数长度控制在30~50行内，保持单一职责
+- **命名表达意图**：变量与函数命名需清晰传达业务含义，避免模糊缩写
+- **组合优先**：在模块设计中优先复用工具函数，减少重复代码
+- **纯函数优先**：能写成纯函数的逻辑保持无副作用，方便测试
+
+### 2. 技术栈约束（HarmonyOS H5插件）
+- **前端框架**：jQuery 2.1.4 + Vue.min.js（非构建版本），直接通过script标签引入
+- **JavaScript版本**：ES6+语法，但需考虑WebView兼容性
+- **CSS规范**：使用标准CSS3，避免依赖预处理器；响应式设计使用媒体查询
+- **测试框架**：Playwright进行跨平台自动化测试
+- **模块结构**：遵循现有目录结构（config/parameter/plugins/utils/common/data）
+- **配置管理**：使用localStorage进行本地持久化存储
+
+### 3. 文件组织规范
+- **第三方库**：统一存放于`www/m/js/libs/`目录
+- **工具函数**：通用工具存放于`www/m/js/utils/`目录
+- **插件数据**：插件配置文件存放于`www/m/js/data/`目录，命名为`data_插件ID.js`
+- **测试文件**：测试代码存放于`tests/`目录，按unit/integration/security/performance分类
+
+### 4. 模式与最佳实践
+- **模块化设计**：每个功能模块独立文件，通过全局变量或window对象导出
+- **展示与业务分离**：UI渲染逻辑与业务处理逻辑分离（如parameterUI.js与parameterCore.js）
+- **SRP原则**：模块保持单一职责，便于复用与测试
+- **配置外置**：可变参数通过配置文件管理，不硬编码
+
+### 5. 实时审查重点
+- **条件逻辑**：复杂条件需拆分或添加说明，避免深层嵌套
+- **DOM操作**：减少直接DOM操作，优先使用Vue数据绑定；必要时使用jQuery批量操作
+- **事件处理**：正确绑定和解绑事件，避免内存泄漏
+- **异步处理**：使用Promise或async/await处理异步操作，避免回调地狱
+- **资源释放**：页面卸载时清理定时器、事件监听器等资源
+
+### 6. H5插件开发规范
+- **原生通信**：使用`externalAPP.js`封装的接口与原生通信
+- **Web模拟**：开发调试时使用`webSimulator.js`模拟原生接口
+- **参数处理**：使用`parameterUtils.js`进行参数验证和格式化
+- **XSS防护**：所有用户输入使用`xss-protection.js`进行过滤
+- **错误日志**：使用`printManager.js`统一管理日志输出

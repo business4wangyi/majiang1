@@ -1,0 +1,39 @@
+---
+description: 代码探索纪律 — 先定位再限量读、克制 CodeGraph、禁整读摸底
+alwaysApply: true
+generatedFrom: common/agent/code-exploration-discipline.md
+managedBy: ide-rules-sync
+projectionMode: full
+---
+
+<!-- projection:full generated; do not edit -->
+
+# 代码探索与 Read 纪律（全局默认）
+
+探索源码或改码前，按顺序收窄范围，禁止一上来全库摸底：
+
+1. **先定位，再读取**
+   - 先用精确 Grep / 符号搜索 / CodeGraph（有索引时）找到目标文件与行号。
+   - Grep 必须带路径或 glob，禁止无目标的整仓扫描。
+   - 禁止为「验证已知答案」重复 Grep/Read。
+
+2. **默认限量 Read**
+   - 已知路径与行号后，用 Read(offset, limit)，单次窗口默认 ±40~80 行（约 80~160 行）。
+   - 禁止探索性整读 >200 行的源码文件（无 offset/limit）。
+   - 禁止并行 Read 多个大文件做摸底；可并行 Grep 与 CodeGraph 等定位类工具。
+
+3. **信息不足时再升级**
+   - 同一文件：限量 Read → 扩窗一次 → 仍不足则允许 Read 整文件。
+   - 跨文件调用链：优先再查一次结构工具（CodeGraph / 精确 Grep），而非批量整读多个文件。
+   - 用户明确要求「全文 review / 看整个文件」时，可直接整读。
+
+4. **例外（不受上述限制）**
+   - 规范/流程类 MUST Read（commit、security、build 等）。
+   - 即将 Edit 且文件 ≤200 行。
+   - 配置、文档、脚本等非源码探索（仍应优先 Grep 收窄路径）。
+   - 已注入或本会话已读过的规则/文档，禁止重复 Read。
+
+5. **执行原则**
+   - 够用即停：能回答或能改码时不继续探索。
+   - 引用代码用行号 citation，不为 citation 单独整读大文件。
+   - CodeGraph 有索引且任务涉及源码结构时，结构问题优先一次 CodeGraph，再 Read。

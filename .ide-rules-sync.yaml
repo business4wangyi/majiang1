@@ -1,0 +1,65 @@
+version: 1
+stack: h5
+
+overrides:
+  .cursor/rules-sources/majiang-hard-boundaries.md:
+    stem: 91-majiang-hard-boundaries
+    always_apply: true
+    description: "本仓硬边界：UI 不重写 core、自动化≠视觉冲顶、产物入库、中文说明（E0）"
+
+  .cursor/rules-sources/commit-policy-override.md:
+    stem: 91-commit-policy-override
+    always_apply: false
+    description: "提交判定本仓覆盖：默认不主动提交、提交后必须推送、产物入库差异（E0）"
+
+  .cursor/rules-sources/git-mcp-automation-override.md:
+    stem: 91-git-mcp-automation-override
+    always_apply: false
+    description: "Git 自动化本仓覆盖：提交后推送、自动提交须授权"
+
+  .cursor/rules-sources/security-baseline-override.md:
+    stem: 91-security-baseline-override
+    always_apply: false
+    description: "安全红线本仓覆盖：Web/XSS 与游戏 core 边界"
+
+  .cursor/rules-sources/communication-for-beginners.md:
+    stem: 91-communication-for-beginners
+    always_apply: false
+    description: "面向非工程读者的沟通与决策卡（E0）"
+
+  .cursor/rules-sources/superpowers-artifacts.md:
+    stem: 91-superpowers-artifacts
+    always_apply: false
+    description: "Spec / Superpowers 产物入库（R1，提交产物时 MUST）"
+
+  .cursor/rules-sources/development.md:
+    stem: 91-development
+    always_apply: false
+    description: "研发分层与协作：core→strategy→ui，禁止 UI 重写 core（R1）"
+    globs:
+      - "src/**"
+      - "docs/**"
+
+  .cursor/rules-sources/testing-quality.md:
+    stem: 91-testing-quality
+    always_apply: false
+    description: "测试与质量保障（R1）"
+    globs:
+      - "tests/**"
+      - "scripts/test/**"
+
+  .cursor/rules-sources/manual-acceptance.md:
+    stem: 91-manual-acceptance
+    always_apply: false
+    description: "人工验收场景清单与留痕（R1）；Agent 不得自批"
+    globs:
+      - "docs/product/**"
+      - "scripts/test/**"
+
+  .cursor/rules-sources/majiang-web-e2e-matrix.md:
+    stem: 91-majiang-web-e2e-matrix
+    always_apply: false
+    description: "麻将 Web e2e / 视觉回归矩阵（R1）"
+    globs:
+      - "scripts/test/**"
+      - "tests/**"

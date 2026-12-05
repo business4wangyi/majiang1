@@ -1,0 +1,106 @@
+---
+description: 上下文优化自动化规则（H5）
+alwaysApply: false
+generatedFrom: stacks/h5/context-optimization.md
+managedBy: ide-rules-sync
+projectionMode: full
+---
+
+<!-- projection:full generated; do not edit -->
+
+# 上下文优化自动化规则
+
+## 核心原则
+AI必须主动使用优化脚本来减少上下文占用，提高执行效率。本规则确保AI在执行测试和Git操作时自动选择最优方案。
+
+## 强制使用优化脚本
+
+### 测试执行优先级
+AI在执行测试时**必须**按以下优先级选择：
+
+1. **首选**: `npm run test:quiet` - 简洁模式测试
+2. **移动端**: `npm run test:mobile` - 移动端简洁测试  
+3. **HarmonyOS**: `npm run test:harmonyos` - HarmonyOS简洁测试
+4. **最后选择**: 标准Playwright命令（仅在优化脚本不可用时）
+
+### Git操作优先级
+AI在执行Git操作时**必须**按以下优先级选择：
+
+1. **首选**: Git MCP（`git_status`、`git_commit` 等）— 见 [git-mcp-automation.md](../../common/vcs/git-mcp-automation.md)
+2. **最后选择**: 直接 Git 命令（仅当 MCP 不可用时）
+
+## 自动触发条件
+
+### 测试场景自动优化
+- 用户要求"运行测试"时 → 自动使用 `npm run test:quiet`
+- 用户要求"移动端测试"时 → 自动使用 `npm run test:mobile`
+- 用户要求"HarmonyOS测试"时 → 自动使用 `npm run test:harmonyos`
+- 上下文过长时 → 强制使用简洁模式
+
+### Git场景自动优化
+- 用户要求"检查状态"或"提交代码"时 → 使用 **Git MCP**（见 [git-mcp-automation.md](../../common/vcs/git-mcp-automation.md)）
+- Git 操作失败时 → 按 MCP 返回信息处理或重试
+
+## 执行规范
+
+### 脚本执行
+优化脚本通过标准 Shell / 终端执行（Desktop Commander 已 deprecated，不在默认链）：
+
+```bash
+cd /path/to/project && npm run test:quiet
+```
+
+### 输出处理
+- 使用简洁报告器减少输出
+- 仅显示关键结果信息
+- 失败时才显示详细错误
+
+## 配置文件引用
+
+### 优化脚本位置
+- `scripts/test/test-runner.js` - 统一测试执行器（已替代 test-optimized.js）
+- Git 操作：使用 **Git MCP**，见 [git-mcp-automation.md](../../common/vcs/git-mcp-automation.md)
+- `.context-config.json` - 上下文配置
+
+### Package.json 测试命令
+```json
+{
+  "scripts": {
+    "test:quiet": "QUIET_MODE=true node scripts/test/test-runner.js all",
+    "test:mobile": "npx playwright test tests/compatibility/ ...",
+    "test:harmonyos": "npx playwright test tests/compatibility/ ..."
+  }
+}
+```
+
+## 强制执行要求
+
+### AI行为要求
+1. **主动选择**: AI必须主动选择优化脚本，不需要用户明确指示
+2. **自动降级**: 优化脚本不可用时才使用标准命令
+3. **上下文监控**: 检测到上下文过长时自动切换简洁模式
+4. **错误处理**: 使用重试机制处理失败操作
+
+### 禁止行为
+- ❌ 直接使用冗长的Playwright命令
+- ❌ 重复执行失败的Git操作
+- ❌ 忽略可用的优化脚本
+- ❌ 在上下文过长时继续使用详细输出
+
+## 验证要求
+
+### 成功标准
+- 测试输出简洁明了
+- Git操作成功率提高
+- 上下文长度显著减少
+- 执行效率明显提升
+
+### 监控指标
+- 输出行数 < 100行（简洁模式）
+- Git重试成功率 > 90%
+- 测试执行时间保持稳定
+- 上下文占用减少 > 50%
+
+---
+
+**重要提醒**: 此规则具有最高优先级，AI必须严格遵循，确保所有测试和Git操作都通过优化脚本执行。

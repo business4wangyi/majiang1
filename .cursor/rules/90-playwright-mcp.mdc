@@ -1,0 +1,234 @@
+---
+description: 配置或使用 Playwright MCP 做前端自动化测试时必须应用
+alwaysApply: false
+generatedFrom: common/mcp/playwright-mcp.md
+managedBy: ide-rules-sync
+projectionMode: full
+---
+
+<!-- projection:full generated; do not edit -->
+
+# Playwright MCP 配置规范
+
+> 本文档定义了Playwright MCP在量化投资平台前端自动化测试中的配置标准和使用规范。
+
+## 1. MCP服务器配置
+
+### 标准配置
+```json
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": ["@playwright/mcp@latest"]
+    }
+  }
+}
+```
+
+### 高级配置选项
+```json
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "@playwright/mcp@latest",
+        "--browser", "chromium",
+        "--headless",
+        "--isolated",
+        "--output-dir", "output/playwright_tests",
+        "--viewport-size", "1280,720",
+        "--save-trace",
+        "--save-session"
+      ]
+    }
+  }
+}
+```
+
+## 2. 浏览器配置标准
+
+### 支持的浏览器
+- **Chromium** (默认推荐)
+- **Firefox** (跨浏览器测试)
+- **WebKit** (Safari兼容性测试)
+
+### 运行模式
+- **Headless模式**: `--headless` (CI/CD环境推荐)
+- **Headed模式**: 默认 (开发调试推荐)
+- **隔离模式**: `--isolated` (测试环境必须)
+
+### 设备模拟
+```bash
+# 移动设备测试
+--device "iPhone 15"
+--device "iPad Pro"
+--device "Samsung Galaxy S21"
+
+# 桌面设备测试
+--viewport-size "1920,1080"
+--viewport-size "1366,768"
+```
+
+## 3. 测试环境配置
+
+### 输出目录结构
+```
+output/playwright_tests/
+├── screenshots/          # 页面截图
+├── traces/              # 执行追踪
+├── sessions/            # 会话状态
+├── reports/             # 测试报告
+└── logs/               # 测试日志
+```
+
+### 网络配置
+```bash
+# 允许的域名
+--allowed-origins "localhost;127.0.0.1;*.quantification.local"
+
+# 阻止的域名
+--blocked-origins "*.ads.com;*.analytics.com"
+
+# 代理配置
+--proxy-server "http://proxy:8080"
+--proxy-bypass ".local,.internal"
+```
+
+## 4. 前端测试规范
+
+### 页面交互标准
+1. **元素定位**: 使用`browser_snapshot`获取页面结构
+2. **元素交互**: 通过element描述和ref引用进行精确操作
+3. **等待策略**: 使用`browser_wait_for`等待页面加载
+4. **错误检查**: 集成`browser_console_messages`检查JS错误
+
+### 测试用例结构
+```javascript
+// 1. 页面导航
+browser_navigate("http://localhost:8001")
+
+// 2. 页面快照
+browser_snapshot()
+
+// 3. 元素交互
+browser_click({
+  element: "数据获取按钮",
+  ref: "button[data-testid='fetch-data']"
+})
+
+// 4. 等待响应
+browser_wait_for({text: "数据获取完成"})
+
+// 5. 验证结果
+browser_console_messages()
+```
+
+## 5. 数据管理规范
+
+### 测试数据隔离
+- **独立数据库**: 使用test_quantification.db
+- **模拟API**: Mock所有外部API调用
+- **数据重置**: 每次测试前清理数据状态
+
+### API模拟配置
+```javascript
+// Mock Tushare API
+mockApi.setup({
+  endpoint: "/api/data/stocks",
+  response: {
+    code: 0,
+    data: mockStockData
+  }
+})
+```
+
+## 6. 安全配置
+
+### 生产环境限制
+- ❌ 禁用 `--no-sandbox`
+- ❌ 避免 `--ignore-https-errors`
+- ✅ 使用 `--isolated` 模式
+- ✅ 限制 `--allowed-origins`
+
+### 开发环境配置
+- ✅ 允许 `--ignore-https-errors` (仅开发)
+- ✅ 使用 `--save-trace` 调试
+- ✅ 启用 `--save-session` 状态保存
+
+## 7. 集成配置
+
+### 与Desktop Commander MCP集成
+```json
+{
+  "mcpServers": {
+    "desktop-commander": {
+      "command": "npx",
+      "args": ["-y", "@wonderwhy-er/desktop-commander"]
+    },
+    "playwright": {
+      "command": "npx",
+      "args": ["@playwright/mcp@latest", "--isolated"]
+    }
+  }
+}
+```
+
+### CI/CD配置
+```yaml
+# GitHub Actions示例
+- name: Setup Playwright MCP
+  run: |
+    npx @playwright/mcp@latest --headless --isolated \
+      --output-dir ./test-results \
+      --save-trace --save-session
+```
+
+## 8. 故障排除
+
+### 常见问题
+1. **浏览器未安装**: 运行`browser_install`命令
+2. **权限问题**: 检查`--no-sandbox`配置
+3. **网络超时**: 调整`--timeout`参数
+4. **元素定位失败**: 使用`browser_snapshot`重新获取页面结构
+
+### 调试技巧
+- 使用`--save-trace`保存执行追踪
+- 启用`browser_console_messages`查看JS错误
+- 使用`browser_take_screenshot`捕获页面状态
+- 检查`browser_network_requests`网络请求
+
+## 9. 性能优化
+
+### 测试执行优化
+- 使用`--headless`模式提升速度
+- 合理设置`--timeout`避免长时间等待
+- 使用`--isolated`避免状态污染
+- 批量执行相关测试用例
+
+### 资源管理
+- 定期清理`output/playwright_tests/`目录
+- 限制并发测试数量
+- 监控内存和CPU使用率
+- 使用`browser_close`及时释放资源
+
+## 10. 最佳实践
+
+### 测试设计原则
+1. **独立性**: 每个测试用例独立运行
+2. **可重复性**: 测试结果一致可重现
+3. **可维护性**: 测试代码清晰易懂
+4. **覆盖性**: 覆盖关键用户路径
+
+### 代码组织
+```
+tests/playwright/
+├── config/              # 配置文件
+├── fixtures/            # 测试数据
+├── pages/              # 页面对象
+├── specs/              # 测试用例
+└── utils/              # 工具函数
+```
+
+---

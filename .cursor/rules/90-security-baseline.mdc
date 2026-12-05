@@ -1,0 +1,44 @@
+---
+description: 安全基线（R1，敏感操作时 MUST Read）
+alwaysApply: false
+generatedFrom: common/security/security-baseline.md
+managedBy: ide-rules-sync
+projectionMode: full
+---
+
+<!-- projection:full generated; do not edit -->
+
+# 安全红线（跨栈通用）
+
+> 栈专属补充见 `stacks/ios/project-general.md`、`stacks/h5/project-general.md`。
+
+## 1. 敏感信息
+
+- **禁止硬编码**：Token、证书/私钥、账号密码、证件号、API 密钥、服务器地址等不得写入源码
+- **配置外置**：通过配置文件、环境变量或安全注入渠道管理
+- **日志脱敏**：手机号、证件号、token、人脸标识等敏感字段输出前必须脱敏
+- **本地存储**：个人信息落地使用 Keychain/加密存储（iOS）或受控 localStorage（H5，不含密钥）
+
+## 2. 注入与 XSS
+
+- **WebView/JS 注入**：禁止将不可信内容拼接为任意 JS；与 H5/原生交互仅允许白名单消息/协议
+- **XSS**：所有用户输入与插件参数必须校验与过滤；禁止在 HTML 中直接拼接用户输入
+- **动态执行**：默认拒绝 `eval`、`Function` 构造函数等（H5 插件场景）
+
+## 3. 传输与鉴权
+
+- 网络请求使用 HTTPS；必要时证书校验/固定（按项目封装）
+- 鉴权链路需可观测错误码、超时与重试边界
+- 防范 CSRF 等前端风险（H5）
+
+## 4. 合规
+
+- 代码原创性可控；开源引用须标注来源与许可证
+- 隐私最小化：仅采集业务必需字段，避免过度留存
+- 涉及隐私/安全/证件/鉴权的变更须经过审查
+
+## 5. AI 执行
+
+- 发现硬编码密钥时主动提醒并拒绝提交
+- 日志/错误信息中不得泄露完整敏感值
+- 破坏性安全相关操作须用户确认

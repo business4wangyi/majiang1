@@ -1,9 +1,0 @@
----
-description: 兼容入口：转发到 00-standards-index
-alwaysApply: false
----
-
-# 共享规范引读（兼容）
-
-请改用始终生效的 `.cursor/rules/00-standards-index.mdc`。  
-正文入口：`docs/standards/rules/index.md`。

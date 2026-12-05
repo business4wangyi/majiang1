@@ -1,0 +1,113 @@
+---
+description: Git commit 策略（E0，任务触发时 MUST Read）
+alwaysApply: false
+generatedFrom: common/vcs/commit-policy.md
+managedBy: ide-rules-sync
+projectionMode: full
+---
+
+<!-- projection:full generated; do not edit -->
+
+# 版本提交判定规范（VCS 无关）
+
+本文件定义**何时可以提交、何时禁止提交、日志消息格式**。与具体版本管理系统（SVN / Git）无关。
+
+执行提交命令前必须先满足本文；具体命令见：
+
+- SVN 通用流程：[svn-workflow-generic.md](svn-workflow-generic.md)
+- 仅 Git 场景：[git-mcp-automation.md](git-mcp-automation.md)
+- 项目专属示例：`overrides/examples/`（如晋金财富 SVN）
+
+## 必须满足的条件（AND）
+
+1. **功能完整性**：用户请求的功能已完整实现
+2. **代码质量**：无语法错误，逻辑完整，符合项目规范
+3. **变更规模**：文件数 1–10 个，代码行数 10–500 行，关联性强
+4. **用户态度**：用户未明确拒绝提交
+
+## 允许提交
+
+- 新功能实现完成
+- Bug 修复完成
+- 代码重构完成
+- 配置文件更新（项目配置、依赖、构建脚本）
+- 文档更新完成
+- 测试代码添加
+- 用户明确要求提交（「提交代码」「commit」「svn commit」等）
+- 阶段性完成确认
+- 保存进度要求
+
+## 禁止提交
+
+- 实验性/临时代码、调试代码
+- 功能实现不完整或有明显缺陷
+- 大规模架构变更（>500 行）或涉及核心架构
+- 用户明确拒绝（「不要提交」「先不 commit」）
+- 代码有明显错误
+- 未通过约定的构建/自检（若任务要求）
+
+## 提交消息格式
+
+统一使用常规提交风格（适用于 SVN log 与 Git commit message）：
+
+```text
+type(scope): 中文主题
+
+正文（可选，中文完整句，说明动机与影响）
+```
+
+### 语言（强制）
+
+- **主题与正文必须使用中文**（专有名词、路径、版本号、API 名可保留英文）。
+- `type`、`scope` 可保留英文缩写（如 `feat`、`ide-rules-sync`）；**禁止**整段主题仅用英文描述变更。
+- AI 与人工提交均遵守；PR 标题与提交说明同此要求。
+
+| type | 含义 |
+|------|------|
+| `feat` | 新功能 |
+| `fix` | Bug 修复 |
+| `docs` | 文档 |
+| `style` | 格式 |
+| `refactor` | 重构 |
+| `test` | 测试 |
+| `chore` | 构建/工具 |
+
+**推荐示例**
+
+- `feat(ios): 升级七鱼 SDK 至 11.5.0`
+- `refactor(chat-session-files): 改用 transcript 解析本会话修改文件`
+- `docs(standards): 明确提交说明以中文撰写`
+
+**不推荐**
+
+- `feat(ide-rules-sync): add submodule workflow`（主题应为中文）
+- `fix: handle edge case in parser`（主题应为中文）
+
+`type(scope):` 前缀保持英文小写；**subject 与多行正文须中文**（见「提交语言」）。
+
+### 提交语言
+
+1. **subject**（`type(scope):` 冒号后的标题）须用**中文**表述变更意图，不得使用全英文 subject
+2. 存在多行**正文**时，正文须为中文说明；专有名词、技术标识（如 `CI`、`commit-msg`、版本号、路径、标签名）可保留英文
+3. **禁止**因仓库历史、开源习惯、IDE 默认示例或 Agent 训练语料而编写全英文 subject/正文
+4. 用户在本轮对话中**明确要求**使用英文提交时，方可例外
+5. Git 业务仓须经 `.githooks/commit-msg` 调用校验脚本（正文源：`common/vcs/validate-commit-msg.sh`，可复制到业务仓 `scripts/` 或与钩子路径对齐）
+
+**示例（subject + 正文）：**
+
+```text
+feat(airules): v1.2 注册表触发器与规范索引
+
+用 ide-rules-sync 将 AIRules 钉到对应 tag；业务项目执行 update 刷新全文投影。
+```
+
+**反例（禁止）：** `feat(standards): v1.2 registry triggers and 11-row index`
+
+## AI 行为原则
+
+1. 完成修改后主动评估是否满足本文条件
+2. 满足条件且用户未拒绝时，按对应 VCS 规范执行提交
+3. 提交或拉取前先检查未提交内容，再同步远端；**传输优先 SSH**（Git 见 [git-mcp-automation.md](git-mcp-automation.md)，SVN 见 [svn-workflow-generic.md](svn-workflow-generic.md)），HTTPS/HTTP 仅作回退
+4. 提交失败时给出可执行修复建议
+5. 破坏性回滚/清理操作须用户明确确认
+6. 工作目录使用**绝对路径**

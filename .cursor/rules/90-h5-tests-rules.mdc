@@ -1,0 +1,84 @@
+---
+description: 编写 H5 测试代码时必须应用：Playwright/Jest 测试风格规范
+alwaysApply: false
+generatedFrom: stacks/h5/tests-rules.md
+managedBy: ide-rules-sync
+projectionMode: full
+globs:
+- tests/**/*.js
+- tests/**/*.ts
+---
+
+<!-- projection:full generated; do not edit -->
+
+# 测试代码风格与 Playwright / Jest 规范
+
+> 本规则聚焦「测试代码本身」的结构与风格，补充在 `1-6测试与质量保障.mdc` 之上的具体约定。适用于 `tests/**/*.js` 与 `tests/**/*.ts`。
+
+## 1. 测试文件与命名
+
+- **文件位置**：所有测试文件必须位于 `tests/` 目录树下，按照已有子目录分类（unit/integration/security/performance/remote/utils）。
+- **命名后缀**：统一使用 `.spec.js` / `.spec.ts` 或 `.test.js` / `.test.ts` 结尾。
+- **文件名风格**：使用 kebab-case，例如：
+  - `plugin-details.spec.js`
+  - `config-validation.spec.js`
+
+## 2. 用例结构与命名
+
+- **分组结构**：
+  - 使用 `test.describe()`（Playwright）或 `describe()`（Jest）按功能/模块分组。
+  - 嵌套层级控制在 2 级以内，避免深度嵌套。
+- **用例命名**：
+  - `test()` / `it()` 的名称必须使用 **中文描述业务行为与预期结果**。
+  - 推荐格式：`"当…时，应该…"` 或 `"xxx 场景下返回错误提示 yyy"`。
+- **三段式结构（AAA）**：
+  - **Arrange**：准备数据与环境
+  - **Act**：执行被测行为
+  - **Assert**：断言结果
+
+## 3. Playwright 风格约定
+
+- **导航与定位**：
+  - 优先使用 `page.getByRole` / `page.getByTestId` 等语义化定位方式。
+  - 仅在必要时使用 CSS 选择器；避免依赖易变的 DOM 结构。
+- **异步与等待**：
+  - 使用 `await` 配合 `page.waitFor*` 或内置等待，而不是 `setTimeout`。
+  - 禁止无意义的固定延时等待（如 `await page.waitForTimeout(5000)`）作为唯一手段。
+- **断言**：
+  - 使用 `await expect(locator).toBeVisible()` / `toHaveText()` / `toHaveURL()` 等高层断言。
+  - 对关键路径应同时验证 **页面状态** 与 **业务数据**。
+- **跨平台考虑**：
+  - 兼容多浏览器 / 多设备配置时，避免在用例中写死特定浏览器名称，统一使用配置文件控制。
+
+## 4. Jest / 单元测试风格约定
+
+- **纯函数优先**：对纯函数和无副作用逻辑优先编写单元测试。
+- **断言库**：统一使用 `expect()` 断言风格（Jest / Vitest 等）。
+- **隔离性**：
+  - 使用 `beforeEach` / `afterEach` 管理可变全局状态。
+  - 禁止在多个用例之间共享可变对象实例，避免测试顺序耦合。
+
+## 5. 测试数据与 Fixture
+
+- **测试数据来源**：
+  - 简单数据直接在测试中声明。
+  - 复杂或复用数据提取到 `tests/utils/` 或 `fixtures/`（若存在）中。
+- **Fixture 复用**：
+  - Playwright：优先使用内置 fixtures（如 `page`、`browser`），自定义 fixtures 放在统一位置并有清晰命名。
+  - Jest：复杂初始化逻辑抽到辅助函数，保持单个测试文件易读。
+
+## 6. 与 NPM Scripts 的对齐
+
+- **推荐执行方式**：
+  - 本地快速验证优先使用 `npm run test:quiet`。
+  - 平台相关测试使用 `npm run test:mobile` / `npm run test:harmonyos` 等已有脚本。
+- **筛选测试**：
+  - 使用测试框架提供的过滤机制（如 `test.only` / `describe.only`），调试完毕后必须移除。
+  - 禁止长期保留 `only` / `skip`，防止漏测。
+
+## 7. 可维护性与重构
+
+- **重复逻辑**：三个以上用例出现重复步骤时，应考虑抽取为辅助函数或封装 Page Object。
+- **失败调试**：
+  - 对频繁失败或关键用例，结合截图、视频、trace 等 Playwright 能力进行排查。
+  - 调试完成后清理临时调试代码与日志输出。

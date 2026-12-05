@@ -1,0 +1,77 @@
+---
+description: 使用 Git MCP、gh 或自动化提交、拉取同步时应用：Git 自动化流程（含拉取优先 SSH）
+alwaysApply: false
+generatedFrom: common/vcs/git-mcp-automation.md
+managedBy: ide-rules-sync
+projectionMode: full
+---
+
+<!-- projection:full generated; do not edit -->
+
+# Git MCP 自动化
+
+> 提交判定与消息格式见：[commit-policy.md](commit-policy.md)
+
+## 适用范围
+
+- 独立 Git 仓库内的任务
+- 用户明确要求「git commit」「使用 Git MCP」
+- **不**适用于以 SVN 为权威 VCS 的项目（见 `overrides/examples/` 或项目文档）
+
+## 核心原则
+
+AI 在满足 [commit-policy.md](commit-policy.md) 条件时，可调用 Git MCP 执行提交。基于 `cyanheads/git-mcp-server` v2.3.2。
+
+## MCP 服务器配置
+
+```json
+{
+  "mcpServers": {
+    "git-mcp-server": {
+      "command": "npx",
+      "args": ["@cyanheads/git-mcp-server"],
+      "env": {
+        "MCP_LOG_LEVEL": "info",
+        "GIT_SIGN_COMMITS": "false",
+        "MCP_TRANSPORT_TYPE": "stdio"
+      }
+    }
+  }
+}
+```
+
+| 变量 | 说明 | 默认 |
+|------|------|------|
+| `MCP_TRANSPORT_TYPE` | `stdio` 或 `http` | `stdio` |
+| `MCP_LOG_LEVEL` | 日志级别 | `info` |
+| `GIT_SIGN_COMMITS` | GPG 签名 | `false` |
+
+## 拉取与更新（传输优先级）
+
+`git fetch` / `git pull` / `git submodule update` / 提交前同步，按下列顺序选择传输方式，**成功即停止**。禁止先走 HTTPS 失败后再改 SSH。
+
+1. **SSH（优先）**：`git@host:org/repo.git` 或 `ssh://git@host/org/repo.git`
+   - remote 当前为 `https://` 时，先改为等价 SSH URL 再拉取（`git remote set-url`，或本次命令级 `url."git@host:".insteadOf="https://host/"`）
+   - 默认身份失败（如 `Permission denied (publickey)`）时，依次尝试 `~/.ssh` 下其他私钥（`ssh -i <key> -o IdentitiesOnly=yes`），不要立刻回退 HTTPS
+2. **HTTPS**：仅当本机无可用 SSH 身份、或远端明确不提供 SSH 时使用
+3. **其他**（如 git protocol）：最后手段
+
+提交或拉取前必须先 `git status`：有未提交变更时不得覆盖工作区，先向用户报告后再决定 stash / 提交 / 中止。优先 `git pull --ff-only`；无法快进时停止并说明分叉情况。
+
+## 执行流程
+
+1. 确认满足 [commit-policy.md](commit-policy.md)
+2. `git_set_working_dir`：当前 **Git 仓库根**绝对路径
+3. `git_status`（检查未提交内容）
+4. 按「拉取与更新」优先级同步远端（SSH 优先）
+5. `git_commit`（含 `filesToStage`；message 须满足 [commit-policy.md](commit-policy.md) 格式与「提交语言」）
+6. 反馈 commit hash
+
+## 安全
+
+- `git_clean`、`git_reset --hard` 等破坏性操作须用户明确确认
+- 勿对 SVN 工作副本误用 Git 命令
+
+## 参考
+
+- `npx @cyanheads/git-mcp-server`

@@ -1,0 +1,129 @@
+---
+description: H5 插件 Demo 项目文件与目录规范
+alwaysApply: false
+generatedFrom: stacks/h5/project-rules.md
+managedBy: ide-rules-sync
+projectionMode: full
+---
+
+<!-- projection:full generated; do not edit -->
+
+# 移动平台 H5插件Demo项目规范
+
+## 文件与目录规范
+
+文件与目录的组织、根目录约定、各级 README、**以及文件组织规范**（测试文件、脚本与临时文件存放等），**须查看并遵守** [file-management-rules.mdc](file-management-rules.mdc)。
+
+## 代码质量规范
+
+#### 文件大小限制
+- 每个类不能超过1000行
+- 每个方法或函数不能超过100行
+- 如超出限制，应拆分为多个文件或函数
+
+#### 注释规范
+- 所有修改必须有明确的中文注释
+- 重要功能必须包含详细的文档注释
+- 使用 AURA-X 协议标记重要变更
+
+#### 配置文件管理
+- 所有配置文件应有明确的用途说明
+- 避免硬编码，使用配置文件管理可变参数
+- 配置文件变更需要详细的变更日志
+
+### Git提交规范
+
+#### 提交信息格式
+使用常规提交格式：`type(scope): subject`
+
+**类型定义**：
+- `feat`: 新功能
+- `fix`: Bug修复
+- `docs`: 文档更新
+- `style`: 代码格式
+- `refactor`: 重构
+- `test`: 测试相关
+- `chore`: 构建/工具
+
+#### 示例
+```
+feat(plugin): 添加身份证OCR功能
+fix(ui): 修复移动端布局问题
+docs(readme): 更新安装说明
+chore: 清理临时文件并规范测试文件组织结构
+```
+
+### 开发工作流
+
+#### 实现前检查清单（避免重复造轮子）
+
+**重要**：在实现新功能或编写新脚本之前，必须完成以下检查：
+
+1. ✅ **检查 package.json**
+   ```bash
+   npm run | grep <关键词>
+   cat package.json | grep -A 2 "test:"
+   ```
+
+2. ✅ **搜索已有脚本**
+   ```bash
+   find scripts/ -name "*<关键词>*"
+   grep -r "<关键词>" scripts/
+   ```
+
+3. ✅ **阅读相关文档**
+   - 查看 `docs/tests/README.md`（文档索引）
+   - 阅读相关指南文档
+   - 查看文档中的"已有实现"章节
+
+4. ✅ **测试已有实现**
+   ```bash
+   npm run <已有脚本>
+   # 验证是否满足需求
+   ```
+
+5. ✅ **确认是否需要新实现**
+   - 如果已有实现满足需求，直接使用
+   - 如果已有实现不满足需求，在文档中说明原因
+
+**参考文档**：
+- [避免重复造轮子指南](../docs/tests/AVOID_DUPLICATE_WORK.md)
+- [测试文档索引](../docs/tests/README.md)
+
+#### 测试执行
+- 使用 `npm run test:quiet` 进行简洁模式测试
+- 移动端测试使用 `npm run test:mobile`
+- HarmonyOS测试使用 `npm run test:harmonyos`
+- **Android 模拟器测试**：优先使用 `npm run test:android:emulator`（已有完整实现）
+
+#### 代码提交
+- 完成功能开发后自动执行Git提交
+- 提交前确保所有测试通过
+- 使用 **Git MCP** 或 `git commit` 进行提交（见 [git-mcp-automation.md](../../common/vcs/git-mcp-automation.md)）
+
+#### 性能优化
+- 优先使用优化脚本减少上下文占用
+- 避免冗长的日志输出
+- 使用简洁的测试报告格式
+
+## 项目特定规则
+
+### H5插件开发
+- 优先使用H5实现，避免修改原生代码
+- 支持file://协议直接访问
+- 保持与现有data_*.js文件格式兼容
+
+### 配置管理
+- 使用configGenerator.js自动生成配置
+- 避免手动维护配置文件
+- 支持配置的导入导出功能
+
+### 用户体验
+- 所有功能必须支持移动端
+- 保持界面响应式设计
+- 提供清晰的错误提示和帮助信息
+
+---
+
+**最后更新**: 2025-01-20
+**版本**: 1.0.0
