@@ -81,7 +81,7 @@ flowchart TB
 1. `gate pre`（规范前门禁，可选注入任务描述）  
 2. 读脊骨 + 本波蓝图（若有）+ 触发表对应规则  
 3. 最小改动落地；UI 不重写 `core` 规则  
-4. 按 `docs/standards/testing/quality.md` 回归  
+4. 按 `docs/testing/` 与 `.cursor/rules/91-testing-quality.mdc` 回归（本地可用 `npm run test:gate`）  
 5. 回写脊骨/蓝图状态（已落地 / 下一刀）  
 6. `gate post`；用户要求再 commit（中文说明）
 

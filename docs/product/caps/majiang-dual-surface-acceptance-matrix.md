@@ -4,7 +4,7 @@
 > **施工账本**：缺口升格只写入 `majiang-dual-surface-cap-tasks.md`（一本账）。  
 > **规格**：`docs/superpowers/specs/2026-11-17-majiang-dual-surface-acceptance-design.md`  
 > **脊骨**：`docs/product/spines/majiang-dual-surface-target.md`  
-> **质量**：`docs/standards/testing/quality.md`
+> **质量**：`.cursor/rules/91-testing-quality.mdc`（入口见 `docs/testing/`）
 
 ## 1. 字段说明
 

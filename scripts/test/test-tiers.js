@@ -4,9 +4,10 @@ const fs = require('fs');
 const path = require('path');
 
 /**
- * 测试分层单一事实源（文件级，不搬动 tests/**）。
- * 集成清单为相对 tests/ 的路径；未登记的文件一律视为单元测试。
- * 分类口径见 docs/standards/testing/quality.md 第 1 节。
+ * 测试分层单一事实源（文件级）。
+ * - 历史集成：显式清单（相对 tests/）；暂保留根目录原位。
+ * - 新增集成：放 tests/<game>/integration/**，路径含 /integration/ 即计入集成层。
+ * 分类口径见 .cursor/rules-sources/testing-quality.md 与 docs/testing/。
  */
 const INTEGRATION_TEST_FILES = [
   'majiang/api-game.test.ts',
@@ -54,12 +55,17 @@ function toTestsRelative(file, testsRoot) {
   return rel.split(path.sep).join('/');
 }
 
+function isIntegrationRel(rel) {
+  if (INTEGRATION_TEST_FILES.includes(rel)) return true;
+  // 新集成落点：tests/<game>/integration/**
+  return /(^|\/)integration\//.test(rel.replace(/\\/g, '/'));
+}
+
 function filterFilesByTier(files, tier, testsRoot) {
   const resolved = resolveTier(tier === undefined ? 'all' : tier);
   if (resolved === 'all') return [...files];
-  const integration = new Set(INTEGRATION_TEST_FILES);
   return files.filter((file) => {
-    const isIntegration = integration.has(toTestsRelative(file, testsRoot));
+    const isIntegration = isIntegrationRel(toTestsRelative(file, testsRoot));
     return resolved === 'integration' ? isIntegration : !isIntegration;
   });
 }
@@ -79,6 +85,7 @@ module.exports = {
   INTEGRATION_TEST_FILES,
   TEST_TIERS,
   resolveTier,
+  isIntegrationRel,
   filterFilesByTier,
   assertIntegrationFilesExist,
 };

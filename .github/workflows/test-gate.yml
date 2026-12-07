@@ -1,6 +1,6 @@
 name: Test Gate
 
-# PR / 提交门禁：本地已跑通命令接入 CI（与每日回归分工见 docs/standards/testing/quality.md 1.3）。
+# PR / 提交门禁：本地已跑通命令接入 CI（阶段映射见 docs/testing/ 与 91-testing-quality；本地脚本 scripts/test/verify_test_gate.sh）。
 # 默认分支为 develop（origin/HEAD 指向 develop）；main 一并纳入，仓库无 main 时该分支触发不生效、无副作用。
 on:
   pull_request:

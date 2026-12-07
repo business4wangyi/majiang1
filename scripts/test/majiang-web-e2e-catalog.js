@@ -3,7 +3,7 @@
 /**
  * Web e2e 场景目录（规格 SSOT 的脚本镜像）
  * docs/superpowers/specs/2026-11-18-majiang-web-e2e-catalog-design.md
- * 人读矩阵：docs/standards/testing/majiang-web-e2e-matrix.md
+ * 人读矩阵：.cursor/rules/91-majiang-web-e2e-matrix.mdc（源：.cursor/rules-sources/majiang-web-e2e-matrix.md）
  * 独立回归：npm run regression:web（e2e:full + visual；不并入 daily）
  */
 const CASES = [

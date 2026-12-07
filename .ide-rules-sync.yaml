@@ -40,20 +40,31 @@ overrides:
       - "src/**"
       - "docs/**"
 
-  .cursor/rules-sources/testing-quality.md:
-    stem: 91-testing-quality
+  .cursor/rules-sources/workflow-testing-quality.md:
+    stem: 90-workflow-testing-quality
     always_apply: false
-    description: "测试与质量保障（R1）"
+    description: "通用测试原则（R1）：四层、旅程归 E2E、夹具唯一事实源"
     globs:
       - "tests/**"
       - "scripts/test/**"
+      - "docs/testing/**"
+
+  .cursor/rules-sources/testing-quality.md:
+    stem: 91-testing-quality
+    always_apply: false
+    description: "本仓测试落点与门禁映射（R1）"
+    globs:
+      - "tests/**"
+      - "scripts/test/**"
+      - "docs/testing/**"
 
   .cursor/rules-sources/manual-acceptance.md:
     stem: 91-manual-acceptance
     always_apply: false
-    description: "人工验收场景清单与留痕（R1）；Agent 不得自批"
+    description: "人工验收判定与触发表（R1）；Agent 不得自批；长清单见 docs/testing"
     globs:
       - "docs/product/**"
+      - "docs/testing/**"
       - "scripts/test/**"
 
   .cursor/rules-sources/majiang-web-e2e-matrix.md:
