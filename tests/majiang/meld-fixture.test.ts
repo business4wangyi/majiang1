@@ -3,7 +3,6 @@ import sinon from 'sinon';
 import http from 'http';
 import { AddressInfo } from 'net';
 import { GameState } from '../../src/majiang/core/game';
-import { Tile, TileType } from '../../src/majiang/core/tile';
 import {
   GameSession,
   SessionActionError,
@@ -75,20 +74,20 @@ describe('meld fixture（能碰 / 能吃）', function () {
     );
   });
 
-  // 复用 chi-ready（4万+6万 对 5万）：再补 3万/7万 → 对 5万 有 3 组吃法
   function createMultiChiSession(gameId: string): GameSession {
-    const session = GameSession.create({ mode: 'api', gameId, fixture: 'chi-ready' });
+    const session = GameSession.create({
+      mode: 'api',
+      gameId,
+      fixture: 'chi-multi-ready',
+    });
     session.start();
-    const human = session.game.getAllPlayers()[0];
-    human.handTiles[human.handTiles.length - 1] = new Tile(TileType.WAN, 3, 9251);
-    human.handTiles[human.handTiles.length - 2] = new Tile(TileType.WAN, 7, 9252);
-    human.sortHand();
     return session;
   }
 
-  it('多组吃：快照透传 3 组吃法，带合法选择吃到所选组（5/6/7万）', async () => {
+  it('chi-multi-ready：响应窗透传 3 组吃法，带合法选择吃到所选组（5/6/7万）', async () => {
     const session = createMultiChiSession('fx-chi-multi');
     const before = session.getTableSnapshot();
+    expect(before.phase).to.equal('response_window');
     const chi = before.availableActions.find((a) => a.id === 'chi');
     expect(chi?.chiCombinations).to.deep.equal([
       ['3万', '4万', '5万'],
@@ -102,9 +101,10 @@ describe('meld fixture（能碰 / 能吃）', function () {
     const meld = east.revealedSets.find((s) => s.type === 'CHI');
     expect(meld?.tiles.map((t) => t.toString())).to.deep.equal(['5万', '6万', '7万']);
     expect(after.phase).to.equal('player_turn');
+    expect(after.seats[0].meldGroups).to.deep.include(['5万', '6万', '7万']);
   });
 
-  it('多组吃：不带选择/越界被拒且状态零变化（响应窗与手牌保留）', async () => {
+  it('chi-multi-ready：不带选择/越界被拒且状态零变化（响应窗与手牌保留）', async () => {
     const session = createMultiChiSession('fx-chi-multi-reject');
     const fingerprintBefore = session.fingerprint();
     const handBefore = session.getTableSnapshot().selfHand;

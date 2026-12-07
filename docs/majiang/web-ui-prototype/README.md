@@ -19,7 +19,7 @@
 | 命令 | 含义 |
 |------|------|
 | `npm run majiang:web:e2e` | smoke：E01–E08 |
-| `npm run majiang:web:e2e:full` | full：E01–E17（含声明 defer，如 E17） |
+| `npm run majiang:web:e2e:full` | full：E01–E18（含声明 defer，如 E17） |
 
 > `npm run majiang:dual:smoke` 仍只依赖 **smoke**（不跑 full）。  
 > 功能自动化绿 ≠ 视觉冲顶通过。

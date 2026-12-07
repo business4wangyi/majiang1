@@ -8,7 +8,7 @@
 | 命令 | 含义 |
 |------|------|
 | `npm run majiang:web:e2e` | smoke（E01–E08） |
-| `npm run majiang:web:e2e:full` | full（含 smoke + E09–E17） |
+| `npm run majiang:web:e2e:full` | full（含 smoke + E09–E18） |
 | `npm run majiang:web:visual` | 阶段 B 金标像素防回退（大厅+局内桌 1440×900） |
 | `npm run regression:web` | **独立** Web 回归：`e2e:full` → `visual`（不并入 `regression:daily`） |
 
@@ -35,6 +35,7 @@
 | E15 | 广东术语文案 | full | |
 | E16 | 暗杠/补杠 | full | |
 | E17 | 异常终止 abort | full | **defer**（无真 abort API） |
+| E18 | 多组吃选组 | full | fixture `chi-multi-ready` |
 
 ## 视觉金标（阶段 B 实现帧）
 

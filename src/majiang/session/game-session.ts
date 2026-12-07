@@ -20,6 +20,7 @@ export type GameSessionMode = 'auto' | 'api';
 export type SessionFixtureId =
   | 'peng-ready'
   | 'chi-ready'
+  | 'chi-multi-ready'
   | 'hu-ready'
   | 'pass-ready'
   | 'gang-ready'
@@ -35,6 +36,7 @@ export type MeldFixtureId = SessionFixtureId;
 export const MELD_FIXTURE_IDS: readonly SessionFixtureId[] = [
   'peng-ready',
   'chi-ready',
+  'chi-multi-ready',
   'hu-ready',
   'pass-ready',
   'gang-ready',
@@ -155,6 +157,8 @@ export class GameSession {
       this.installPengReadyFixture();
     } else if (this.fixture === 'chi-ready') {
       this.installChiReadyFixture();
+    } else if (this.fixture === 'chi-multi-ready') {
+      this.installChiMultiReadyFixture();
     } else if (this.fixture === 'hu-ready') {
       this.installHuReadyFixture();
     } else if (this.fixture === 'pass-ready') {
@@ -805,9 +809,36 @@ export class GameSession {
 
   /**
    * 固定响应窗：北家打出 5万，人类为下家且手握 4万+6万 → 能吃。
-   * 清掉 3/7 万保证唯一组合，守单组无选择路径；多组吃由 chiCombinationIndex 选组（见多组吃回归）。
+   * 清掉 3/7 万保证唯一组合，守单组无选择路径；多组吃见 chi-multi-ready。
    */
   private installChiReadyFixture(): void {
+    this.installChiResponseFixture({
+      handValues: [4, 6],
+      tileIds: [9201, 9202, 9203],
+      expectComboCount: 1,
+      label: 'chi-ready',
+    });
+  }
+
+  /**
+   * 固定响应窗：北家打出 5万，人类手握 3/4/6/7万 → 三组吃法，须 chiCombinationIndex 选组。
+   * ponytail: 只改手牌/河牌/pending，不改 core 判定；升级可换成整山种子。
+   */
+  private installChiMultiReadyFixture(): void {
+    this.installChiResponseFixture({
+      handValues: [3, 4, 6, 7],
+      tileIds: [9261, 9262, 9263, 9264, 9265],
+      expectComboCount: 3,
+      label: 'chi-multi-ready',
+    });
+  }
+
+  private installChiResponseFixture(opts: {
+    handValues: number[];
+    tileIds: number[];
+    expectComboCount: number;
+    label: string;
+  }): void {
     const players = this.game.getAllPlayers();
     const human = this.getHumanPlayer();
     const discarderIndex = 3; // 北家 AI；下家即东家人类
@@ -815,7 +846,7 @@ export class GameSession {
     const discarder = players[discarderIndex];
 
     const type = TileType.WAN;
-    // 5万可吃组合涉及 3–7；只留植入的 4+6，保证唯一组合
+    // 5万可吃组合涉及 3–7；先清场再植入目标手牌
     const stripValues = new Set([3, 4, 5, 6, 7]);
     for (const p of players) {
       p.handTiles = p.handTiles.filter(
@@ -823,17 +854,27 @@ export class GameSession {
       );
     }
     this.normalizeHumanHandSize(human, 13);
-    human.handTiles[0] = new Tile(type, 4, 9201);
-    human.handTiles[1] = new Tile(type, 6, 9202);
+    if (opts.tileIds.length !== opts.handValues.length + 1) {
+      throw new Error(`fixture ${opts.label}: tileIds must cover hand + discard`);
+    }
+    opts.handValues.forEach((value, i) => {
+      human.handTiles[i] = new Tile(type, value, opts.tileIds[i]);
+    });
     human.sortHand();
 
-    const discarded = new Tile(type, 5, 9203);
+    const discarded = new Tile(type, 5, opts.tileIds[opts.tileIds.length - 1]);
     discarder.discardedTiles.push(discarded);
     this.game.setLastDiscardedTile(discarded);
 
     const actions = this.listHumanResponseActions(discarded);
     if (!actions.includes(PlayerAction.CHI)) {
-      throw new Error('fixture chi-ready: CHI not available');
+      throw new Error(`fixture ${opts.label}: CHI not available`);
+    }
+    const combos = RuleEngine.findChiCombinations(human.handTiles, discarded);
+    if (combos.length !== opts.expectComboCount) {
+      throw new Error(
+        `fixture ${opts.label}: expected ${opts.expectComboCount} chi combos, got ${combos.length}`
+      );
     }
     this.openResponseWindow(discarded, actions);
   }

@@ -1,0 +1,50 @@
+{
+  "id": "majiang-auto-test-gap",
+  "title": "自动档测试补缺 + 门禁覆盖验证（排除人工）",
+  "concurrency": 1,
+  "end_nodes": {
+    "finish": "TEST-COV-REPORT"
+  },
+  "items": [
+    {
+      "id": "TEST-AUDIT",
+      "kind": "task",
+      "alias": "audit",
+      "status": "pending",
+      "summary": "确认自动档缺口清单并写入本刀产物：番种单测缺 big-four-winds、concealed-hand；E17 abort 保持 catalog defer；排除 MJ-MAN 与视觉冲顶自批；排除 AlphaZero/性能工具铺测。",
+      "acceptance": "在 output/agent-io/queues/majiang-auto-test-gap/AUDIT.md 写下缺口与排除项；marker ok；禁止改业务 src；禁止自批人工/视觉。",
+      "depends_on": [],
+      "prompt_template": "task.md.tmpl"
+    },
+    {
+      "id": "TEST-WC-GAP",
+      "kind": "task",
+      "alias": "wc-gap",
+      "status": "pending",
+      "summary": "补齐 tests/majiang/win-conditions/ 下 win-conditions_big-four-winds 与 win-conditions_concealed-hand 单元测（正例+反例，对齐同目录既有风格）；npm run test:unit 绿。",
+      "acceptance": "两个新 .test.ts 入库风格一致；对应 detector 正反例断言；test:unit 通过；禁止改 core 判定逻辑（只加测）；禁止碰 AlphaZero。",
+      "depends_on": ["TEST-AUDIT"],
+      "prompt_template": "task.md.tmpl"
+    },
+    {
+      "id": "TEST-GATE",
+      "kind": "task",
+      "alias": "gate",
+      "status": "pending",
+      "summary": "跑自动档覆盖验证：bash scripts/test/verify_test_gate.sh；npm run majiang:web:e2e:full；npm run majiang:dual:nightly。E17 defer 不算红。",
+      "acceptance": "三命令均 exit 0；将各阶段摘要写入 output/agent-io/queues/majiang-auto-test-gap/GATE-RUN.md；失败则 marker failed 并停；禁止自批人工/视觉冲顶。",
+      "depends_on": ["TEST-WC-GAP"],
+      "prompt_template": "task.md.tmpl"
+    },
+    {
+      "id": "TEST-COV-REPORT",
+      "kind": "task",
+      "alias": "cov-report",
+      "status": "pending",
+      "summary": "汇总覆盖验证结论：四层自动档（单元/集成/dual-smoke/e2e smoke）+ e2e full + nightly；写明排除人工与视觉冲顶；产出可读报告。",
+      "acceptance": "写入 docs/testing/auto-coverage-verification.md（或 output 下报告并在 tests/README 登记一行指针）；结论含 PASS/缺口/排除项；marker ok；禁止宣称人工或视觉毕业。",
+      "depends_on": ["TEST-GATE"],
+      "prompt_template": "task.md.tmpl"
+    }
+  ]
+}

@@ -3,10 +3,10 @@ import { expect } from 'chai';
 const catalog = require('../../scripts/test/majiang-web-e2e-catalog');
 
 describe('majiang-web-e2e-catalog', () => {
-  it('E01–E17 齐全且 id 唯一', () => {
+  it('E01–E18 齐全且 id 唯一', () => {
     const cases = catalog.getE2eCases();
     expect(cases.map((c: { id: string }) => c.id)).to.deep.equal(
-      Array.from({ length: 17 }, (_, i) => `E${String(i + 1).padStart(2, '0')}`)
+      Array.from({ length: 18 }, (_, i) => `E${String(i + 1).padStart(2, '0')}`)
     );
   });
 
@@ -14,10 +14,10 @@ describe('majiang-web-e2e-catalog', () => {
     const smoke = catalog.casesForSuite('smoke').map((c: { id: string }) => c.id);
     const full = catalog.casesForSuite('full').map((c: { id: string }) => c.id);
     expect(smoke).to.deep.equal(['E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08']);
-    expect(full).to.have.length(17);
+    expect(full).to.have.length(18);
   });
 
-  it('每条有 runner；E16 已装夹具不 defer；E17 诚实 defer', () => {
+  it('每条有 runner；E16/E18 已装夹具不 defer；E17 诚实 defer', () => {
     for (const c of catalog.getE2eCases()) {
       expect(c.runner, c.id).to.be.a('string').and.not.empty;
     }
@@ -28,5 +28,8 @@ describe('majiang-web-e2e-catalog', () => {
     expect(byId.E16.fixture).to.equal('angang-ready');
     expect(byId.E17.defer).to.equal(true);
     expect(byId.E17.deferReason).to.be.a('string').and.not.empty;
+    expect(byId.E18.defer).to.not.equal(true);
+    expect(byId.E18.fixture).to.equal('chi-multi-ready');
+    expect(byId.E18.runner).to.equal('chiMultiSelect');
   });
 });

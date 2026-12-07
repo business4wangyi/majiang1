@@ -1,7 +1,7 @@
 # 广东麻将 Web e2e 场景目录表设计
 
 > 日期：2026-11-18  
-> 状态：已落地（smoke E01–E08；full E01–E16 绿，E17 声明 defer）  
+> 状态：已落地（smoke E01–E08；full E01–E16/E18 绿，E17 声明 defer）  
 > 范围：仅 Web 端真浏览器 e2e；CLI / 其他端另波
 
 ## 1. 背景与目标
@@ -25,7 +25,7 @@
 | 回归形态 | B：`e2e` = smoke；`e2e:full` = 全表 |
 | 架构 | 方案 A：夹具目录表驱动 |
 
-## 3. 场景目录（E01–E17）
+## 3. 场景目录（E01–E18）
 
 | ID | 场景 | 夹具/入口 | 断言要点 | 档 |
 |----|------|-----------|----------|----|
@@ -46,6 +46,7 @@
 | E15 | 广东术语文案 | 局内关键态 | 可见文案无「荣和 / 立直 / 听牌」 | full |
 | E16 | 暗杠 / 补杠 | **新** 若 Session 能装 | 点杠后状态合理 | full；不能装则 `defer` |
 | E17 | 异常终止 abort | 示意已有；真 abort 若无入口 | 无入口则 `defer` | full / defer |
+| E18 | 多组吃选组 | `chi-multi-ready` | 点吃只开选组；选组后副露为所选 | full |
 
 ### 硬不做（本波）
 
@@ -87,7 +88,7 @@ flowchart TB
 
 | 部件 | 职责 | 不做什么 |
 |------|------|----------|
-| `majiang-web-e2e-catalog.js` | E01–E17：id、档位、fixture、runner 名、defer 标记 | 不启浏览器 |
+| `majiang-web-e2e-catalog.js` | E01–E18：id、档位、fixture、runner 名、defer 标记 | 不启浏览器 |
 | `majiang-web-e2e.js` | 按 `MAJIANG_E2E_SUITE=smoke\|full` 过滤执行；汇总 JSON | 不造规则 |
 | `GameSession` | 新 fixture 装牌面开窗 | 不改 canHu / canPeng 等 |
 | `api-bridge` | 透传 `?fixture=` | 不解析业务规则 |

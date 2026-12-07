@@ -582,6 +582,114 @@ async function runMeldFixtureE2e() {
 }
 
 /**
+ * E18：多组吃选组旅程。
+ * 点「吃」只打开选组（无 POST）→ 点所选组才提交 → 副露为所选组合。
+ */
+async function assertChiMultiSelectViaUi(base) {
+  return withBrowser(async (page) => {
+    await page.goto(`${base}/index.html?fixture=chi-multi-ready`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 60000,
+    });
+    await page.waitForFunction(() => window.__majiangApiBridgeInstalled === true, null, {
+      timeout: 10000,
+    });
+    await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().includes('/games') &&
+          r.request().method() === 'POST' &&
+          r.status() === 201,
+        { timeout: 60000 }
+      ),
+      page.click('#startGameBtn'),
+    ]);
+    await page.waitForFunction(() => {
+      const api = window.__majiangE2e;
+      if (!api) return false;
+      const ids = api.getAvailableActionIds();
+      const combos = api.getChiCombinations ? api.getChiCombinations() : [];
+      return (
+        api.getPhase() === 'response_window' &&
+        ids.includes('chi') &&
+        !ids.includes('confirm') &&
+        Array.isArray(combos) &&
+        combos.length === 3
+      );
+    }, null, { timeout: 30000 });
+
+    const combosBefore = await page.evaluate(() => window.__majiangE2e.getChiCombinations());
+    if (JSON.stringify(combosBefore) !== JSON.stringify([
+      ['3万', '4万', '5万'],
+      ['4万', '5万', '6万'],
+      ['5万', '6万', '7万'],
+    ])) {
+      throw new Error(`chi-multi-ready unexpected combos: ${JSON.stringify(combosBefore)}`);
+    }
+
+    // 点吃：只展开选组，不得立刻 POST /actions
+    let prematurePost = false;
+    const onPremature = (r) => {
+      if (r.url().includes('/actions') && r.request().method() === 'POST') {
+        prematurePost = true;
+      }
+    };
+    page.on('response', onPremature);
+    try {
+      await page.evaluate(async () => {
+        await window.__majiangE2e.submit('chi');
+      });
+      await page.waitForSelector('[data-chi-combination-index="2"]', {
+        timeout: 10000,
+        state: 'visible',
+      });
+      await page.waitForTimeout(200);
+      if (prematurePost) {
+        throw new Error('chi multi: submit(chi) must not POST before combination pick');
+      }
+      if ((await page.evaluate(() => window.__majiangE2e.getPhase())) !== 'response_window') {
+        throw new Error('chi multi: phase changed before combination pick');
+      }
+    } finally {
+      page.off('response', onPremature);
+    }
+
+    await Promise.all([
+      page.waitForResponse(
+        (r) => r.url().includes('/actions') && r.request().method() === 'POST',
+        { timeout: 60000 }
+      ),
+      page.click('[data-chi-combination-index="2"]'),
+    ]);
+    await page.waitForFunction(() => {
+      const api = window.__majiangE2e;
+      return api && !api.isSubmitting() && api.getPhase() === 'player_turn';
+    }, null, { timeout: 30000 });
+
+    const meldGroups = await page.evaluate(() =>
+      window.__majiangE2e.getSelfMeldGroups
+        ? window.__majiangE2e.getSelfMeldGroups()
+        : []
+    );
+    const hasSelected = meldGroups.some(
+      (g) => Array.isArray(g) && g.join(',') === '5万,6万,7万'
+    );
+    if (!hasSelected) {
+      throw new Error(
+        `chi multi: expected east meld 5/6/7万 after pick index 2; got ${JSON.stringify(meldGroups)}`
+      );
+    }
+    return {
+      fixture: 'chi-multi-ready',
+      did: 'chi',
+      selectedIndex: 2,
+      phase: 'player_turn',
+      meld: ['5万', '6万', '7万'],
+    };
+  });
+}
+
+/**
  * 通用夹具动作：等 /games 201、排除原型 confirm，再 submit actionId。
  * expectPhase 为 null 时只等提交结束；否则等到目标 phase。
  */
@@ -1004,6 +1112,7 @@ async function main() {
     abortTrue: async () => {
       throw new Error('runner abortTrue not implemented');
     },
+    chiMultiSelect: () => withApiServer((base) => assertChiMultiSelectViaUi(base)),
   };
 
   let failed = 0;

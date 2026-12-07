@@ -39,6 +39,13 @@ const CASES = [
     defer: true,
     deferReason: '真 abort 无 API 入口则保持 defer；E03 示意已覆盖样式',
   },
+  {
+    id: 'E18',
+    title: '多组吃选组',
+    tier: 'full',
+    runner: 'chiMultiSelect',
+    fixture: 'chi-multi-ready',
+  },
 ];
 
 function getE2eCases() {

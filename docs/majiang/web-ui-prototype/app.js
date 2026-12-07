@@ -1729,6 +1729,13 @@ window.__majiangE2e = {
       ? chiAction.chiCombinations.map((combo) => combo.slice())
       : [];
   },
+  getSelfMeldGroups: () => {
+    const seats = (appState.tableSnapshot && appState.tableSnapshot.seats) || [];
+    const self = seats[0];
+    return self && Array.isArray(self.meldGroups)
+      ? self.meldGroups.map((g) => (Array.isArray(g) ? g.slice() : g))
+      : [];
+  },
   async submit(actionId, chiCombinationIndex) {
     await submitAction(actionId, chiCombinationIndex);
   },
