@@ -259,6 +259,12 @@ body {
   color: #ffd2cc;
 }
 
+.lobby-unwired {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
 .primary-btn {
   min-height: 46px;
   width: 100%;

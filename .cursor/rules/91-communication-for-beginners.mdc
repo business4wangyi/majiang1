@@ -51,7 +51,7 @@ projectionMode: full
 
 ## 抬天花板时
 
-多切片或改整页信息架构时：人审优先批**波次终态**（故事 + 硬不做 + UI 层），不要默认甩每一刀 diff。细则见 `docs/product/delivery-flow.md`。
+多切片或改整页信息架构时：先确认 **已批 PRD 功能编号 + 已批 UI 稿**（见 `docs/product/product-ui-delivery-axis.md`）；人审施工范围优先批**波次终态**（故事 + 硬不做 + UI 层），不要默认甩每一刀 diff。细则见 `docs/product/delivery-flow.md`。
 
 ## 麻将专属硬边界（说明时也要守）
 

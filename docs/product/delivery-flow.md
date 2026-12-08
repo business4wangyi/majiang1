@@ -1,6 +1,7 @@
 # 目标封顶 → 波次 → 切片落地流程
 
-> **角色**：本仓产品/UI 抬天花板时的人审与施工合同（E0）。  
+> **角色**：本仓产品/UI 抬天花板时的**施工与封顶工具**（E0）。  
+> **主轴**：产品 → UI → 开发 → 验证 → 交付见 [product-ui-delivery-axis.md](./product-ui-delivery-axis.md)；本文服务主轴第 3–5 阶段，**不**替代 PRD / 整页 hifi 人批。  
 > **参考来源**：quantification 的脊骨/波次/U0·U1·U2 模型；**按本仓裁剪**，不引入 OpenSpec / Fast-lane / 厚卡机器轴。  
 > **已有闸门**：麻将 Web UI 仍遵守阶段A设计冻结 / 阶段B实现一致性（见 `docs/majiang/WEB_UI_PRODUCT_INTERACTION_DESIGN.md`）。
 

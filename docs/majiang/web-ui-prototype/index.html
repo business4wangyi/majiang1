@@ -38,8 +38,14 @@
       <footer class="lobby-drawer">
         <details class="lobby-secondary">
           <summary>最近对局</summary>
-          <p id="recentGamesEmpty">暂无最近对局，开始一局后会在这里显示。</p>
+          <p id="recentGamesEmpty">还没有最近对局，开始一局后会在这里显示</p>
           <ul id="recentGamesList" class="hidden"></ul>
+        </details>
+        <details class="lobby-secondary">
+          <summary>更多（P1 占位）</summary>
+          <p id="lobbyFriendsPlaceholder" class="lobby-unwired" data-feature-id="F-pilot-friends">
+            好友房：未接入（F-pilot-friends）
+          </p>
         </details>
         <details id="lobbyDiagDetails" class="lobby-secondary lobby-diagnostics">
           <summary>诊断</summary>
@@ -51,8 +57,8 @@
 
     <section id="tablePage" class="page table-page hidden" aria-busy="false">
       <div id="tableLoadingPanel" class="table-loading-panel hidden">
-        <h2>牌桌加载中...</h2>
-        <p>正在同步对局状态，请稍候。</p>
+        <h2 id="tableLoadingTitle">正在加载牌桌…</h2>
+        <p id="tableLoadingBody">正在同步对局状态…</p>
       </div>
       <header class="topbar table-aux">
         <div class="status-block">
@@ -301,6 +307,7 @@
       </div>
     </div>
 
+    <script src="./ui-copy.js"></script>
     <script src="./view-model-adapter.js"></script>
     <script src="./app.js"></script>
     <script src="./api-bridge.js"></script>

@@ -11,6 +11,7 @@ describe('CAP-WEB-LOBBY / MJ-WEB-LOBBY-01 / MJ-LOBBY-U0-01', () => {
   const html = fs.readFileSync(path.join(protoRoot, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(protoRoot, 'styles.css'), 'utf8');
   const appJs = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+  const uiCopyJs = fs.readFileSync(path.join(protoRoot, 'ui-copy.js'), 'utf8');
 
   it('品牌英雄级 + 单主 CTA + 只读配置芯片 id 在场', () => {
     expect(html).to.match(/广东麻将/);
@@ -50,5 +51,17 @@ describe('CAP-WEB-LOBBY / MJ-WEB-LOBBY-01 / MJ-LOBBY-U0-01', () => {
     expect(alwaysDump, 'renderLobby 不得在诊断折叠时无条件 JSON.stringify 到 lobbyDiagOutput').to.equal(
       false
     );
+  });
+
+  it('状态句式试点：ui-copy 入页 + 空/错/未接入节点在场', () => {
+    expect(html).to.match(/src=["']\.\/ui-copy\.js["']/);
+    expect(uiCopyJs).to.match(/formatLoadError/);
+    expect(uiCopyJs).to.match(/UNWIRED\s*=\s*["']未接入["']/);
+    expect(html).to.match(/id=["']recentGamesEmpty["'][^>]*>还没有最近对局/);
+    expect(html).to.match(/id=["']lobbyError["'][^>]*role=["']alert["']/);
+    expect(html).to.match(/id=["']lobbyFriendsPlaceholder["'][^>]*data-feature-id=["']F-pilot-friends["']/);
+    expect(html).to.match(/好友房：未接入/);
+    expect(appJs).to.match(/MajiangUiCopy/);
+    expect(appJs).to.match(/formatLoadError/);
   });
 });

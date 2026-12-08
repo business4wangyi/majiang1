@@ -14,7 +14,7 @@ globs:
 # 研发规则与协作约定
 
 > **R1** — 改 `src/**` / 分层 / 跨游戏模块时 **MUST Read**。  
-> 任务装载：Cursor `.cursor/rules` 受管规则 + 本目录 overrides；交付流程见 `docs/product/delivery-flow.md`。
+> 任务装载：Cursor `.cursor/rules` 受管规则 + 本目录 overrides；产品主轴见 `docs/product/product-ui-delivery-axis.md`；定封顶施工见 `docs/product/delivery-flow.md`。
 
 ## 适用范围
 - 适用于本仓库中的开发、重构、测试、文档与提交流程。
@@ -32,7 +32,8 @@ globs:
 - 井字棋架构决策：`docs/tic-tac-toe/ARCHITECTURE_DECISION.md`
 - 井字棋目录结构与用户流程：`docs/tic-tac-toe/FOLDER_STRUCTURE.md`、`docs/tic-tac-toe/MVP_USER_GUIDE.md`
 - 云端自动化与交付流程：`docs/cloud-automation/CLOUD_DEVELOPMENT_AUTOMATION_GUIDE.md`、`docs/cloud-automation/SETUP_GUIDE.md`、`docs/cloud-automation/DEPLOYMENT_GUIDE.md`
-- 定封顶落地流程：`docs/product/delivery-flow.md`
+- 产品主轴（PRD→UI→开发→验证→交付）：`docs/product/product-ui-delivery-axis.md`
+- 定封顶施工（脊骨/波次，主轴第 3–5 阶段）：`docs/product/delivery-flow.md`
 - Git / 提交：`commit-policy.md`、`git-mcp-automation.md`
 - Desktop Commander：`desktop-commander-mcp-priority.md`
 

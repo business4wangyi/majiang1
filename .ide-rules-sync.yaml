@@ -7,6 +7,15 @@ overrides:
     always_apply: true
     description: "本仓硬边界：UI 不重写 core、自动化≠视觉冲顶、产物入库、中文说明（E0）"
 
+  .cursor/rules-sources/product-ui-delivery-axis.md:
+    stem: 91-product-ui-delivery-axis
+    always_apply: false
+    description: "产品→UI→开发→验证→交付主轴（E0）；脊骨波次为施工层"
+    globs:
+      - "docs/product/**"
+      - "docs/majiang/**"
+      - "docs/superpowers/**"
+
   .cursor/rules-sources/commit-policy-override.md:
     stem: 91-commit-policy-override
     always_apply: false

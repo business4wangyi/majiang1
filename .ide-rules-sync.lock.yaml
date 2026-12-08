@@ -59,27 +59,33 @@ rules:
 - stem: 90-security-baseline
   source: common/security/security-baseline.md
   contentHash: 4a266917ed0f2297
+- stem: 90-workflow-testing-quality
+  source: .cursor/rules-sources/workflow-testing-quality.md
+  contentHash: 24767530058ea83b
 - stem: 91-commit-policy-override
   source: .cursor/rules-sources/commit-policy-override.md
   contentHash: f362bc39a8532071
 - stem: 91-communication-for-beginners
   source: .cursor/rules-sources/communication-for-beginners.md
-  contentHash: e688a241019c1f58
+  contentHash: bd8c34d7f8d41816
 - stem: 91-development
   source: .cursor/rules-sources/development.md
-  contentHash: 45e175fc22c135b8
+  contentHash: 5208c23c7a3e230f
 - stem: 91-git-mcp-automation-override
   source: .cursor/rules-sources/git-mcp-automation-override.md
   contentHash: 9704d30b1f41cc5d
 - stem: 91-majiang-hard-boundaries
   source: .cursor/rules-sources/majiang-hard-boundaries.md
-  contentHash: 7df289ab6db5daa1
+  contentHash: a5a7f0f329895e56
 - stem: 91-majiang-web-e2e-matrix
   source: .cursor/rules-sources/majiang-web-e2e-matrix.md
-  contentHash: dc3b4147c26f9fc2
+  contentHash: 9ab4fa469f8994ce
 - stem: 91-manual-acceptance
   source: .cursor/rules-sources/manual-acceptance.md
-  contentHash: 77d09d5df3af699f
+  contentHash: 117a8ad85e66675c
+- stem: 91-product-ui-delivery-axis
+  source: .cursor/rules-sources/product-ui-delivery-axis.md
+  contentHash: fe7fd82fe08c584a
 - stem: 91-security-baseline-override
   source: .cursor/rules-sources/security-baseline-override.md
   contentHash: 2016c2404aa71433
@@ -88,4 +94,4 @@ rules:
   contentHash: 5a6f7706b3a78073
 - stem: 91-testing-quality
   source: .cursor/rules-sources/testing-quality.md
-  contentHash: cf783f97a6b503de
+  contentHash: 3df2118256e86c3d

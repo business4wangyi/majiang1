@@ -1,4 +1,5 @@
 const { ACTION_ORDER, createTableViewModelFromSnapshot, createDefaultLobbyState, createDefaultTableSnapshot, createResultSummary } = window.MajiangViewModelAdapter;
+const UiCopy = window.MajiangUiCopy;
 const PAGE_PARAMS = new URLSearchParams(window.location.search);
 const IS_ACCEPTANCE_MODE = PAGE_PARAMS.get("acceptance") === "1";
 const TILE_SPRITE_HREF = "assets/mahjong-tiles.svg";
@@ -330,7 +331,8 @@ function setInlineError(err) {
     return;
   }
   node.classList.remove("hidden");
-  node.textContent = err.message;
+  const msg = String(err.message || "");
+  node.textContent = msg.includes("：") ? msg : UiCopy.formatLoadError("操作失败", msg || "请重试");
 }
 
 function setGlobalSyncError(err) {
@@ -375,6 +377,10 @@ function renderRoute() {
   const lock = appState.phase === "table_loading";
   document.getElementById("tablePage").setAttribute("aria-busy", lock ? "true" : "false");
   loading.classList.toggle("hidden", !lock);
+  const loadingTitle = document.getElementById("tableLoadingTitle");
+  const loadingBody = document.getElementById("tableLoadingBody");
+  if (loadingTitle) loadingTitle.textContent = UiCopy.table.loadingTitle;
+  if (loadingBody) loadingBody.textContent = UiCopy.table.loadingBody;
   table.querySelectorAll(".topbar, .table-layout, .hand-panel, .action-bar, .action-reason-list-panel, .action-reason-panel, #inlineError, #interactionFeedback").forEach((node) => {
     node.classList.toggle("hidden", lock);
   });
@@ -391,20 +397,23 @@ function renderLobby() {
   const errorNode = document.getElementById("lobbyError");
   if (appState.phase === "creating_game") {
     startBtn.disabled = true;
-    startBtn.textContent = "创建中...";
+    startBtn.textContent = UiCopy.lobby.ctaBusy;
   } else {
     startBtn.disabled = false;
-    startBtn.textContent = appState.phase === "lobby_error" ? "重试创建" : "开始对局";
+    startBtn.textContent = appState.phase === "lobby_error" ? UiCopy.lobby.ctaRetry : UiCopy.lobby.ctaStart;
   }
   if (appState.phase === "lobby_error") {
     errorNode.classList.remove("hidden");
-    errorNode.textContent = appState.lastLobbyError || "创建失败：请重试或查看诊断";
+    errorNode.textContent =
+      appState.lastLobbyError ||
+      UiCopy.formatLoadError(UiCopy.lobby.createFailedWhat, UiCopy.lobby.createFailedFallbackReason);
   } else {
     errorNode.classList.add("hidden");
   }
 
   const recentEmpty = document.getElementById("recentGamesEmpty");
   const recentList = document.getElementById("recentGamesList");
+  recentEmpty.textContent = UiCopy.lobby.emptyRecent;
   if (!appState.lobby.recentGames.length) {
     recentEmpty.classList.remove("hidden");
     recentList.classList.add("hidden");
@@ -417,6 +426,11 @@ function renderLobby() {
       li.textContent = `${g.id} ${g.result}`;
       recentList.appendChild(li);
     });
+  }
+
+  const friendsPlaceholder = document.getElementById("lobbyFriendsPlaceholder");
+  if (friendsPlaceholder) {
+    friendsPlaceholder.textContent = `好友房：${UiCopy.unwiredLabel(UiCopy.lobby.friendsUnwiredFeatureId)}`;
   }
 
   const diagDetails = document.getElementById("lobbyDiagDetails");
@@ -533,8 +547,8 @@ function renderFeedback(model) {
   feedback.classList.remove("interaction-feedback--normal", "interaction-feedback--submitting", "interaction-feedback--error", "interaction-feedback--waiting");
   if (appState.phase === "table_loading") {
     feedback.classList.add("interaction-feedback--waiting");
-    text.textContent = "牌桌加载中，请稍候...";
-    announceForScreenReader("牌桌加载中，请稍候");
+    text.textContent = UiCopy.table.loadingFeedback;
+    announceForScreenReader(UiCopy.table.loadingFeedback);
     return;
   }
   if (model.phase === "ended") {
@@ -545,8 +559,8 @@ function renderFeedback(model) {
   }
   if (model.submitting) {
     feedback.classList.add("interaction-feedback--submitting");
-    text.textContent = "操作提交中，请稍候...";
-    announceForScreenReader("操作提交中，请稍候");
+    text.textContent = UiCopy.busyState("提交操作");
+    announceForScreenReader(UiCopy.busyState("提交操作"));
     return;
   }
   if (appState.inlineError) {
@@ -1167,8 +1181,9 @@ async function createGame() {
     appState.phase = "lobby_error";
     appState.route = "lobby";
     appState.lobbyDiagnosticsExpanded = true;
-    appState.lastLobbyError = String(err && err.message ? err.message : err);
-    showToast("创建对局失败", "error");
+    const reason = String(err && err.message ? err.message : err);
+    appState.lastLobbyError = UiCopy.formatLoadError(UiCopy.lobby.createFailedWhat, reason);
+    showToast(UiCopy.lobby.createFailedWhat, "error");
     rerender();
   }
 }
