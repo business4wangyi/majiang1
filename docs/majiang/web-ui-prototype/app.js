@@ -592,7 +592,29 @@ function renderFeedback(model) {
   text.textContent = model.turnHint;
 }
 
+function renderOpponentHands(model) {
+  const hosts = {
+    north: document.querySelector('[data-opp-hand="north"]'),
+    west: document.querySelector('[data-opp-hand="west"]'),
+    east: document.querySelector('[data-opp-hand="east"]'),
+  };
+  (model.seats || []).forEach((seat) => {
+    const host = hosts[seat.id];
+    if (!host) return;
+    const raw = Number(seat.handCount);
+    const count = Number.isFinite(raw) ? Math.max(0, Math.min(14, raw)) : 13;
+    if (host.childElementCount === count) return;
+    host.replaceChildren();
+    for (let i = 0; i < count; i += 1) {
+      const tile = document.createElement("span");
+      tile.className = "opp-tile";
+      host.appendChild(tile);
+    }
+  });
+}
+
 function renderSeats(model) {
+  renderOpponentHands(model);
   const sourceSeatId = model.responseContext.sourcePlayerId || "";
   const selfSeatId = model.selfSeatId || "south";
   model.seats.forEach((seat) => {
