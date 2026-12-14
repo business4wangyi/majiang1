@@ -149,7 +149,7 @@ body {
   background: rgba(18, 70, 42, 0.22);
 }
 
-/* 阶段 A 绝对叠放：品牌 11% / 中心 36% / 芯片 bottom 18% / 抽屉贴底 */
+/* 阶段 A 绝对叠放：品牌 11% / 中心 36% / 芯片 bottom 22% / 抽屉贴底（对齐 hifi 帧 A） */
 .lobby-brand,
 .lobby-hero,
 .lobby-config-chips,
@@ -167,9 +167,10 @@ body {
 
 .lobby-brand-title {
   margin: 0;
-  font-size: 56px;
+  font-size: clamp(28px, 3.9vw, 56px);
   font-family: "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
   letter-spacing: 0.22em;
+  text-indent: 0.22em;
   font-weight: 700;
   color: #f7f1e6;
 }
@@ -181,18 +182,21 @@ body {
 
 .lobby-tagline {
   margin: 0 0 22px;
-  font-size: 20px;
+  font-size: clamp(14px, 1.4vw, 20px);
   letter-spacing: 0.14em;
-  opacity: 0.9;
+  opacity: 0.92;
   font-family: "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
 }
 
 .lobby-config-chips {
-  bottom: 18%;
-  text-align: center;
+  bottom: 22%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 12px;
+  padding: 0 24px;
   list-style: none;
   margin: 0;
-  padding: 0;
 }
 
 .lobby-chip {
@@ -209,13 +213,41 @@ body {
 
 .lobby-drawer {
   bottom: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 2rem;
-  padding: 14px 28px 16px;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr auto;
+  gap: 1.25rem;
+  align-items: start;
+  padding: 12px 28px 14px;
   font-size: 14px;
   border-top: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(8, 12, 10, 0.9);
+  background: rgba(8, 12, 10, 0.92);
+}
+
+.lobby-drawer-heading {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #f7f1e6;
+}
+
+.lobby-drawer-col p {
+  margin: 0;
+  color: rgba(247, 241, 230, 0.72);
+  font-size: 13px;
+}
+
+.lobby-drawer-aside {
+  align-self: end;
+  justify-self: end;
+  text-align: right;
+}
+
+.lobby-diag-hint {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: rgba(247, 241, 230, 0.45);
+  white-space: nowrap;
 }
 
 .lobby-secondary {
@@ -238,8 +270,10 @@ body {
   content: "▾ ";
 }
 
-.lobby-secondary + .lobby-secondary > summary {
-  opacity: 0.7;
+.lobby-diagnostics > summary {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(247, 241, 230, 0.45);
 }
 
 .lobby-diagnostics .diagnostics-output {
@@ -256,13 +290,53 @@ body {
 }
 
 .lobby-error {
-  color: #ffd2cc;
+  margin: 16px auto 0;
+  max-width: 420px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: rgba(80, 20, 18, 0.55);
+  border: 1px solid rgba(240, 168, 160, 0.45);
+  color: #f0a8a0;
+  font-size: 14px;
+  text-align: left;
+}
+
+.lobby-error-go {
+  display: block;
+  margin-top: 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #e2b63a;
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 .lobby-unwired {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 0.92rem;
+  margin: 0;
+  color: rgba(247, 241, 230, 0.45);
+  font-size: 13px;
+}
+
+.lobby-unwired-em {
+  font-style: normal;
+  color: #e2b63a;
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .lobby-drawer {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+
+  .lobby-drawer-aside {
+    justify-self: start;
+    text-align: left;
+  }
 }
 
 .primary-btn {
@@ -687,9 +761,9 @@ body {
 /* MJ-T3-CENTER-01：方盘桌心合同（非圆形大盘冒充） */
 .center-score-disk {
   justify-self: center;
-  margin-top: 18px;
-  width: 220px;
-  height: 220px;
+  margin-top: 28px;
+  width: 236px;
+  height: 228px;
   position: relative;
   border-radius: 18px;
   border: 2px solid rgba(244, 214, 138, 0.45);
@@ -752,20 +826,23 @@ body {
 
 .score-wind {
   position: absolute;
-  width: 60px;
+  z-index: 1;
+  width: 64px;
   text-align: center;
   font-weight: 700;
   color: #f2d58f;
   font-size: 12px;
   line-height: 1.15;
+  pointer-events: none;
 }
 
 .score-wind span {
   display: block;
   margin-top: 3px;
-  font-size: 20px;
+  font-size: 18px;
   color: #f7f3e7;
   letter-spacing: 0;
+  white-space: nowrap;
 }
 
 .score-wind-n {
@@ -776,7 +853,7 @@ body {
 
 .score-wind-e {
   top: 50%;
-  right: 8px;
+  right: 4px;
   transform: translateY(-50%);
 }
 
@@ -788,13 +865,13 @@ body {
 
 .score-wind-w {
   top: 50%;
-  left: 8px;
+  left: 4px;
   transform: translateY(-50%);
 }
 
 .score-core {
   position: absolute;
-  inset: 44px 40px 40px;
+  inset: 50px 74px 52px;
   border-radius: 12px;
   border: 1px solid rgba(244, 214, 138, 0.4);
   background: linear-gradient(180deg, rgba(10, 28, 20, 0.96), rgba(6, 16, 12, 0.98));
@@ -1331,7 +1408,7 @@ body {
 }
 
 .river-lane--south {
-  bottom: 14px;
+  bottom: 142px;
   left: 50%;
   width: 62%;
   transform: translateX(-50%);
@@ -1906,9 +1983,16 @@ body {
 }
 
 .seat-south {
-  left: 18px;
-  bottom: 118px;
+  left: 50%;
+  bottom: 88px;
+  transform: translateX(-50%);
   width: auto;
+  z-index: 4;
+  gap: 2px;
+}
+
+.seat-south .seat-header {
+  gap: 3px;
 }
 
 .seat-south .seat-latest-action {
@@ -2721,8 +2805,8 @@ td {
   }
 
   .center-score-disk {
-    width: 180px;
-    height: 180px;
+    width: 196px;
+    height: 188px;
   }
 
   .score-round {
@@ -2832,26 +2916,26 @@ td {
   }
 
   .center-score-disk {
-    width: 148px;
-    height: 148px;
-    margin-top: 8px;
+    width: 188px;
+    height: 176px;
+    margin-top: 22px;
   }
 
   .score-wind {
-    width: 50px;
+    width: 44px;
     font-size: 11px;
   }
 
   .score-wind span {
-    font-size: 15px;
+    font-size: 13px;
   }
 
   .score-core {
-    inset: 30px 34px;
+    inset: 42px 50px 42px;
   }
 
   .score-round {
-    font-size: 22px;
+    font-size: 16px;
   }
 
   .score-wall-label {
@@ -2883,6 +2967,10 @@ td {
 
   .river-grid-wrap {
     min-height: 168px;
+  }
+
+  .river-lane--south {
+    bottom: 88px;
   }
 
   .river-grid {
@@ -2969,8 +3057,9 @@ td {
   }
 
   .seat-south {
-    left: 6px;
-    bottom: 72px;
+    left: 50%;
+    bottom: 52px;
+    transform: translateX(-50%);
   }
 
   .table-bottom-anchor {

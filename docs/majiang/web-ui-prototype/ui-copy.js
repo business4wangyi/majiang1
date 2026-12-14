@@ -39,12 +39,12 @@
 
   const lobby = {
     ctaStart: "开始对局",
-    ctaRetry: "重试创建",
     ctaBusy: busyState("创建对局"),
+    errorRetry: "重试",
     emptyRecent: emptyState("最近对局", "开始一局后会在这里显示"),
     createFailedWhat: "创建对局失败",
     createFailedFallbackReason: "请重试或查看诊断",
-    friendsUnwiredFeatureId: "F-pilot-friends",
+    friendsUnwiredFeatureId: "F-06",
   };
 
   const table = {

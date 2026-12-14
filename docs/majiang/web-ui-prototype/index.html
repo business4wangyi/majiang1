@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>麻将 Web UI 原型</title>
+    <title>广东麻将 · 大厅</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./styles.css" />
   </head>
@@ -27,7 +27,10 @@
       <div class="lobby-hero">
         <p class="lobby-tagline">一局见真章</p>
         <button id="startGameBtn" type="button" class="primary-btn lobby-cta">开始对局</button>
-        <p id="lobbyError" class="lobby-error hidden" role="alert"></p>
+        <div id="lobbyError" class="lobby-error hidden" role="alert">
+          <span id="lobbyErrorText"></span>
+          <button type="button" id="lobbyErrorRetry" class="lobby-error-go hidden">重试</button>
+        </div>
       </div>
       <ul class="lobby-config-chips" aria-label="固定配置摘要（本版不可改）">
         <li class="lobby-chip">玩家 <span id="cfgPlayers"></span></li>
@@ -36,22 +39,25 @@
         <li class="lobby-chip">起始分 <span id="cfgBaseScore"></span></li>
       </ul>
       <footer class="lobby-drawer">
-        <details class="lobby-secondary">
-          <summary>最近对局</summary>
+        <div class="lobby-drawer-col">
+          <h2 class="lobby-drawer-heading">▾ 最近对局</h2>
           <p id="recentGamesEmpty">还没有最近对局，开始一局后会在这里显示</p>
           <ul id="recentGamesList" class="hidden"></ul>
-        </details>
-        <details class="lobby-secondary">
-          <summary>更多（P1 占位）</summary>
-          <p id="lobbyFriendsPlaceholder" class="lobby-unwired" data-feature-id="F-pilot-friends">
-            好友房：未接入（F-pilot-friends）
+        </div>
+        <div class="lobby-drawer-col">
+          <h2 class="lobby-drawer-heading">▾ 更多（P1 占位）</h2>
+          <p id="lobbyFriendsPlaceholder" class="lobby-unwired" data-feature-id="F-06">
+            好友房：<em class="lobby-unwired-em">未接入</em>（F-06）
           </p>
-        </details>
-        <details id="lobbyDiagDetails" class="lobby-secondary lobby-diagnostics">
-          <summary>诊断</summary>
-          <button id="lobbyDiagBtn" type="button" class="ghost-btn">查看状态快照</button>
-          <pre id="lobbyDiagOutput" class="diagnostics-output hidden">等待诊断操作...</pre>
-        </details>
+        </div>
+        <div class="lobby-drawer-aside">
+          <p class="lobby-diag-hint">诊断次要 · 不抢主 CTA</p>
+          <details id="lobbyDiagDetails" class="lobby-secondary lobby-diagnostics">
+            <summary>诊断</summary>
+            <button id="lobbyDiagBtn" type="button" class="ghost-btn">查看状态快照</button>
+            <pre id="lobbyDiagOutput" class="diagnostics-output hidden">等待诊断操作...</pre>
+          </details>
+        </div>
       </footer>
     </section>
 

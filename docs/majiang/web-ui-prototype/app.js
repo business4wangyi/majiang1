@@ -397,18 +397,30 @@ function renderLobby() {
   const errorNode = document.getElementById("lobbyError");
   if (appState.phase === "creating_game") {
     startBtn.disabled = true;
+    startBtn.setAttribute("aria-busy", "true");
     startBtn.textContent = UiCopy.lobby.ctaBusy;
   } else {
     startBtn.disabled = false;
-    startBtn.textContent = appState.phase === "lobby_error" ? UiCopy.lobby.ctaRetry : UiCopy.lobby.ctaStart;
+    startBtn.removeAttribute("aria-busy");
+    startBtn.textContent = UiCopy.lobby.ctaStart;
   }
+  const errorText = document.getElementById("lobbyErrorText");
+  const errorRetryBtn = document.getElementById("lobbyErrorRetry");
   if (appState.phase === "lobby_error") {
     errorNode.classList.remove("hidden");
-    errorNode.textContent =
-      appState.lastLobbyError ||
-      UiCopy.formatLoadError(UiCopy.lobby.createFailedWhat, UiCopy.lobby.createFailedFallbackReason);
+    if (errorText) {
+      errorText.textContent =
+        appState.lastLobbyError ||
+        UiCopy.formatLoadError(UiCopy.lobby.createFailedWhat, UiCopy.lobby.createFailedFallbackReason);
+    }
+    if (errorRetryBtn) {
+      errorRetryBtn.textContent = UiCopy.lobby.errorRetry;
+      errorRetryBtn.classList.remove("hidden");
+    }
   } else {
     errorNode.classList.add("hidden");
+    if (errorText) errorText.textContent = "";
+    if (errorRetryBtn) errorRetryBtn.classList.add("hidden");
   }
 
   const recentEmpty = document.getElementById("recentGamesEmpty");
@@ -430,7 +442,9 @@ function renderLobby() {
 
   const friendsPlaceholder = document.getElementById("lobbyFriendsPlaceholder");
   if (friendsPlaceholder) {
-    friendsPlaceholder.textContent = `好友房：${UiCopy.unwiredLabel(UiCopy.lobby.friendsUnwiredFeatureId)}`;
+    const featureId = UiCopy.lobby.friendsUnwiredFeatureId;
+    friendsPlaceholder.dataset.featureId = featureId;
+    friendsPlaceholder.innerHTML = `好友房：<em class="lobby-unwired-em">${UiCopy.UNWIRED}</em>（${featureId}）`;
   }
 
   const diagDetails = document.getElementById("lobbyDiagDetails");
@@ -1180,10 +1194,8 @@ async function createGame() {
   } catch (err) {
     appState.phase = "lobby_error";
     appState.route = "lobby";
-    appState.lobbyDiagnosticsExpanded = true;
     const reason = String(err && err.message ? err.message : err);
     appState.lastLobbyError = UiCopy.formatLoadError(UiCopy.lobby.createFailedWhat, reason);
-    showToast(UiCopy.lobby.createFailedWhat, "error");
     rerender();
   }
 }
@@ -1273,6 +1285,10 @@ async function submitAction(actionId, chiCombinationIndex) {
 
 function bindEvents() {
   document.getElementById("startGameBtn").addEventListener("click", createGame);
+  const lobbyErrorRetry = document.getElementById("lobbyErrorRetry");
+  if (lobbyErrorRetry) {
+    lobbyErrorRetry.addEventListener("click", createGame);
+  }
   const lobbyDiagDetails = document.getElementById("lobbyDiagDetails");
   if (lobbyDiagDetails) {
     lobbyDiagDetails.addEventListener("toggle", () => {

@@ -27,6 +27,17 @@ describe('CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01', () => {
     expect(html).to.match(/data-action-id=["']gang["']/);
   });
 
+  it('南家与北家同一竖线居中，桌心底部分数不压住余牌', () => {
+    const south = css.match(/\.seat-south\s*\{[^}]+\}/);
+    const north = css.match(/\.seat-north\s*\{[^}]+\}/);
+    expect(south, '须有南家定位').to.exist;
+    expect(north, '须有北家定位').to.exist;
+    expect(south?.[0]).to.match(/left:\s*50%/);
+    expect(south?.[0]).to.match(/translateX\(-50%\)/);
+    expect(north?.[0]).to.match(/left:\s*50%/);
+    expect(css).to.match(/\.score-core\s*\{[^}]*inset:\s*50px 74px 52px/);
+  });
+
   it('桌心为方盘合同类名，动作条为印章条', () => {
     expect(html).to.match(/class=["'][^"']*\bcenter-score-disk\b/);
     expect(html).to.match(/class=["'][^"']*\baction-seal-bar\b/);

@@ -28,7 +28,13 @@ describe('CAP-WEB-LOBBY / MJ-WEB-LOBBY-01 / MJ-LOBBY-U0-01', () => {
     expect(html, '禁止多主 CTA 并列').to.not.match(/id=["']startGameBtn["'][\s\S]*id=["']startGameBtn["']/);
   });
 
-  it('诊断/最近对局默认折叠，非常驻三栏仪表盘', () => {
+  it('底栏常显最近对局空态、诊断默认折叠，非三栏仪表盘', () => {
+    expect(html).to.match(/class=["'][^"']*\blobby-drawer-heading\b/);
+    expect(html).to.match(/id=["']recentGamesEmpty["']/);
+    expect(html, '最近对局空态须底栏常显，不藏在折叠 details 内').to.not.match(
+      /<details[^>]*>[\s\S]*id=["']recentGamesEmpty["']/
+    );
+    expect(html).to.match(/诊断次要/);
     expect(html).to.match(/id=["']lobbyDiagOutput["']/);
     const diagCollapsed =
       /<details[^>]*id=["']lobbyDiagDetails["'][^>]*>[\s\S]*id=["']lobbyDiagOutput["']/.test(html) ||
@@ -39,6 +45,9 @@ describe('CAP-WEB-LOBBY / MJ-WEB-LOBBY-01 / MJ-LOBBY-U0-01', () => {
       /\.lobby-cards\s*\{[^}]*grid-template-columns:\s*repeat\(\s*3\s*,/
     );
     expect(appJs).to.match(/lobbyDiagnosticsExpanded:\s*false/);
+    expect(appJs, '创建失败不得自动展开诊断').to.not.match(
+      /phase\s*=\s*["']lobby_error["'][\s\S]{0,120}lobbyDiagnosticsExpanded\s*=\s*true/
+    );
   });
 
   it('renderLobby 在诊断未展开时不强制倾倒 JSON 到可见区', () => {
@@ -59,8 +68,13 @@ describe('CAP-WEB-LOBBY / MJ-WEB-LOBBY-01 / MJ-LOBBY-U0-01', () => {
     expect(uiCopyJs).to.match(/UNWIRED\s*=\s*["']未接入["']/);
     expect(html).to.match(/id=["']recentGamesEmpty["'][^>]*>还没有最近对局/);
     expect(html).to.match(/id=["']lobbyError["'][^>]*role=["']alert["']/);
-    expect(html).to.match(/id=["']lobbyFriendsPlaceholder["'][^>]*data-feature-id=["']F-pilot-friends["']/);
-    expect(html).to.match(/好友房：未接入/);
+    expect(css).to.match(/\.lobby-error\s*\{[^}]*background:/);
+    expect(css).to.match(/\.lobby-error-go\s*\{/);
+    expect(html).to.match(/id=["']lobbyFriendsPlaceholder["'][^>]*data-feature-id=["']F-06["']/);
+    expect(html).to.match(/id=["']lobbyErrorRetry["']/);
+    expect(appJs).to.match(/UiCopy\.lobby\.errorRetry/);
+    expect(appJs).to.not.match(/lobby_error\s*\?\s*UiCopy\.lobby\.ctaRetry/);
+    expect(html).to.match(/id=["']lobbyFriendsPlaceholder["'][\s\S]*好友房：[\s\S]*未接入/);
     expect(appJs).to.match(/MajiangUiCopy/);
     expect(appJs).to.match(/formatLoadError/);
   });
