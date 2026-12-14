@@ -1,0 +1,63 @@
+{
+  "id": "lobby-baseline-align",
+  "title": "大厅 Web 真页对齐已批 PRD + 已批 hifi（F-01～F-06）",
+  "concurrency": 1,
+  "spine": "docs/product/prd/2026-12-08-lobby-baseline/",
+  "capability_yaml": "docs/product/prd/2026-12-08-lobby-baseline/",
+  "page": "docs/product/prd/2026-12-08-lobby-baseline/ui/lobby-hifi.html",
+  "end_nodes": {
+    "finish": "LOBBY-HV"
+  },
+  "items": [
+    {
+      "id": "LOBBY-AUDIT",
+      "kind": "task",
+      "alias": "audit",
+      "status": "pending",
+      "summary": "对照已批 hifi 主帧 A（docs/product/prd/2026-12-08-lobby-baseline/ui/lobby-hifi.html）与真页 docs/majiang/web-ui-prototype/，按 F-01～F-06 写出差距清单到 output/agent-io/queues/lobby-baseline-align/GAP.md。必读：product-ui-delivery-axis.md、minimal-design-system.md、ui-copy.js。真页只做差距对照，禁止拓印当设计。",
+      "acceptance": "GAP.md 按 F-01～F-06 分节列出差距（含空/忙/错/未接入）；marker ok；禁止改业务码；禁止改 src/*/core/；禁止扩 table 局内；禁止自批 PRD/hifi/人验/视觉毕业。",
+      "depends_on": [],
+      "prompt_template": "task.md.tmpl"
+    },
+    {
+      "id": "LOBBY-COPY",
+      "kind": "task",
+      "alias": "copy",
+      "status": "pending",
+      "summary": "依 GAP.md 对齐空/忙/错/未接入句式（F-03/F-05/F-06）；文案走 ui-copy.js；好友房保持「未接入（F-06）」；禁止假可点。帧 B/C 仅作 F-03 句式对照。范围锁在大厅 Web 真页，不扩局内桌。",
+      "acceptance": "空/忙/错/未接入句式与已批 PRD+hifi 一致；文案经 ui-copy.js；好友房未接入且不可假点；marker ok；禁改 core；禁扩 table；禁自批人验/视觉。",
+      "depends_on": ["LOBBY-AUDIT"],
+      "prompt_template": "task.md.tmpl"
+    },
+    {
+      "id": "LOBBY-STRUCT",
+      "kind": "task",
+      "alias": "struct",
+      "status": "pending",
+      "summary": "依 GAP.md 对齐品牌/主 CTA/只读芯片/抽屉分区（F-01/F-02/F-04）；对照帧 A；不重排成第二页；不改配色体系外扩。只做大厅主路径结构，不扩局内桌。",
+      "acceptance": "品牌/主 CTA/只读芯片/抽屉与帧 A 对齐意图；未做成第二页；配色不外扩；marker ok；禁改 core；禁扩 table；禁自批人验/视觉。",
+      "depends_on": ["LOBBY-COPY"],
+      "prompt_template": "task.md.tmpl"
+    },
+    {
+      "id": "LOBBY-GATE",
+      "kind": "task",
+      "alias": "gate",
+      "status": "pending",
+      "summary": "跑 npm run test:gate；将摘要写入 output/agent-io/queues/lobby-baseline-align/GATE-RUN.md。失败则 marker failed 并停。",
+      "acceptance": "GATE-RUN.md 含命令与结果摘要；通过则 marker ok；失败则 marker failed 并停；禁止用门禁绿冒充人验/视觉毕业；禁改 core。",
+      "depends_on": ["LOBBY-STRUCT"],
+      "prompt_template": "task.md.tmpl"
+    },
+    {
+      "id": "LOBBY-HV",
+      "kind": "seal",
+      "alias": "hv-ui",
+      "status": "pending",
+      "summary": "汇总 HV-UI 待人批证据：对照 lobby-hifi 主帧 A 与真页大厅开局主路径 + 空/忙/错/未接入（F-01～F-06）。只汇报，禁止自批。",
+      "acceptance": "marker status=ok 且 summary 必须含「待人口头批」；证据路径齐全；禁止写账本已通过/已毕业；禁止自批 PRD/hifi/人验/视觉。",
+      "depends_on": ["LOBBY-GATE"],
+      "prompt_template": "human-gate.md.tmpl"
+    }
+  ]
+}

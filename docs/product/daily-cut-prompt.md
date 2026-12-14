@@ -11,10 +11,10 @@
 你是本仓麻将 Web 施工助手。本刀只做下面范围，禁止扩未批能力。
 
 【锁死范围】
-- PRD 目录：docs/product/prd/<日期>-<slug>/
-- 已批功能编号：F-__（可多个，逗号分隔）
-- 已批 UI 稿：ui/<页>-hifi.html（页：lobby / table / …）
-- 本刀目标（一句话）：________
+- PRD 目录：docs/product/prd/2026-12-08-lobby-baseline/
+- 已批功能编号：F-01, F-02, F-03, F-04, F-05, F-06
+- 已批 UI 稿：ui/lobby-hifi.html（页：lobby；主对照帧 A）
+- 本刀目标（一句话）：让大厅真页对齐已批 hifi：开局主路径 + 空/忙/错/未接入句式（F-01～F-06），不扩局内桌
 
 【必须先读】
 1. docs/product/product-ui-delivery-axis.md

@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>大厅终态 hifi · lobby-baseline · F-01～F-06</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Design tokens — 台呢绿金，对齐 design-freeze 大厅商业稿，非 SaaS 默认盘 */
+    :root {
+      --felt-deep: #052e23;
+      --felt-mid: #0b5c45;
+      --felt-lit: #128a64;
+      --felt-glow: rgba(78, 150, 104, 0.5);
+      --ink: #f7f1e6;
+      --ink-dim: rgba(247, 241, 230, 0.72);
+      --ink-mute: rgba(247, 241, 230, 0.45);
+      --gold: #e2b63a;
+      --gold-ink: #1b1306;
+      --danger: #f0a8a0;
+      --rail: rgba(8, 12, 10, 0.92);
+      --chip-line: rgba(255, 255, 255, 0.38);
+      --focus: #ffe08a;
+      --frame-w: 1440px;
+      --frame-h: 900px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0a0c0b;
+      color: var(--ink);
+      font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+      line-height: 1.45;
+      padding: 24px 16px 48px;
+    }
+
+    .doc-head {
+      max-width: var(--frame-w);
+      margin: 0 auto 20px;
+      font-size: 13px;
+      color: rgba(247, 241, 230, 0.65);
+    }
+    .doc-head strong { color: var(--ink); font-weight: 600; }
+    .doc-head code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--gold);
+    }
+
+    .artboard {
+      width: min(100%, var(--frame-w));
+      margin: 0 auto 28px;
+    }
+    .artboard-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 8px;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      color: var(--ink-mute);
+    }
+    .artboard-label b { color: var(--gold); font-weight: 600; }
+
+    .frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1440 / 900;
+      max-height: var(--frame-h);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 4px;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse at 50% 48%, var(--felt-glow) 0%, transparent 55%),
+        linear-gradient(165deg, var(--felt-lit) 0%, var(--felt-mid) 42%, var(--felt-deep) 78%, #12160f 100%);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+    }
+
+    .desk {
+      position: absolute;
+      inset: 18% 26%;
+      border-radius: 50%;
+      border: 2px solid rgba(226, 182, 58, 0.28);
+      background: rgba(18, 70, 42, 0.22);
+      pointer-events: none;
+    }
+
+    .brand {
+      position: absolute;
+      left: 0; right: 0;
+      top: 11%;
+      text-align: center;
+      font-family: "Noto Serif SC", "Songti SC", serif;
+      font-size: clamp(28px, 3.9vw, 56px);
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-indent: 0.22em;
+    }
+
+    .hero {
+      position: absolute;
+      left: 0; right: 0;
+      top: 34%;
+      text-align: center;
+      padding: 0 24px;
+    }
+    .tagline {
+      font-family: "Noto Serif SC", "Songti SC", serif;
+      font-size: clamp(14px, 1.4vw, 20px);
+      letter-spacing: 0.14em;
+      opacity: 0.92;
+      margin-bottom: 22px;
+    }
+
+    .cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 220px;
+      background: var(--gold);
+      color: var(--gold-ink);
+      padding: 16px 64px;
+      border: none;
+      border-radius: 8px;
+      font-size: clamp(16px, 1.5vw, 22px);
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      cursor: default;
+      font-family: inherit;
+    }
+    .cta[aria-busy="true"] {
+      opacity: 0.72;
+      letter-spacing: 0.08em;
+    }
+    .cta:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
+    }
+
+    .lobby-error {
+      margin: 16px auto 0;
+      max-width: 420px;
+      padding: 10px 14px;
+      border-radius: 6px;
+      background: rgba(80, 20, 18, 0.55);
+      border: 1px solid rgba(240, 168, 160, 0.45);
+      color: var(--danger);
+      font-size: 14px;
+      text-align: left;
+    }
+    .lobby-error .go {
+      display: inline-block;
+      margin-top: 8px;
+      color: var(--gold);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .chips {
+      position: absolute;
+      left: 0; right: 0;
+      bottom: 22%;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px 12px;
+      padding: 0 24px;
+      list-style: none;
+    }
+    .chip {
+      font-size: 13px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--chip-line);
+      background: rgba(0, 0, 0, 0.25);
+      letter-spacing: 0.04em;
+      color: var(--ink-dim);
+    }
+
+    .drawer {
+      position: absolute;
+      left: 0; right: 0;
+      bottom: 0;
+      background: var(--rail);
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 12px 28px 14px;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr auto;
+      gap: 1.25rem;
+      align-items: start;
+      font-size: 14px;
+    }
+    .drawer h3 {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      margin-bottom: 6px;
+      color: var(--ink);
+    }
+    .drawer p { color: var(--ink-dim); font-size: 13px; }
+    .unwired {
+      color: var(--ink-mute);
+    }
+    .unwired em {
+      font-style: normal;
+      color: var(--gold);
+      font-weight: 600;
+    }
+    .drawer .meta {
+      align-self: end;
+      justify-self: end;
+      font-size: 12px;
+      color: var(--ink-mute);
+      white-space: nowrap;
+    }
+
+    .fid {
+      position: absolute;
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      color: rgba(226, 182, 58, 0.7);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      pointer-events: none;
+    }
+    .fid-brand { top: 7.5%; left: 50%; transform: translateX(-50%); }
+    .fid-hero { top: 31%; left: 50%; transform: translateX(-50%); }
+    .fid-chips { bottom: 27.5%; left: 50%; transform: translateX(-50%); }
+    .fid-drawer { bottom: 11.5%; left: 28px; }
+
+    @media (max-width: 720px) {
+      .drawer {
+        grid-template-columns: 1fr;
+        gap: 0.75rem;
+      }
+      .drawer .meta { justify-self: start; }
+      .cta { min-width: 0; padding: 14px 36px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="doc-head">
+    <p><strong>PRD</strong> <code>2026-12-08-lobby-baseline</code> · 整页终态高保真（人批对象）· 对照可参考 design-freeze 大厅商业稿，本文件不当拓印原型。</p>
+    <p>主帧 = 可开局静息态 + 空态最近对局 + F-06 未接入。下两帧仅示 F-03 忙 / 错句式，不当第二主 CTA。</p>
+  </header>
+
+  <!-- Frame A：静息 + 空态 + 未接入 -->
+  <section class="artboard" aria-label="主帧 静息可开局">
+    <div class="artboard-label">
+      <span><b>帧 A</b> · 静息可开局（交付主对照）</span>
+      <span>1440×900 · F-01 F-02 F-04 F-05 F-06</span>
+    </div>
+    <div class="frame">
+      <div class="desk" aria-hidden="true"></div>
+      <span class="fid fid-brand">F-01</span>
+      <div class="brand">广东麻将</div>
+
+      <span class="fid fid-hero">F-02</span>
+      <div class="hero">
+        <p class="tagline">一局见真章</p>
+        <button type="button" class="cta" tabindex="-1">开始对局</button>
+      </div>
+
+      <span class="fid fid-chips">F-04</span>
+      <ul class="chips" aria-label="固定配置摘要（本版不可改）">
+        <li class="chip">玩家 4</li>
+        <li class="chip">AI 固定</li>
+        <li class="chip">广东推倒胡</li>
+        <li class="chip">起始分 25000</li>
+      </ul>
+
+      <span class="fid fid-drawer">F-05 · F-06</span>
+      <footer class="drawer">
+        <div>
+          <h3>▾ 最近对局</h3>
+          <p>还没有最近对局，开始一局后会在这里显示</p>
+        </div>
+        <div>
+          <h3>▾ 更多（P1 占位）</h3>
+          <p class="unwired">好友房：<em>未接入</em>（F-06）</p>
+        </div>
+        <p class="meta">诊断次要 · 不抢主 CTA</p>
+      </footer>
+    </div>
+  </section>
+
+  <!-- Frame B：忙态 -->
+  <section class="artboard" aria-label="样例帧 创建忙态">
+    <div class="artboard-label">
+      <span><b>帧 B</b> · F-03 忙态句式样例（非整页第二交付）</span>
+      <span>同一布局 · 仅主按钮文案变化</span>
+    </div>
+    <div class="frame">
+      <div class="desk" aria-hidden="true"></div>
+      <div class="brand">广东麻将</div>
+      <div class="hero">
+        <p class="tagline">一局见真章</p>
+        <button type="button" class="cta" aria-busy="true" tabindex="-1">正在创建对局…</button>
+      </div>
+      <ul class="chips" aria-hidden="true">
+        <li class="chip">玩家 4</li>
+        <li class="chip">AI 固定</li>
+        <li class="chip">广东推倒胡</li>
+        <li class="chip">起始分 25000</li>
+      </ul>
+      <footer class="drawer">
+        <div>
+          <h3>▾ 最近对局</h3>
+          <p>还没有最近对局，开始一局后会在这里显示</p>
+        </div>
+        <div>
+          <h3>▾ 更多（P1 占位）</h3>
+          <p class="unwired">好友房：<em>未接入</em>（F-06）</p>
+        </div>
+        <p class="meta">忙态不整页遮罩</p>
+      </footer>
+    </div>
+  </section>
+
+  <!-- Frame C：错误 -->
+  <section class="artboard" aria-label="样例帧 创建失败">
+    <div class="artboard-label">
+      <span><b>帧 C</b> · F-03 错误条句式样例</span>
+      <span>「发生了什么：中文原因」+ 一个主去处</span>
+    </div>
+    <div class="frame">
+      <div class="desk" aria-hidden="true"></div>
+      <div class="brand">广东麻将</div>
+      <div class="hero">
+        <p class="tagline">一局见真章</p>
+        <button type="button" class="cta" tabindex="-1">开始对局</button>
+        <div class="lobby-error" role="alert">
+          创建对局失败：网络中断，请检查连接后重试
+          <span class="go">重试</span>
+        </div>
+      </div>
+      <ul class="chips" aria-hidden="true">
+        <li class="chip">玩家 4</li>
+        <li class="chip">AI 固定</li>
+        <li class="chip">广东推倒胡</li>
+        <li class="chip">起始分 25000</li>
+      </ul>
+      <footer class="drawer">
+        <div>
+          <h3>▾ 最近对局</h3>
+          <p>还没有最近对局，开始一局后会在这里显示</p>
+        </div>
+        <div>
+          <h3>▾ 更多（P1 占位）</h3>
+          <p class="unwired">好友房：<em>未接入</em>（F-06）</p>
+        </div>
+        <p class="meta">错误 ≠ 未接入 ≠ 空态</p>
+      </footer>
+    </div>
+  </section>
+</body>
+</html>
