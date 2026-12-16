@@ -134,7 +134,7 @@ flowchart LR
 - 广东常规范式：己方副露在手牌左侧角位、副露无「吃/碰/杠」字、鸣后默认抬最右牌（见 `docs/testing/guangdong-mahjong-convention-checklist.md`）。
 - 侧栏默认弱化：事件流/诊断默认折叠为轻量摘要，按需展开完整面板，首屏重心回到牌桌。
 - 移动端继续收敛：保持手牌主视觉，次要说明进入抽屉，减少垂向挤压并避免多层 sticky 叠压。
-- 终局精修：关键事件动效分级 + 结果角色 chips + 移动端底部操作黏性。
+- 终局精修：关键事件动效分级 + 结算四区（结果头 / `#resultMiddle` 牌面或状态条 / `#resultScoreCards` 分卡 / 主按钮）+ 移动端底部操作黏性。
 
 ## 验收矩阵（步骤 + 预期 DOM/状态变化）
 
@@ -163,7 +163,7 @@ flowchart LR
 
 6. 结算弹窗语气分层：
 - 步骤：分别执行 `window.showMajiangResultExample(\"tsumo\") / (\"ron\") / (\"draw\") / (\"abort\")`。
-- 预期：`#resultHero` 与 `#resultTypeBadge/#resultHeadline/#resultSubline` 随结果类型切换不同语气和角色关系摘要。
+- 预期：四区骨架可见——`#resultHero` 语气随类型切换；`#resultMiddle` 在胡牌时出实体牌、流局/异常出状态条（无假牌）；主视觉为 `#resultScoreCards` 分卡（表格仅 `sr-only` 辅助）。
 
 7. 终局精修验证：
 - 步骤：构造关键事件（碰/杠/胡）并切换普通事件；观察 `#latestActionMain`。
@@ -212,7 +212,7 @@ window.showMajiangResultExample("ron")
 window.showMajiangResultExample("draw")
 window.showMajiangResultExample("abort")
 ```
-- 预期：ResultModal 表格字段完整（玩家/本局变化/总分/角色/原因）；`abort` 显示异常上下文与诊断线索。
+- 预期：ResultModal 主视觉为分卡四家分数；胡牌可见 `#resultWinningTiles`；`abort` 显示异常状态条与诊断线索（旧五列表格仅屏幕阅读辅助，不作主视觉）。
 
 3. 一键演示主链路（补充）：
 - 步骤：
@@ -231,7 +231,7 @@ window.runMajiangDemoFlow()
 - 第7章（信息层级补充）：`#toggleDisabledReasonBtn/#disabledReasonPanel/#actionExplainDrawer`。
 - 第8章（侧栏弱化补充）：`#sidePanel/#sidePanelPeek/#toggleSidePanelBtn` 默认弱化，按需展开。
 - 第11章（结果语气补充）：`#resultHero/#resultTypeBadge/#resultSubline`。
-- 第11章（结果角色结构补充）：`#resultRoleChips + .result-role-chip*`。
+- 第11章（结算四区补充）：`#resultMiddle/#resultWinningTiles/#resultStatusBar/#resultScoreCards` + `.result-restart`。
 - 第9章：`view-model-adapter.js createTableViewModelFromSnapshot()`，`app.js getCurrentViewModel()`。
 - 第9.2（状态契约）：统一输出 `submitting/globalError/recoverable/retryAction/diagnosticContext`，并按 `phase` 收敛动作集合。
 - 第10/14.3（可访问性）：`aria-live` 状态反馈、`Esc` 关闭弹窗/抽屉、焦点回退、`prefers-reduced-motion` 低动效模式。
@@ -257,7 +257,7 @@ window.runMajiangDemoFlow()
 
 ### 3) 结果叙事模板（必须）
 - `tsumo / ron / draw / abort` 都要能在结果头部直接读出核心关系。
-- 使用 `resultTypeBadge + resultSubline + resultRoleChips` 验证“谁赢、谁付、为什么”。
+- 使用 `resultTypeBadge + resultSubline + resultScoreCards`（及胡牌时 `#resultWinningTiles`）验证“谁赢、谁付、为什么”。
 
 ### 4) 座位状态语义（必须）
 - `is-active / is-risk / is-opportunity` 同时可见且不冲突。
