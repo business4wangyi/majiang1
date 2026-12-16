@@ -11,7 +11,6 @@ describe('CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01', () => {
   const html = fs.readFileSync(path.join(protoRoot, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(protoRoot, 'styles.css'), 'utf8');
   const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
-  const adapter = fs.readFileSync(path.join(protoRoot, 'view-model-adapter.js'), 'utf8');
 
   it('tablePage 关键 id 与四方座位/牌河在场', () => {
     expect(html).to.match(/id=["']tablePage["']/);

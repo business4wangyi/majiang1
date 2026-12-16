@@ -1057,7 +1057,6 @@ function renderResult(model) {
   const payerRows = summary.rows.filter((row) => String(row.delta).startsWith("-"));
   const payers = payerRows.map((row) => row.player).join("、");
   const discarderRow = summary.rows.find((row) => row.role === "点炮方");
-  const bystanderRows = summary.rows.filter((row) => row.role === "旁家");
 
   if (summary.type === "draw") {
     subline.textContent = summary.reason || "无人胡牌";
