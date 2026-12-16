@@ -57,6 +57,14 @@ describe('CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01', () => {
     expect(css).to.match(/data-action-id=["']hu["'].*action-main-path|action-main-path[\s\S]*data-action-id=["']hu["']|\.action-btn\[data-action-id=["']hu["']\]\.action-main-path/);
   });
 
+  it('胡/杠按钮 phase-scope 含 turn，出牌回合可暗杠与自摸胡', () => {
+    const hu = html.match(/data-action-id=["']hu["'][^>]*>/);
+    const gang = html.match(/data-action-id=["']gang["'][^>]*>/);
+    expect(hu?.[0], '须有胡钮').to.match(/data-phase-scope=["'][^"']*\bturn\b/);
+    expect(gang?.[0], '须有杠钮').to.match(/data-phase-scope=["'][^"']*\bturn\b/);
+  });
+
+
   it('副露牌面给出确定高度，避免图集百分比高度塌成空白', () => {
     expect(css).to.match(/\.meld-zone\s+\.tile-mini\.has-tile-atlas\s*\{[^}]*height:\s*44px/);
     expect(css).to.match(/\.meld-zone\s+\.tile-mini\.has-tile-atlas\s+\.tile-atlas\s*\{[^}]*height:\s*40px/);

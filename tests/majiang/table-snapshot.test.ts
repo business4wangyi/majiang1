@@ -123,4 +123,22 @@ describe('TableSnapshot (CAP-ENG-SNAP / MJ-ACC-SNAP-01)', function () {
     const vm = createTableViewModelFromSnapshot(snap) as unknown as { drawnTileIndex: number | null };
     expect(vm.drawnTileIndex).to.equal(snap.drawnTileIndex);
   });
+
+  it('暗杠就绪：player_turn 快照经 view-model 后仍保留可用 gang（自摸杠不丢按钮）', () => {
+    const session = GameSession.create({
+      mode: 'api',
+      gameId: 'fx-angang-vm',
+      fixture: 'angang-ready',
+    });
+    session.start();
+    const snap = session.getTableSnapshot();
+    expect(snap.phase).to.equal('player_turn');
+    expect(snap.availableActions.some((a) => a.id === 'gang' && a.available)).to.equal(true);
+
+    const vm = createTableViewModelFromSnapshot(snap);
+    expect(vm.availableActions.some((a) => a.id === 'gang' && a.available)).to.equal(
+      true,
+      '出牌回合暗杠不得被 PHASE_ACTION_SCOPE 滤掉'
+    );
+  });
 });

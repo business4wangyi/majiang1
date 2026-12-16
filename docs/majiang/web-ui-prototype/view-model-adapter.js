@@ -2,7 +2,8 @@
   const ACTION_ORDER = ["hu", "pass", "peng", "gang", "chi", "discard", "confirm", "cancel"];
   const PHASE_ACTION_SCOPE = {
     response_window: ["hu", "gang", "peng", "chi", "pass"],
-    player_turn: ["discard", "confirm", "cancel"],
+    // 出牌回合：可出牌；亦可自摸胡 / 暗杠补杠（引擎 availableActions 为准）
+    player_turn: ["discard", "hu", "gang", "confirm", "cancel"],
     waiting_ai: [],
     ended: [],
     table_loading: [],
