@@ -3179,6 +3179,13 @@ td {
   gap: 8px;
 }
 
+/* 双类名时压过全局 .modal-actions 四列 */
+#resultModal .result-modal-actions {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr;
+}
+
 .result-diag {
   margin-top: 8px;
   border-radius: 8px;
@@ -3759,6 +3766,10 @@ td {
 
   .modal-actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #resultModal .result-modal-actions {
+    grid-template-columns: 1fr;
   }
 
   .replay-layout {
