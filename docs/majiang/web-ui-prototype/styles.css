@@ -2169,6 +2169,43 @@ body {
   gap: 2px;
 }
 
+/* 副露贴各家桌边、靠暗牌侧；广东常规范式：不伸进桌心牌河/计分盘 */
+.seat-north .meld-list {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 4px;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 4px;
+  width: max-content;
+  z-index: 2;
+}
+
+.seat-west .meld-list {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: max-content;
+  z-index: 2;
+}
+
+.seat-east .meld-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  width: max-content;
+  z-index: 2;
+}
+
 /* 南家副露放在手牌上方左侧，单行排开，避免压住手牌 */
 .seat-south .meld-list {
   position: absolute;
@@ -3256,6 +3293,16 @@ td {
     margin-top: 0;
     padding: 0;
     transform: none;
+  }
+
+  .seat-north .meld-list {
+    flex-wrap: wrap;
+    max-width: 42vw;
+  }
+
+  .seat-west .meld-list,
+  .seat-east .meld-list {
+    max-width: 36vw;
   }
 
   .seat-south .meld-list {
