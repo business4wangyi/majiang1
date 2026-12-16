@@ -170,7 +170,7 @@
   function createResultSummary(type) {
     if (type === "ron") {
       return {
-        type,
+        type: "ron",
         title: "点炮胡",
         reason: "你胡了玩家4打出的五万",
         rows: [
@@ -179,6 +179,8 @@
           { player: "玩家2", delta: "0", total: 21800, role: "旁家", reason: "无支付" },
           { player: "玩家3", delta: "0", total: 24200, role: "旁家", reason: "无支付" },
         ],
+        winningTiles: ["1万", "1万", "1万", "2筒", "3筒", "4筒", "5条", "6条", "7条", "东", "东", "中", "5万"],
+        winningTile: "5万",
       };
     }
     if (type === "draw") {
@@ -217,6 +219,8 @@
         { player: "玩家3", delta: "-800", total: 23400, role: "支付方", reason: "自摸支付" },
         { player: "玩家4", delta: "-800", total: 24800, role: "支付方", reason: "自摸支付" },
       ],
+      winningTiles: ["2万", "3万", "4万", "5筒", "5筒", "5筒", "6条", "7条", "8条", "南", "南", "白", "白"],
+      winningTile: "白",
     };
   }
 
