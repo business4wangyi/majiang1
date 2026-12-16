@@ -142,6 +142,7 @@
       "row": 3
     }
   },
-  "note": "自研程序绘制 v2 质感加强；非竞品资产拷贝",
-  "version": 2
+  "note": "广东/香港系开源印花（samoheen/mahjong-tiles hongkong, CC0）叠陶瓷牌壳",
+  "source": "assets/tile-faces-gd/",
+  "version": 3
 }

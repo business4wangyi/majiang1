@@ -37,6 +37,7 @@ const appState = {
   phase: "lobby_idle", // lobby_idle | creating_game | lobby_error | table_loading | table
   tableSnapshot: createDefaultTableSnapshot(),
   selectedTileIndex: null,
+  drawnPrimeKey: "",
   selectedActionId: null,
   chiChoices: null,
   submitting: false,
@@ -68,8 +69,21 @@ function nowTag() {
   return new Date().toLocaleTimeString("zh-CN", { hour12: false });
 }
 
-function parseTileLabel(label) {
+function normalizeTileLabel(label) {
   const value = String(label || "").trim();
+  const digitMap = { 1: "一", 2: "二", 3: "三", 4: "四", 5: "五", 6: "六", 7: "七", 8: "八", 9: "九" };
+  const suitMatch = value.match(/^([1-9一二三四五六七八九])([万筒条])$/);
+  if (suitMatch) return `${digitMap[suitMatch[1]] || suitMatch[1]}${suitMatch[2]}`;
+  const windMatch = value.match(/^(东|南|西|北)风?$/);
+  if (windMatch) return windMatch[1];
+  if (/^(中|红中|中箭)$/.test(value)) return "中";
+  if (/^(发|发财|发箭)$/.test(value)) return "发";
+  if (/^(白|白板|白箭)$/.test(value)) return "白";
+  return value;
+}
+
+function parseTileLabel(label) {
+  const value = normalizeTileLabel(label);
   const suitMatch = value.match(/^([一二三四五六七八九])([万筒条])$/);
   if (suitMatch) {
     const rankMap = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
@@ -162,6 +176,22 @@ if (PAGE_PARAMS.has("selfcheck")) {
     }
   });
   console.info("tile-face selfcheck ok");
+  [
+    ["2万", "face-chars-2"],
+    ["二万", "face-chars-2"],
+    ["1筒", "face-dots-1"],
+    ["8条", "face-bamboo-8"],
+    ["南风", "face-wind-南"],
+    ["南", "face-wind-南"],
+    ["中箭", "face-dragon-中"],
+    ["发箭", "face-dragon-发"],
+    ["白箭", "face-dragon-白"],
+  ].forEach(([label, symbol]) => {
+    if (tileSpriteSymbolId(parseTileLabel(label)) !== symbol) {
+      throw new Error(`tile-label selfcheck failed: ${label}`);
+    }
+  });
+  console.info("tile-label selfcheck ok");
 }
 
 function createTileAssetNode(label, className) {
@@ -307,7 +337,42 @@ function hasOpenOverlay() {
 }
 
 function getVisibleActionButtons() {
-  return Array.from(document.querySelectorAll(".action-bar [data-action-id]")).filter((btn) => !btn.classList.contains("hidden-by-phase"));
+  return Array.from(document.querySelectorAll("[data-action-id]")).filter((btn) => !btn.classList.contains("hidden-by-phase") && !btn.hidden);
+}
+
+const SEAT_ORDER = ["east", "south", "west", "north"];
+const VISUAL_DELTA = { south: 0, west: 1, north: 2, east: 3 };
+
+function seatIdAtVisual(visualId, selfSeatId) {
+  const self = Math.max(0, SEAT_ORDER.indexOf(selfSeatId || "south"));
+  const delta = VISUAL_DELTA[visualId] ?? 0;
+  return SEAT_ORDER[(self + delta) % 4];
+}
+
+function seatById(model, seatId) {
+  return (model.seats || []).find((seat) => seat.id === seatId) || null;
+}
+
+function primeDrawnSelection(model) {
+  if (!model || model.phase !== "player_turn") {
+    appState.drawnPrimeKey = "";
+    return;
+  }
+  const key = `${model.gameId}|${model.phase}|${(model.selfHand || []).join(",")}|${model.drawnTileIndex}`;
+  if (appState.drawnPrimeKey === key) return;
+  appState.drawnPrimeKey = key;
+  if (Number.isInteger(model.drawnTileIndex) && model.drawnTileIndex >= 0 && model.drawnTileIndex < (model.selfHand || []).length) {
+    appState.selectedTileIndex = model.drawnTileIndex;
+  } else {
+    appState.selectedTileIndex = null;
+  }
+}
+
+function handDisplayOrder(model) {
+  const indexes = (model.selfHand || []).map((_, idx) => idx);
+  const drawn = model.drawnTileIndex;
+  if (!Number.isInteger(drawn) || drawn < 0 || drawn >= indexes.length) return indexes;
+  return indexes.filter((idx) => idx !== drawn).concat(drawn);
 }
 
 function getVisibleAvailableActionButtons() {
@@ -542,16 +607,19 @@ function renderStatus(model) {
   }
 
   const seatScoreMap = {
-    north: "scoreNorth",
-    east: "scoreEast",
-    south: "scoreSouth",
-    west: "scoreWest",
+    north: { score: "scoreNorth", wind: ".score-wind-n" },
+    east: { score: "scoreEast", wind: ".score-wind-e" },
+    south: { score: "scoreSouth", wind: ".score-wind-s" },
+    west: { score: "scoreWest", wind: ".score-wind-w" },
   };
-  model.seats.forEach((seat) => {
-    const nodeId = seatScoreMap[seat.id];
-    if (!nodeId) return;
-    const node = document.getElementById(nodeId);
-    if (node) node.textContent = String(seat.score);
+  const selfSeatId = model.selfSeatId || "south";
+  Object.keys(seatScoreMap).forEach((visualId) => {
+    const seat = seatById(model, seatIdAtVisual(visualId, selfSeatId));
+    const slot = seatScoreMap[visualId];
+    const node = document.getElementById(slot.score);
+    if (node && seat) node.textContent = String(seat.score);
+    const windHost = document.querySelector(slot.wind);
+    if (windHost && seat && windHost.childNodes[0]) windHost.childNodes[0].textContent = seat.windLabel || "";
   });
 }
 
@@ -598,10 +666,12 @@ function renderOpponentHands(model) {
     west: document.querySelector('[data-opp-hand="west"]'),
     east: document.querySelector('[data-opp-hand="east"]'),
   };
-  (model.seats || []).forEach((seat) => {
-    const host = hosts[seat.id];
+  const selfSeatId = model.selfSeatId || "south";
+  Object.keys(hosts).forEach((visualId) => {
+    const host = hosts[visualId];
     if (!host) return;
-    const raw = Number(seat.handCount);
+    const seat = seatById(model, seatIdAtVisual(visualId, selfSeatId));
+    const raw = Number(seat && seat.handCount);
     const count = Number.isFinite(raw) ? Math.max(0, Math.min(14, raw)) : 13;
     if (host.childElementCount === count) return;
     host.replaceChildren();
@@ -617,10 +687,16 @@ function renderSeats(model) {
   renderOpponentHands(model);
   const sourceSeatId = model.responseContext.sourcePlayerId || "";
   const selfSeatId = model.selfSeatId || "south";
-  model.seats.forEach((seat) => {
-    const target = document.getElementById(`seat-${seat.id}`);
-    if (!target) return;
+  ["north", "west", "east", "south"].forEach((visualId) => {
+    const seat = seatById(model, seatIdAtVisual(visualId, selfSeatId));
+    const target = document.getElementById(`seat-${visualId}`);
+    if (!target || !seat) return;
     const isSelfSeat = seat.id === selfSeatId;
+    const avatar = target.querySelector(".seat-avatar");
+    if (avatar) {
+      avatar.classList.remove("seat-avatar--north", "seat-avatar--west", "seat-avatar--east", "seat-avatar--south");
+      avatar.classList.add(`seat-avatar--${seat.id}`);
+    }
     target.querySelector(".name").textContent = seat.name;
     target.querySelector(".score").textContent = String(seat.score);
     const seatMeta = target.querySelector(".seat-meta");
@@ -643,6 +719,7 @@ function renderSeats(model) {
       target.insertBefore(backRow, target.querySelector(".meld-list"));
     }
     target.classList.toggle("is-active", seat.id === model.currentPlayerId);
+    target.setAttribute("data-seat-id", seat.id);
     target.classList.toggle("is-opportunity", isSelfSeat && model.phase === "response_window");
     target.classList.toggle("is-risk", seat.id === sourceSeatId && model.phase === "response_window");
 
@@ -655,7 +732,9 @@ function renderSeats(model) {
       const type = Array.isArray(group)
         ? tiles.length >= 4
           ? "gang"
-          : "peng"
+          : tiles.length > 0 && tiles.every((tile) => normalizeTileLabel(tile) === normalizeTileLabel(tiles[0]))
+            ? "peng"
+            : "chi"
         : (group && group.type) || "peng";
       const node = document.createElement("div");
       node.className = "meld-zone";
@@ -680,11 +759,16 @@ function renderSeats(model) {
 }
 
 function renderRiver(model) {
-  ["north", "west", "east", "south"].forEach((seatId) => {
-    const container = document.getElementById(`river-${seatId}`);
+  const selfSeatId = model.selfSeatId || "south";
+  ["north", "west", "east", "south"].forEach((visualId) => {
+    const seatId = seatIdAtVisual(visualId, selfSeatId);
+    const container = document.getElementById(`river-${visualId}`);
     const lane = container.parentElement;
     if (lane) {
-      lane.classList.add("river-lane", `river-lane--${seatId}`);
+      lane.classList.add("river-lane", `river-lane--${visualId}`);
+      const label = lane.querySelector(".river-label");
+      const seat = seatById(model, seatId);
+      if (label) label.textContent = visualId === "south" ? "你" : `${(seat && seat.windLabel) || ""}家`;
     }
     container.innerHTML = "";
     (model.discardRiver[seatId] || []).forEach((tile, index) => {
@@ -705,11 +789,16 @@ function renderRiver(model) {
 function renderHand(model) {
   const hand = document.getElementById("handTiles");
   hand.innerHTML = "";
-  const lockHand = model.phase === "ended" || appState.phase === "table_loading";
-  model.selfHand.forEach((tile, idx) => {
+  const lockHand = model.phase === "ended" || appState.phase === "table_loading" || appState.submitting;
+  const canDiscard = model.phase === "player_turn" && (model.availableActions || []).some((a) => a.id === "discard" && a.available);
+  const huReady = (model.availableActions || []).some((a) => a.id === "hu" && a.available);
+  handDisplayOrder(model).forEach((idx) => {
+    const tile = model.selfHand[idx];
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "tile";
+    btn.dataset.handIndex = String(idx);
+    if (idx === model.drawnTileIndex) btn.classList.add("tile--drawn");
     if (model.phase === "response_window" && tile === model.responseContext.tile) btn.classList.add("tile--response-match");
     if (appState.selectedTileIndex === idx && model.phase === "response_window") btn.classList.add("tile--response-focus");
     if (appState.selectedTileIndex === idx) btn.classList.add("selected");
@@ -718,8 +807,12 @@ function renderHand(model) {
     btn.setAttribute("aria-pressed", appState.selectedTileIndex === idx ? "true" : "false");
     btn.disabled = lockHand;
     btn.addEventListener("click", () => {
-      appState.selectedTileIndex = idx;
       appState.inlineError = null;
+      if (canDiscard && appState.selectedTileIndex === idx && !huReady) {
+        submitAction("discard");
+        return;
+      }
+      appState.selectedTileIndex = idx;
       rerender();
     });
     hand.appendChild(btn);
@@ -751,7 +844,15 @@ function renderActionBar(model) {
       return responseVisibleActionIds.includes(actionId);
     }
     if (appState.showMoreActions) return true;
-    if (scope === "turn") return actionId === primaryActionId;
+    if (scope === "turn") {
+      if (actionId === "confirm" || actionId === "cancel") return false;
+      if (actionId === "discard") return true;
+      if (actionId === "hu" || actionId === "gang") {
+        const action = actionMap.get(actionId);
+        return Boolean(action && action.available);
+      }
+      return actionId === primaryActionId;
+    }
     return true;
   };
 
@@ -779,11 +880,12 @@ function renderActionBar(model) {
   document.querySelectorAll("[data-action-id]").forEach((btn) => {
     const actionId = btn.getAttribute("data-action-id");
     const action = actionMap.get(actionId) || { label: btn.textContent, available: false, reasonText: "当前不可用" };
-    btn.textContent = action.label;
+    const actionLabelFallback = { hu: "胡", pass: "过", peng: "碰", gang: "杠", chi: "吃", discard: "出牌", confirm: "确认", cancel: "取消" };
+    btn.textContent = action.label && action.label !== actionId ? action.label : (actionLabelFallback[actionId] || action.label || actionId);
     btn.classList.remove("action-primary", "action-main-path", "action-available", "action-disabled", "hidden-by-phase");
     btn.removeAttribute("data-primary");
     const phaseScope = (btn.getAttribute("data-phase-scope") || "").split(",");
-    const hiddenByPhase = scope === "none" || !phaseScope.includes(scope);
+    const hiddenByPhase = scope === "none" || !phaseScope.includes(scope) || actionId === "confirm" || actionId === "cancel";
     if (hiddenByPhase) {
       btn.classList.add("hidden-by-phase");
       btn.disabled = true;
@@ -832,7 +934,7 @@ function renderActionBar(model) {
     actionStageSummary.textContent = `右家打出${targetTile}，可胡。主动作【胡】；次动作【过】。`;
   } else if (scope === "turn") {
     const primaryLabel = (actionMap.get(primaryActionId) && actionMap.get(primaryActionId).label) || "出牌";
-    actionStageSummary.textContent = `出牌阶段：主动作【${primaryLabel}】；确认/取消收进更多动作。`;
+    actionStageSummary.textContent = `出牌阶段：点已抬起的牌即可打出；换牌时先点按抬起，再点一次打出。`;
   } else {
     actionStageSummary.textContent = "当前不可操作：请等待系统推进到可行动阶段。";
   }
@@ -1024,6 +1126,7 @@ function rerender() {
   renderLobby();
   if (appState.route !== "table") return;
   const model = getCurrentViewModel();
+  primeDrawnSelection(model);
   const tablePage = document.getElementById("tablePage");
   tablePage.classList.toggle("is-response-window", model.phase === "response_window");
   setGlobalSyncError(model.globalError);
@@ -1501,6 +1604,13 @@ function bindEvents() {
     }
 
     if (event.key === "Enter") {
+      const canDiscard = model.phase === "player_turn" && (model.availableActions || []).some((a) => a.id === "discard" && a.available);
+      const huReady = (model.availableActions || []).some((a) => a.id === "hu" && a.available);
+      if (canDiscard && !huReady && appState.selectedTileIndex !== null) {
+        submitAction("discard");
+        event.preventDefault();
+        return;
+      }
       const primaryBtn = getPrimaryActionForPhase(model);
       if (!primaryBtn) {
         announceForScreenReader("当前阶段没有可执行主动作");

@@ -582,6 +582,9 @@ export class GameSession {
     this.clearResponseWindow();
     this.normalizeHumanHandSize(human, 14);
     human.sortHand();
+    if (!human.lastDrawnTile && human.handTiles.length) {
+      human.lastDrawnTile = human.handTiles[human.handTiles.length - 1];
+    }
     const wall = TileManager.getInstance();
     while (wall.getRemainingTiles() > 0) {
       wall.drawTile();

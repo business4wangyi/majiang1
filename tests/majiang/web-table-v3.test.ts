@@ -57,10 +57,30 @@ describe('CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01', () => {
     expect(css).to.match(/data-action-id=["']hu["'].*action-main-path|action-main-path[\s\S]*data-action-id=["']hu["']|\.action-btn\[data-action-id=["']hu["']\]\.action-main-path/);
   });
 
+  it('副露牌面给出确定高度，避免图集百分比高度塌成空白', () => {
+    expect(css).to.match(/\.meld-zone\s+\.tile-mini\.has-tile-atlas\s*\{[^}]*height:\s*44px/);
+    expect(css).to.match(/\.meld-zone\s+\.tile-mini\.has-tile-atlas\s+\.tile-atlas\s*\{[^}]*height:\s*40px/);
+  });
+
   it('手牌与最近牌高亮钩子在 CSS 合同内', () => {
     expect(css).to.match(/\.hand-tiles\s*\{/);
     expect(css).to.match(/\.tile\.sel|\.tile\.is-selected|\.hand-tiles\s+\.sel/);
     expect(css).to.match(/tile-mini--latest|\.mini\.latest|\.river-grid[\s\S]*latest/);
     expect(css).to.match(/has-tile-atlas/);
+  });
+
+  it('弃牌河按四方落位，手牌旁不放额外出牌按钮', () => {
+    expect(html).to.not.match(/hand-discard-btn/);
+    expect(html).to.not.match(/data-action-id=["']discard["']/);
+    const south = css.match(/\.river-lane--south\s*\{[^}]+\}/);
+    const north = css.match(/\.river-lane--north\s*\{[^}]+\}/);
+    expect(south, '须有自家弃牌河定位').to.exist;
+    expect(north, '须有对家弃牌河定位').to.exist;
+    expect(south?.[0]).to.match(/bottom:\s*(?:[6-9]\d|1[01]\d)px/);
+    expect(south?.[0]).to.not.match(/bottom:\s*142px/);
+    expect(north?.[0]).to.match(/top:\s*(?:[0-9]|[1-5][0-9])px/);
+    expect(css).to.match(/\.river-grid\s*\{[^}]*flex-wrap:\s*wrap/);
+    expect(css).to.match(/\.river-lane--south\s*\{[^}]*width:\s*max-content/);
+    expect(css).to.match(/\.river-lane--west\s*\{[^}]*width:\s*max-content/);
   });
 });

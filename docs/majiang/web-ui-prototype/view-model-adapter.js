@@ -83,6 +83,7 @@
       turnHint: source.turnHint || "等待状态更新",
       seats,
       selfHand: Array.isArray(source.selfHand) ? source.selfHand : [],
+      drawnTileIndex: Number.isInteger(source.drawnTileIndex) ? source.drawnTileIndex : null,
       discardRiver: source.discardRiver || { north: [], west: [], east: [], south: [] },
       availableActions: actions,
       latestEvent: source.latestEvent || { actor: "系统", verb: "等待", tile: "", target: "你", responseHint: "" },
@@ -132,6 +133,7 @@
         { id: "south", name: "玩家1", windLabel: "南", score: 28400, handCount: 14, meldGroups: [], latestAction: "可胡" },
       ],
       selfHand: ["一万", "二万", "三万", "五万", "五万", "一筒", "二筒", "三筒", "一条", "二条", "三条", "四条", "发", "中"],
+      drawnTileIndex: 13,
       discardRiver: {
         north: ["一万", "六万", "三万", "五万", "六万", "七万"],
         west: ["九筒", "白", "三条", "八条", "七筒", "一万"],

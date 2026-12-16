@@ -57,6 +57,8 @@ export interface TableSnapshot {
   turnHint: string;
   seats: TableSeatView[];
   selfHand: string[];
+  /** 刚摸进手牌的下标；没有刚摸牌时为 null。界面用来把这张牌隔在手牌右侧。 */
+  drawnTileIndex: number | null;
   discardRiver: Record<'east' | 'south' | 'west' | 'north', string[]>;
   availableActions: TableActionView[];
   resultSummary: TableResultSummary | null;
@@ -281,6 +283,11 @@ export function buildTableSnapshotFromGame(
     turnHint,
     seats,
     selfHand: selfPlayer ? selfPlayer.handTiles.map((t) => t.toString()) : [],
+    drawnTileIndex: (() => {
+      if (!selfPlayer || !selfPlayer.lastDrawnTile) return null;
+      const idx = selfPlayer.handTiles.findIndex((t) => t.id === selfPlayer.lastDrawnTile!.id);
+      return idx >= 0 ? idx : null;
+    })(),
     discardRiver: buildDiscardRiver(players),
     availableActions,
     resultSummary: buildResultSummary(game, phase, options.resultTypeHint),

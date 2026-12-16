@@ -112,4 +112,15 @@ describe('TableSnapshot (CAP-ENG-SNAP / MJ-ACC-SNAP-01)', function () {
     expect(vmEnd.phase).to.equal('ended');
     expect(vmEnd.resultSummary).to.be.an('object');
   });
+
+  it('出牌快照带上刚摸牌下标，供手牌右侧隔开放置', () => {
+    const session = GameSession.create({ mode: 'api', fixture: 'discard-ready' });
+    session.start();
+    const snap = session.getTableSnapshot();
+    expect(snap.drawnTileIndex).to.be.a('number');
+    expect(snap.drawnTileIndex).to.be.at.least(0);
+    expect(snap.selfHand[snap.drawnTileIndex as number]).to.be.a('string');
+    const vm = createTableViewModelFromSnapshot(snap) as unknown as { drawnTileIndex: number | null };
+    expect(vm.drawnTileIndex).to.equal(snap.drawnTileIndex);
+  });
 });

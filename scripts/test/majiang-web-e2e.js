@@ -299,10 +299,9 @@ async function playToEndViaUi(baseUrl) {
           /轮到你出牌|可响应/.test(hint) && !/右家打出三万/.test(hint);
         const tile = document.querySelector('#handTiles .tile');
         const handReady = tile && !tile.disabled;
-        const discard = document.querySelector('[data-action-id="discard"]');
         const pass = document.querySelector('[data-action-id="pass"]');
         const canAct =
-          (discard && !discard.classList.contains('hidden-by-phase')) ||
+          Boolean(handReady) ||
           (pass && !pass.classList.contains('hidden-by-phase') && !pass.disabled);
         return tableVisible && realTurn && handReady && canAct;
       },
