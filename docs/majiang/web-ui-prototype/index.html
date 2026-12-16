@@ -278,25 +278,33 @@
     </div>
 
     <div id="resultModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="结算结果">
-      <div class="modal-content" tabindex="-1">
+      <div class="modal-content result-modal-panel" tabindex="-1">
         <div id="resultHero" class="result-hero">
           <span id="resultTypeBadge" class="result-type-badge">自摸</span>
-          <p id="resultHeadline" class="result-headline">你自摸胡牌</p>
+          <p id="resultHeadline" class="result-headline">胡牌</p>
           <p id="resultSubline" class="result-subline">赢家：你 · 支付方：其余三家</p>
-          <div id="resultRoleChips" class="result-role-chips"></div>
         </div>
-        <h2 id="resultTitle">结算</h2>
-        <p id="resultReason"></p>
-        <table>
-          <thead><tr><th>玩家</th><th>本局变化</th><th>总分</th><th>角色</th><th>原因</th></tr></thead>
-          <tbody id="resultTableBody"></tbody>
-        </table>
+        <div id="resultMiddle" class="result-middle">
+          <div id="resultWinningTiles" class="result-winning-tiles" hidden aria-label="胡牌牌面"></div>
+          <p id="resultStatusBar" class="result-status-bar" hidden></p>
+        </div>
+        <div id="resultScoreCards" class="result-score-cards" aria-label="四家分数"></div>
+        <div id="resultTableWrap" class="sr-only">
+          <h2 id="resultTitle">分数变化与角色</h2>
+          <p id="resultReason"></p>
+          <table>
+            <thead><tr><th>玩家</th><th>本局变化</th><th>总分</th><th>角色</th><th>原因</th></tr></thead>
+            <tbody id="resultTableBody"></tbody>
+          </table>
+        </div>
         <div id="resultDiag" class="result-diag hidden"></div>
-        <div class="modal-actions">
-          <button id="restartBtn" type="button" class="action-btn action-primary">再来一局</button>
-          <button id="backLobbyBtn" type="button" class="action-btn">回到大厅</button>
-          <button id="openReplay" type="button" class="action-btn">查看复盘</button>
-          <button id="closeResult" type="button" class="action-btn action-secondary">关闭</button>
+        <div class="modal-actions result-modal-actions">
+          <button id="restartBtn" type="button" class="action-btn result-restart">再来一局</button>
+          <div class="result-secondary-actions">
+            <button id="backLobbyBtn" type="button" class="action-btn action-secondary">回到大厅</button>
+            <button id="openReplay" type="button" class="action-btn action-secondary">查看复盘</button>
+            <button id="closeResult" type="button" class="action-btn action-secondary">关闭</button>
+          </div>
         </div>
       </div>
     </div>
