@@ -1,0 +1,22 @@
+# Agent 软隔离：默认隐藏非麻将产品面（隐身 ≠ 删除）
+# SSOT: docs/superpowers/specs/2026-12-15-majiang-agent-context-isolation-design.md
+
+# 其他游戏
+src/othello/
+src/tic-tac-toe/
+src/ai-assistant/
+
+# 训练与模型
+scripts/training/
+models/
+
+# 非麻将文档
+docs/othello/
+docs/tic-tac-toe/
+docs/cloud-automation/
+
+# 运行产物 / 噪音目录
+logs/
+output/
+.tmp/
+dist/
