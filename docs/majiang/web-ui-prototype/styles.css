@@ -865,6 +865,13 @@ body {
 }
 
 .table-center {
+  /* 牌河围贴桌心：车道相对盘心偏移，随盘尺寸/断点改这两项即可 */
+  --disk-w: 236px;
+  --disk-h: 228px;
+  --river-gap: 12px;
+  --river-tile-h: 36px;
+  --river-clear-y: calc(var(--disk-h) / 2 + var(--river-gap) + var(--river-tile-h) / 2);
+  --river-clear-x: calc(var(--disk-w) / 2 + var(--river-gap) + var(--river-tile-h) / 2);
   position: absolute;
   inset: 96px 148px 156px;
   border-radius: 14px;
@@ -872,8 +879,9 @@ body {
   background: transparent;
   box-shadow: none;
   display: grid;
-  grid-template-rows: auto 1fr;
-  gap: 4px;
+  place-content: center;
+  place-items: center;
+  gap: 0;
   padding: 8px 10px 4px;
   transform: rotateX(5deg);
   transform-origin: center bottom;
@@ -918,10 +926,11 @@ body {
 /* MJ-T3-CENTER-01：方盘桌心合同（非圆形大盘冒充） */
 .center-score-disk {
   justify-self: center;
-  margin-top: 28px;
-  width: 236px;
-  height: 228px;
+  margin-top: 0;
+  width: var(--disk-w);
+  height: var(--disk-h);
   position: relative;
+  z-index: 4;
   border-radius: 18px;
   border: 2px solid rgba(244, 214, 138, 0.45);
   background: linear-gradient(145deg, rgba(20, 48, 36, 0.95), rgba(8, 24, 18, 0.98));
@@ -1068,16 +1077,20 @@ body {
   font-weight: 800;
 }
 
-/* 桌心说明抽屉：弱化不抢主；保留 id 供展开 */
+/* 桌心说明抽屉：弱化不抢主；保留 id 供展开；避开牌河贴盘区 */
 .center-detail-drawer,
 .latest-action-wrap.table-aux {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  transform: translateX(-50%);
   justify-self: center;
   opacity: 0.55;
   max-width: 320px;
-  margin-top: 6px;
+  margin-top: 0;
   text-align: center;
   pointer-events: auto;
-  z-index: 2;
+  z-index: 5;
 }
 
 .latest-action-wrap > .label {
@@ -1507,35 +1520,23 @@ body {
 }
 
 .river-board {
-  position: relative;
+  /* 铺满桌心，四车道围贴计分盘；不再单独做「下方大空板」 */
+  position: absolute;
+  inset: 0;
   z-index: 3;
   align-self: stretch;
   border-radius: 12px;
   border: none;
-  background:
-    linear-gradient(180deg, rgba(255, 226, 153, 0.08), transparent 19%),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0 2px, transparent 2px 11px),
-    linear-gradient(180deg, rgba(8, 20, 15, 0.42), rgba(7, 17, 13, 0.18));
-  padding: 7px 10px 12px;
-  transform: perspective(780px) rotateX(20deg);
-  transform-origin: center top;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 244, 206, 0.06),
-    inset 0 -14px 20px rgba(0, 0, 0, 0.2),
-    0 8px 12px rgba(0, 0, 0, 0.28);
-  margin-top: 8px;
+  background: transparent;
+  padding: 0;
+  transform: none;
+  box-shadow: none;
+  margin-top: 0;
+  pointer-events: none;
 }
 
 .river-board::before {
-  content: "";
-  position: absolute;
-  inset: 7px 14px 9px;
-  border-radius: 12px;
-  background:
-    radial-gradient(circle at 50% 44%, rgba(255, 225, 146, 0.06), transparent 46%),
-    linear-gradient(90deg, transparent 0 49.8%, rgba(255, 231, 160, 0.045) 50%, transparent 50.2%),
-    linear-gradient(0deg, transparent 0 49.8%, rgba(255, 231, 160, 0.045) 50%, transparent 50.2%);
-  pointer-events: none;
+  content: none;
 }
 
 .river-title {
@@ -1547,44 +1548,37 @@ body {
 }
 
 .river-grid-wrap {
-  position: relative;
-  min-height: 268px;
-  max-height: 268px;
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  max-height: none;
 }
 
 .river-lane {
   position: absolute;
+  top: 50%;
+  left: 50%;
   display: grid;
   gap: 2px;
   z-index: 2;
+  width: max-content;
+  pointer-events: none;
 }
 
 .river-lane--north {
-  top: 2px;
-  left: 50%;
-  width: max-content;
-  transform: translateX(-50%) rotate(180deg);
+  transform: translate(-50%, -50%) translateY(calc(-1 * var(--river-clear-y))) rotate(180deg);
 }
 
 .river-lane--south {
-  bottom: 92px;
-  left: 50%;
-  width: max-content;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%) translateY(var(--river-clear-y));
 }
 
 .river-lane--west {
-  left: 10px;
-  top: 50%;
-  width: max-content;
-  transform: translateY(-50%) rotate(90deg);
+  transform: translate(-50%, -50%) translateX(calc(-1 * var(--river-clear-x))) rotate(90deg);
 }
 
 .river-lane--east {
-  right: 10px;
-  top: 50%;
-  width: max-content;
-  transform: translateY(-50%) rotate(-90deg);
+  transform: translate(-50%, -50%) translateX(var(--river-clear-x)) rotate(-90deg);
 }
 
 .river-grid {
@@ -3055,12 +3049,9 @@ td {
   }
 
   .table-center {
+    --disk-w: 196px;
+    --disk-h: 188px;
     inset: 80px 60px 122px;
-  }
-
-  .center-score-disk {
-    width: 196px;
-    height: 188px;
   }
 
   .score-round {
@@ -3161,18 +3152,16 @@ td {
   }
 
   .table-center {
+    --disk-w: 188px;
+    --disk-h: 176px;
+    --river-gap: 8px;
+    --river-tile-h: 30px;
     inset: 72px 18px 88px;
     transform: none;
   }
 
   .center-public-info {
     width: min(260px, 90%);
-  }
-
-  .center-score-disk {
-    width: 188px;
-    height: 176px;
-    margin-top: 22px;
   }
 
   .score-wind {
@@ -3214,17 +3203,9 @@ td {
   }
 
   .river-board {
-    margin-top: -10px;
-    padding: 4px 6px 8px;
-    transform: perspective(640px) rotateX(16deg);
-  }
-
-  .river-grid-wrap {
-    min-height: 188px;
-  }
-
-  .river-lane--south {
-    bottom: 54px;
+    margin-top: 0;
+    padding: 0;
+    transform: none;
   }
 
   .seat-south .meld-list {
