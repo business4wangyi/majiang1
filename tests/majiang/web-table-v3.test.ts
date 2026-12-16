@@ -11,6 +11,7 @@ describe('CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01', () => {
   const html = fs.readFileSync(path.join(protoRoot, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(protoRoot, 'styles.css'), 'utf8');
   const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+  const adapter = fs.readFileSync(path.join(protoRoot, 'view-model-adapter.js'), 'utf8');
 
   it('tablePage 关键 id 与四方座位/牌河在场', () => {
     expect(html).to.match(/id=["']tablePage["']/);
@@ -178,5 +179,70 @@ describe('CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01', () => {
     expect(css).to.match(/\.river-grid\s*\{[^}]*flex-wrap:\s*wrap/);
     expect(css).to.match(/--river-clear-y:/);
     expect(css).to.match(/--river-clear-x:/);
+  });
+});
+
+describe('ResultModal 广东结算范式合同', () => {
+  const protoRoot = path.resolve(__dirname, '../../docs/majiang/web-ui-prototype');
+  const html = fs.readFileSync(path.join(protoRoot, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(protoRoot, 'styles.css'), 'utf8');
+  const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+  const adapter = fs.readFileSync(path.join(protoRoot, 'view-model-adapter.js'), 'utf8');
+
+  it('DOM 四区骨架：结果头、中间区、分卡、主按钮在场，且表格不得作为主视觉', () => {
+    const modal = html.match(/id=["']resultModal["'][\s\S]*?<\/div>\s*<div id=["']replayModal["']/);
+    expect(modal, '须能截取 resultModal 段').to.exist;
+    const block = modal![0];
+    expect(block).to.match(/id=["']resultHero["']/);
+    expect(block).to.match(/id=["']resultTypeBadge["']/);
+    expect(block).to.match(/id=["']resultHeadline["']/);
+    expect(block).to.match(/id=["']resultSubline["']/);
+    expect(block).to.match(/id=["']resultMiddle["']/);
+    expect(block).to.match(/id=["']resultWinningTiles["']/);
+    expect(block).to.match(/id=["']resultStatusBar["']/);
+    expect(block).to.match(/id=["']resultScoreCards["']/);
+    expect(block).to.match(/id=["']restartBtn["']/);
+    // 表格若保留须带 sr-only，不得裸露为主表达
+    if (/<table[\s\S]*id=["']resultTableBody["']|id=["']resultTableBody["'][\s\S]*<\/table>/.test(block)) {
+      expect(block).to.match(/class=["'][^"']*\bsr-only\b[^"']*["'][\s\S]{0,200}<table|class=["'][^"']*\bsr-only\b[^"']*["'][\s\S]{0,80}resultTable/);
+    }
+  });
+
+  it('演示 createResultSummary：tsumo/ron 含 winningTiles，draw/abort 不含假牌面', () => {
+    expect(adapter).to.match(/function createResultSummary/);
+    expect(adapter).to.match(/winningTiles\s*:/);
+    // tsumo/ron 分支附近应出现 winningTiles 数组
+    const tsumo = adapter.match(/type:\s*["']tsumo["'][\s\S]{0,800}winningTiles\s*:\s*\[[^\]]+\]|winningTiles\s*:\s*\[[^\]]+\][\s\S]{0,400}type:\s*["']tsumo["']/);
+    const ron = adapter.match(/type:\s*["']ron["'][\s\S]{0,800}winningTiles\s*:\s*\[[^\]]+\]|winningTiles\s*:\s*\[[^\]]+\][\s\S]{0,400}type:\s*["']ron["']/);
+    expect(tsumo, 'tsumo 演示须有 winningTiles').to.exist;
+    expect(ron, 'ron 演示须有 winningTiles').to.exist;
+    const drawBlock = adapter.match(/if\s*\(\s*type\s*===\s*["']draw["']\s*\)\s*\{[\s\S]*?return\s*\{[\s\S]*?\};\s*\}/);
+    const abortBlock = adapter.match(/if\s*\(\s*type\s*===\s*["']abort["']\s*\)\s*\{[\s\S]*?return\s*\{[\s\S]*?\};\s*\}/);
+    expect(drawBlock![0], '流局不得填 winningTiles').to.not.match(/winningTiles\s*:\s*\[[^\]]+\]/);
+    expect(abortBlock![0], '异常不得填 winningTiles').to.not.match(/winningTiles\s*:\s*\[[^\]]+\]/);
+  });
+
+  it('renderResult 须渲染牌面区或状态条，并填充分卡；主文案不用荣和', () => {
+    const fn = js.match(/function renderResult\([\s\S]*?\n\}/);
+    expect(fn, '须有 renderResult').to.exist;
+    const body = fn![0];
+    expect(body).to.match(/resultWinningTiles|winningTiles/);
+    expect(body).to.match(/resultScoreCards|result-score-card/);
+    expect(body).to.match(/resultStatusBar/);
+    expect(body).to.not.match(/荣和/);
+    expect(js).to.not.match(/["']荣和["']/);
+  });
+
+  it('庆功色板与主按钮合同：深褐底、金边、再来一局为主路径', () => {
+    expect(css).to.match(/#1a120c|#2a1810/);
+    expect(css).to.match(/#e8c57a/);
+    expect(css).to.match(/#resultModal[\s\S]{0,400}\.modal-content|#resultModal\s+\.modal-content|\.result-modal-panel/);
+    expect(css).to.match(/result-score-card|\.result-score-cards/);
+    expect(css).to.match(/restartBtn|result-restart|#restartBtn/);
+    // 禁止四列同级大按钮宫格继续绑在结算操作区
+    const actions = css.match(/#resultModal[\s\S]{0,1200}\.modal-actions\s*\{[^}]+\}|\.result-modal-actions\s*\{[^}]+\}/);
+    if (actions) {
+      expect(actions[0]).to.not.match(/grid-template-columns:\s*repeat\(\s*4/);
+    }
   });
 });
