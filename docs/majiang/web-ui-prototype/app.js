@@ -1015,72 +1015,121 @@ function renderDiagnostics(model) {
 function renderResult(model) {
   const summary = model.resultSummary;
   if (!summary) return;
-  // hero 已承载类型语气；此处用分区标签，避免标题叠字
+
   document.getElementById("resultTitle").textContent = "分数变化与角色";
-  document.getElementById("resultReason").textContent = summary.reason;
+  document.getElementById("resultReason").textContent = summary.reason || "";
+
   const hero = document.getElementById("resultHero");
   const badge = document.getElementById("resultTypeBadge");
   const headline = document.getElementById("resultHeadline");
   const subline = document.getElementById("resultSubline");
-  const roleChips = document.getElementById("resultRoleChips");
+  const tilesEl = document.getElementById("resultWinningTiles");
+  const statusEl = document.getElementById("resultStatusBar");
+  const cardsEl = document.getElementById("resultScoreCards");
+  const diag = document.getElementById("resultDiag");
+
   hero.classList.remove("is-tsumo", "is-ron", "is-draw", "is-abort");
-  const typeClass = summary.type === "ron" ? "is-ron" : summary.type === "draw" ? "is-draw" : summary.type === "abort" ? "is-abort" : "is-tsumo";
+  const typeClass =
+    summary.type === "ron"
+      ? "is-ron"
+      : summary.type === "draw"
+        ? "is-draw"
+        : summary.type === "abort"
+          ? "is-abort"
+          : "is-tsumo";
   hero.classList.add(typeClass);
-  badge.textContent = summary.type === "ron" ? "点炮胡" : summary.type === "draw" ? "流局" : summary.type === "abort" ? "异常终止" : "自摸";
-  headline.textContent = summary.title;
-  const winnerRow = summary.rows[0];
-  const payerRows = summary.rows.filter((row) => row.delta.startsWith("-"));
+
+  if (summary.type === "ron") {
+    badge.textContent = "点炮胡";
+    headline.textContent = "胡牌";
+  } else if (summary.type === "draw") {
+    badge.textContent = "流局";
+    headline.textContent = "流局";
+  } else if (summary.type === "abort") {
+    badge.textContent = "异常终止";
+    headline.textContent = "本局中止";
+  } else {
+    badge.textContent = "自摸";
+    headline.textContent = "胡牌";
+  }
+
+  const winnerRow = summary.rows.find((row) => row.role === "胡牌者") || summary.rows[0];
+  const payerRows = summary.rows.filter((row) => String(row.delta).startsWith("-"));
   const payers = payerRows.map((row) => row.player).join("、");
   const discarderRow = summary.rows.find((row) => row.role === "点炮方");
   const bystanderRows = summary.rows.filter((row) => row.role === "旁家");
+
   if (summary.type === "draw") {
-    subline.textContent = `${summary.reason} · 各家分数见下表（本例微调为 0）。`;
+    subline.textContent = summary.reason || "无人胡牌";
   } else if (summary.type === "abort") {
-    subline.textContent = "本局不计分 · 建议「再来一局」或「回到大厅」后重开。";
+    subline.textContent = "本局不计分";
   } else if (summary.type === "ron") {
-    subline.textContent = `赢家：${winnerRow.player} · 放炮：${discarderRow?.player || "未知"} · 旁家：${bystanderRows.map((r) => r.player).join("、") || "无"}`;
+    subline.textContent = `赢家：${winnerRow.player} · 放炮：${discarderRow?.player || "未知"}`;
   } else {
     subline.textContent = `赢家：${winnerRow.player} · 三家共同支付：${payers || "无"}`;
   }
-  roleChips.innerHTML = "";
-  const addChip = (text, className) => {
-    const chip = document.createElement("span");
-    chip.className = className ? `result-role-chip ${className}` : "result-role-chip";
-    chip.textContent = text;
-    roleChips.appendChild(chip);
-  };
-  if (summary.type === "abort") {
-    addChip("异常终止", "abort");
-    addChip("本局不计分", "abort");
-    addChip("建议重开", "abort");
-  } else if (summary.type === "draw") {
-    addChip("流局：无人胡牌");
-    summary.rows.forEach((row) => addChip(`${row.player} ${row.delta}`));
+
+  // 中间区：胡牌牌面 vs 非胡状态条（禁止流局/异常假牌）
+  const tiles = Array.isArray(summary.winningTiles) ? summary.winningTiles : [];
+  const showTiles = (summary.type === "ron" || summary.type === "tsumo") && tiles.length > 0;
+  tilesEl.innerHTML = "";
+  statusEl.textContent = "";
+  if (showTiles) {
+    tilesEl.hidden = false;
+    statusEl.hidden = true;
+    const winTile = summary.winningTile || null;
+    tiles.forEach((label) => {
+      const cell = document.createElement("div");
+      cell.className = "result-win-tile";
+      if (winTile && label === winTile) cell.classList.add("is-winning-tile");
+      applyTileVisual(cell, label, { assetClassName: "tile-asset" });
+      tilesEl.appendChild(cell);
+    });
   } else {
-    addChip(`赢家：${winnerRow.player}`, "winner");
-    if (summary.type === "ron") {
-      addChip(`放炮：${discarderRow ? discarderRow.player : "未知"}`, "discarder");
-      bystanderRows.forEach((row) => addChip(`旁家：${row.player}`));
+    tilesEl.hidden = true;
+    statusEl.hidden = false;
+    if (summary.type === "draw") {
+      statusEl.textContent = "无人胡牌 · 按流局规则结算";
+    } else if (summary.type === "abort") {
+      statusEl.textContent = "同步失败 · 建议再来一局或回大厅";
     } else {
-      payerRows.forEach((row) => addChip(`支付：${row.player}`, "payer"));
+      statusEl.textContent = summary.reason || "";
     }
   }
+
+  // 2×2 分卡
+  cardsEl.innerHTML = "";
+  summary.rows.forEach((row) => {
+    const card = document.createElement("article");
+    card.className = "result-score-card";
+    const isWinner = row.role === "胡牌者";
+    const isDiscarder = row.role === "点炮方";
+    const isAbort = summary.type === "abort" || row.role === "中止";
+    if (isWinner) card.classList.add("is-winner");
+    if (isDiscarder) card.classList.add("is-discarder");
+    if (isAbort) card.classList.add("is-abort");
+    const delta = String(row.delta || "0");
+    const deltaClass = delta.startsWith("-") ? "is-neg" : delta.startsWith("+") ? "is-pos" : "is-zero";
+    card.innerHTML =
+      `<p class="result-score-delta ${deltaClass}">${delta}</p>` +
+      `<p class="result-score-name">${row.player}</p>` +
+      `<p class="result-score-meta">${row.role} · 总分 ${row.total}</p>`;
+    cardsEl.appendChild(card);
+  });
+
+  // sr-only 表：信息完整，不抢戏
   const tbody = document.getElementById("resultTableBody");
   tbody.innerHTML = "";
   summary.rows.forEach((row) => {
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td>${row.player}</td><td>${row.delta}</td><td>${row.total}</td><td>${row.role}</td><td>${row.reason}</td>`;
+    tr.innerHTML =
+      `<td>${row.player}</td><td>${row.delta}</td><td>${row.total}</td><td>${row.role}</td><td>${row.reason}</td>`;
     tbody.appendChild(tr);
   });
 
-  const diag = document.getElementById("resultDiag");
-  if (summary.type === "abort") {
-    diag.classList.remove("hidden");
-    diag.textContent = "终止原因：状态同步失败 · 本局是否计分：否 · 重开建议：点「再来一局」或「回到大厅」，并经诊断入口查看上下文。";
-  } else {
-    diag.classList.add("hidden");
-    diag.textContent = "";
-  }
+  // 长诊断不进主区：保持 hidden；短句已在 statusBar
+  diag.classList.add("hidden");
+  diag.textContent = "";
 }
 
 function renderReplay(model) {
