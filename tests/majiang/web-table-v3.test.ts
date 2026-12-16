@@ -118,10 +118,27 @@ describe('CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01', () => {
     expect(gang?.[0], '须有杠钮').to.match(/data-phase-scope=["'][^"']*\bturn\b/);
   });
 
-
   it('副露牌面给出确定高度，避免图集百分比高度塌成空白', () => {
     expect(css).to.match(/\.meld-zone\s+\.tile-mini\.has-tile-atlas\s*\{[^}]*height:\s*44px/);
     expect(css).to.match(/\.meld-zone\s+\.tile-mini\.has-tile-atlas\s+\.tile-atlas\s*\{[^}]*height:\s*40px/);
+  });
+
+  it('北/西/东副露贴各自桌边绝对定位，避免流式落入桌心遮挡牌河', () => {
+    const north = css.match(/\.seat-north\s+\.meld-list\s*\{[^}]+\}/);
+    const west = css.match(/\.seat-west\s+\.meld-list\s*\{[^}]+\}/);
+    const east = css.match(/\.seat-east\s+\.meld-list\s*\{[^}]+\}/);
+    expect(north, '须有北家副露定位').to.exist;
+    expect(west, '须有西家副露定位').to.exist;
+    expect(east, '须有东家副露定位').to.exist;
+    expect(north?.[0]).to.match(/position:\s*absolute/);
+    expect(west?.[0]).to.match(/position:\s*absolute/);
+    expect(east?.[0]).to.match(/position:\s*absolute/);
+    // 对家副露贴顶边、靠座位一侧，不得用 bottom 把组往桌心推
+    expect(north?.[0]).to.match(/top:\s*\d+px/);
+    expect(north?.[0]).to.not.match(/bottom:\s*/);
+    // 左右家副露贴外侧，沿座位下方落，不伸进桌心
+    expect(west?.[0]).to.match(/left:\s*0/);
+    expect(east?.[0]).to.match(/right:\s*0/);
   });
 
   it('手牌与最近牌高亮钩子在 CSS 合同内', () => {
