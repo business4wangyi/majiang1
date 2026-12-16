@@ -690,6 +690,7 @@ interface MajiangTableViewModel {
 - [ ] 第一眼更像牌桌，而不是后台管理台。
 - [ ] 牌河有秩序，能看出来源与近期重点。
 - [ ] 副露区有分组，不与手牌混淆。
+- [ ] 广东常规范式（角位、无「吃/碰/杠」字、仅可执行动作、鸣后抬牌等）按 [docs/testing/guangdong-mahjong-convention-checklist.md](../testing/guangdong-mahjong-convention-checklist.md) 勾选，不因本条「有分组」视为已过。
 - [ ] 色彩表达有语义，但不依赖颜色作为唯一信号。
 - [ ] 当前高亮、最近弃牌、可响应牌之间层级分明。
 

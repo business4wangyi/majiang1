@@ -141,6 +141,20 @@ describe('CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01', () => {
     expect(east?.[0]).to.match(/right:\s*0/);
   });
 
+  it('GD-CONV：己方副露在手牌行左侧；无吃碰杠字；无更多动作折叠', () => {
+    expect(html).to.match(/id=["']selfMeldList["']/);
+    expect(html).to.match(/meld-list--self/);
+    expect(html).to.not.match(/id=["']toggleMoreActionsBtn["']/);
+    expect(html).to.not.match(/更多动作/);
+    expect(css).to.match(/\.meld-list--self\s*\{/);
+    expect(css).to.match(/\.meld-tag\s*\{[^}]*display:\s*none/);
+    expect(js).to.match(/function fillMeldList/);
+    expect(js).to.match(/hand\.length\s*-\s*1/);
+    expect(js).to.match(/GD-CONV-02/);
+    expect(js).to.not.match(/showMoreActions/);
+    expect(js).to.not.match(/textContent\s*=\s*type\s*===\s*["']peng["']\s*\?\s*["']碰["']/);
+  });
+
   it('手牌与最近牌高亮钩子在 CSS 合同内', () => {
     expect(css).to.match(/\.hand-tiles\s*\{/);
     expect(css).to.match(/\.tile\.sel|\.tile\.is-selected|\.hand-tiles\s+\.sel/);
@@ -153,13 +167,16 @@ describe('CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01', () => {
     expect(html).to.not.match(/data-action-id=["']discard["']/);
     const south = css.match(/\.river-lane--south\s*\{[^}]+\}/);
     const north = css.match(/\.river-lane--north\s*\{[^}]+\}/);
+    const west = css.match(/\.river-lane--west\s*\{[^}]+\}/);
     expect(south, '须有自家弃牌河定位').to.exist;
     expect(north, '须有对家弃牌河定位').to.exist;
-    expect(south?.[0]).to.match(/bottom:\s*(?:[6-9]\d|1[01]\d)px/);
-    expect(south?.[0]).to.not.match(/bottom:\s*142px/);
-    expect(north?.[0]).to.match(/top:\s*(?:[0-9]|[1-5][0-9])px/);
+    expect(west, '须有左家弃牌河定位').to.exist;
+    // 四方牌河用盘心清距变量 + transform 落位（不再用 bottom/top 像素钉死）
+    expect(south?.[0]).to.match(/translateY\(\s*var\(--river-clear-y\)\s*\)/);
+    expect(north?.[0]).to.match(/translateY\(\s*calc\(\s*-1\s*\*\s*var\(--river-clear-y\)\s*\)\s*\)/);
+    expect(west?.[0]).to.match(/translateX\(\s*calc\(\s*-1\s*\*\s*var\(--river-clear-x\)\s*\)\s*\)/);
     expect(css).to.match(/\.river-grid\s*\{[^}]*flex-wrap:\s*wrap/);
-    expect(css).to.match(/\.river-lane--south\s*\{[^}]*width:\s*max-content/);
-    expect(css).to.match(/\.river-lane--west\s*\{[^}]*width:\s*max-content/);
+    expect(css).to.match(/--river-clear-y:/);
+    expect(css).to.match(/--river-clear-x:/);
   });
 });

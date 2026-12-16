@@ -237,13 +237,13 @@
           <div id="chiCombinationChoices" class="chi-combination-choices hidden" role="group" aria-label="吃法选择"></div>
           <button type="button" class="action-btn action-seal action-confirm-cancel" data-action-id="confirm" data-phase-scope="turn" hidden>确认</button>
           <button type="button" class="action-btn action-seal action-confirm-cancel" data-action-id="cancel" data-phase-scope="turn" hidden>取消</button>
-          <button id="toggleMoreActionsBtn" type="button" class="action-btn action-seal action-secondary" data-phase-scope="response,turn">更多动作</button>
           <button id="openResult" type="button" class="action-btn action-seal action-secondary action-btn-aux">查看结算</button>
         </section>
 
         <section class="hand-panel">
           <div class="hand-head"><span>你的手牌</span><span id="actionReason" class="action-reason"></span></div>
           <div class="hand-row">
+            <div id="selfMeldList" class="meld-list meld-list--self hidden" aria-label="己方副露"></div>
             <div id="handTiles" class="hand-tiles" role="group" aria-label="手牌区，可用左右方向键选择"></div>
           </div>
         </section>

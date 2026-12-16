@@ -6,6 +6,7 @@
 | --- | --- |
 | [自动档覆盖验证报告](./auto-coverage-verification.md) | 四门自动档 + e2e full + nightly 汇总（PASS/defer/排除）；**非**人工或视觉毕业 |
 | [麻将仓测试规则与流程 Playbook](./majiang-testing-rules-playbook.md) | 四层架构、门禁映射、规则拆分、与 iOS 参考仓差异 |
+| [广东麻将局内常规范式验收清单](./guangdong-mahjong-convention-checklist.md) | 副露角位、动作显隐、鸣后抬牌等桌感门禁（`GD-CONV-*`）；**非**冲顶竞品档 |
 | [必须人工测试场景清单](./manual-test-checklist.md) | 真机/感官场景签字清单（本仓实例） |
 
 ## 规则 SSOT（细则正文）

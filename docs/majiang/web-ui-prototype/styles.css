@@ -2071,11 +2071,11 @@ body {
 .meld-zone {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   border-radius: 7px;
-  border: 1px solid rgba(170, 206, 182, 0.3);
-  background: rgba(4, 12, 9, 0.44);
-  padding: 3px 6px;
+  border: 1px solid rgba(170, 206, 182, 0.22);
+  background: rgba(4, 12, 9, 0.28);
+  padding: 2px 4px;
 }
 
 /* 副露牌是 flex 居中项，高度随内容收缩；百分比高度落不到图集，牌面会塌成空白 */
@@ -2090,9 +2090,9 @@ body {
   height: 40px;
 }
 
+/* GD-CONV-02：副露不写吃/碰/杠字；保留类名以防旧节点，默认隐藏 */
 .meld-tag {
-  font-size: 10px;
-  color: #e9d59f;
+  display: none;
 }
 
 .seat.is-active .seat-avatar {
@@ -2206,16 +2206,27 @@ body {
   z-index: 2;
 }
 
-/* 南家副露放在手牌上方左侧，单行排开，避免压住手牌 */
+/* 南家座位内副露槽停用：己方副露改到手牌行左侧角位（GD-CONV-01） */
 .seat-south .meld-list {
-  position: absolute;
-  right: calc(100% + 10px);
-  bottom: 42px;
+  display: none !important;
+}
+
+/* 己方副露：牌桌左下角、手牌左侧，组内紧、组间留白 */
+.meld-list--self {
   display: flex;
   flex-wrap: nowrap;
-  justify-content: flex-end;
-  gap: 4px;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: 48px;
+  padding: 0 4px 16px 0;
   width: max-content;
+  max-width: 42%;
+}
+
+.meld-list--self.hidden {
+  display: none;
 }
 
 .seat-south .seat-header {
@@ -2381,7 +2392,7 @@ body {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 18px;
+  gap: 12px;
   width: 100%;
 }
 
@@ -3306,14 +3317,13 @@ td {
   }
 
   .seat-south .meld-list {
-    right: auto;
-    left: 50%;
-    top: auto;
-    bottom: calc(100% + 6px);
-    transform: translateX(-50%);
-    flex-wrap: wrap;
-    justify-content: center;
-    max-width: 92vw;
+    display: none !important;
+  }
+
+  .meld-list--self {
+    max-width: 36vw;
+    padding-bottom: 10px;
+    gap: 6px;
   }
 
   .river-grid {

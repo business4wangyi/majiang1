@@ -52,7 +52,6 @@ const appState = {
   lobbyDiagnosticsExpanded: false,
   sideTab: "events",
   sidePanelExpanded: false,
-  showMoreActions: false,
   lastActionScope: "none",
   disabledReasonExpanded: false,
   actionExplainDrawerOpen: false,
@@ -359,14 +358,17 @@ function primeDrawnSelection(model) {
     appState.drawnPrimeKey = "";
     return;
   }
-  const key = `${model.gameId}|${model.phase}|${(model.selfHand || []).join(",")}|${model.drawnTileIndex}`;
+  const hand = model.selfHand || [];
+  const key = `${model.gameId}|${model.phase}|${hand.join(",")}|${model.drawnTileIndex}`;
   if (appState.drawnPrimeKey === key) return;
   appState.drawnPrimeKey = key;
-  if (Number.isInteger(model.drawnTileIndex) && model.drawnTileIndex >= 0 && model.drawnTileIndex < (model.selfHand || []).length) {
+  if (Number.isInteger(model.drawnTileIndex) && model.drawnTileIndex >= 0 && model.drawnTileIndex < hand.length) {
     appState.selectedTileIndex = model.drawnTileIndex;
-  } else {
-    appState.selectedTileIndex = null;
+    return;
   }
+  // GD-CONV-09：吃/碰/杠后须出牌且无摸牌索引时，默认抬最右一张
+  const mustDiscard = (model.availableActions || []).some((a) => a.id === "discard" && a.available);
+  appState.selectedTileIndex = mustDiscard && hand.length > 0 ? hand.length - 1 : null;
 }
 
 function handDisplayOrder(model) {
@@ -724,39 +726,40 @@ function renderSeats(model) {
     target.classList.toggle("is-opportunity", isSelfSeat && model.phase === "response_window");
     target.classList.toggle("is-risk", seat.id === sourceSeatId && model.phase === "response_window");
 
-    const meldList = target.querySelector(".meld-list");
-    meldList.innerHTML = "";
     const meldGroups = Array.isArray(seat.meldGroups) ? seat.meldGroups : [];
-    meldGroups.forEach((group) => {
-      // 引擎快照为 string[][]；演示模型可能为 { type, tiles }[]
-      const tiles = Array.isArray(group) ? group : (group && group.tiles) || [];
-      const type = Array.isArray(group)
-        ? tiles.length >= 4
-          ? "gang"
-          : tiles.length > 0 && tiles.every((tile) => normalizeTileLabel(tile) === normalizeTileLabel(tiles[0]))
-            ? "peng"
-            : "chi"
-        : (group && group.type) || "peng";
-      const node = document.createElement("div");
-      node.className = "meld-zone";
-      const tag = document.createElement("span");
-      tag.className = "meld-tag";
-      tag.textContent = type === "peng" ? "碰" : type === "chi" ? "吃" : "杠";
-      node.appendChild(tag);
-      tiles.forEach((tile) => {
-        const t = document.createElement("span");
-        t.className = "tile-mini";
-        applyTileVisual(t, tile, { assetClassName: "tile-asset tile-asset--mini" });
-        node.appendChild(t);
-      });
-      meldList.appendChild(node);
-    });
+    const seatMeldList = target.querySelector(".meld-list");
     if (isSelfSeat) {
-      meldList.classList.remove("hidden");
+      // 己方副露落到牌桌左下角手牌行左侧（GD-CONV-01），座位内副露槽清空
+      if (seatMeldList) {
+        seatMeldList.innerHTML = "";
+        seatMeldList.classList.add("hidden");
+      }
+      fillMeldList(document.getElementById("selfMeldList"), meldGroups);
     } else {
-      meldList.classList.toggle("hidden", meldGroups.length === 0);
+      fillMeldList(seatMeldList, meldGroups);
+      if (seatMeldList) seatMeldList.classList.toggle("hidden", meldGroups.length === 0);
     }
   });
+}
+
+/** GD-CONV-02：副露只亮牌面，不写「吃/碰/杠」字 */
+function fillMeldList(meldList, meldGroups) {
+  if (!meldList) return;
+  meldList.innerHTML = "";
+  const groups = Array.isArray(meldGroups) ? meldGroups : [];
+  groups.forEach((group) => {
+    const tiles = Array.isArray(group) ? group : (group && group.tiles) || [];
+    const node = document.createElement("div");
+    node.className = "meld-zone";
+    tiles.forEach((tile) => {
+      const t = document.createElement("span");
+      t.className = "tile-mini";
+      applyTileVisual(t, tile, { assetClassName: "tile-asset tile-asset--mini" });
+      node.appendChild(t);
+    });
+    meldList.appendChild(node);
+  });
+  meldList.classList.toggle("hidden", groups.length === 0);
 }
 
 function renderRiver(model) {
@@ -825,39 +828,35 @@ function renderActionBar(model) {
   const actionMap = new Map(sortedActions.map((a) => [a.id, a]));
   const availableReasonList = document.getElementById("availableActionReasons");
   const actionStageSummary = document.getElementById("actionStageSummary");
-  const toggleMoreBtn = document.getElementById("toggleMoreActionsBtn");
   const disabledReasons = [];
   availableReasonList.innerHTML = "";
 
   const lockAllActions = model.phase === "ended" || appState.phase === "table_loading";
   const scope = model.phase === "response_window" ? "response" : model.phase === "player_turn" ? "turn" : "none";
   if (scope !== appState.lastActionScope) {
-    appState.showMoreActions = false;
     appState.lastActionScope = scope;
   }
 
   const primaryActionId = getPhasePrimaryActionId(model, actionMap);
   const responseVisibleActionIds = scope === "response" ? getResponseVisibleActionIds(actionMap) : [];
 
+  // GD-CONV-04/05：只显示当前可执行动作；不设「更多动作」折叠
   const shouldShowByPriority = (actionId) => {
     if (scope === "none") return false;
     if (scope === "response") {
       return responseVisibleActionIds.includes(actionId);
     }
-    if (appState.showMoreActions) return true;
     if (scope === "turn") {
-      if (actionId === "confirm" || actionId === "cancel") return false;
-      if (actionId === "discard") return true;
+      if (actionId === "confirm" || actionId === "cancel" || actionId === "discard") return false;
       if (actionId === "hu" || actionId === "gang") {
         const action = actionMap.get(actionId);
         return Boolean(action && action.available);
       }
-      return actionId === primaryActionId;
+      return false;
     }
     return true;
   };
 
-  let hasSecondaryActions = false;
   // 多组吃选组入口：只展示服务端透传的吃法（牌面文字口径），点选后回传下标
   const chiChoicesEl = document.getElementById("chiCombinationChoices");
   if (chiChoicesEl) {
@@ -895,7 +894,6 @@ function renderActionBar(model) {
 
     const shouldShow = shouldShowByPriority(actionId);
     if (!shouldShow) {
-      hasSecondaryActions = true;
       btn.classList.add("hidden-by-phase");
       btn.disabled = true;
       return;
@@ -934,16 +932,10 @@ function renderActionBar(model) {
     const targetTile = model.responseContext.tile || model.latestEvent.tile || "目标牌";
     actionStageSummary.textContent = `右家打出${targetTile}，可胡。主动作【胡】；次动作【过】。`;
   } else if (scope === "turn") {
-    const primaryLabel = (actionMap.get(primaryActionId) && actionMap.get(primaryActionId).label) || "出牌";
     actionStageSummary.textContent = `出牌阶段：点已抬起的牌即可打出；换牌时先点按抬起，再点一次打出。`;
   } else {
     actionStageSummary.textContent = "当前不可操作：请等待系统推进到可行动阶段。";
   }
-
-  const canShowMoreToggle = scope === "turn" && hasSecondaryActions;
-  toggleMoreBtn.classList.toggle("hidden-by-phase", !canShowMoreToggle);
-  toggleMoreBtn.disabled = model.submitting || lockAllActions;
-  toggleMoreBtn.textContent = appState.showMoreActions ? "收起次要动作" : "更多动作";
 
   const resultButton = document.getElementById("openResult");
   resultButton.classList.remove("hidden-by-phase");
@@ -1466,11 +1458,6 @@ function bindEvents() {
     appState.sidePanelExpanded = !appState.sidePanelExpanded;
     rerender();
   });
-  document.getElementById("toggleMoreActionsBtn").addEventListener("click", () => {
-    if (appState.submitting || appState.phase === "table_loading") return;
-    appState.showMoreActions = !appState.showMoreActions;
-    rerender();
-  });
   document.getElementById("toggleDisabledReasonBtn").addEventListener("click", () => {
     appState.disabledReasonExpanded = !appState.disabledReasonExpanded;
     rerender();
@@ -1579,8 +1566,7 @@ function bindEvents() {
         rerender();
         return;
       }
-      if (appState.showMoreActions || appState.disabledReasonExpanded || appState.contextExpanded) {
-        appState.showMoreActions = false;
+      if (appState.disabledReasonExpanded || appState.contextExpanded) {
         appState.disabledReasonExpanded = false;
         appState.contextExpanded = false;
         announceForScreenReader("已收起二级说明");
@@ -1835,7 +1821,6 @@ window.resetMajiangPrototype = function resetMajiangPrototype() {
   appState.lobbyDiagnosticsExpanded = false;
   appState.sideTab = "events";
   appState.sidePanelExpanded = false;
-  appState.showMoreActions = false;
   appState.lastActionScope = "none";
   appState.disabledReasonExpanded = false;
   appState.actionExplainDrawerOpen = false;

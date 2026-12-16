@@ -130,7 +130,8 @@ flowchart LR
 - 四家辨识增强：座位新增风位标签与最近动作摘要，当前行动高亮语义保持一致。
 - 响应链路直观化：响应阶段可直读“谁打了什么牌、目标牌是什么、我为何可响应”。
 - ResultModal 产品化：区分自摸/荣和/流局/异常终止的结果语气、赢家与支付关系摘要。
-- 动作主路径收敛：默认仅保留一个强主动作（出牌阶段为主动作，响应阶段为主响应动作），其余动作进入“更多动作”。
+- 动作主路径收敛：默认仅展示当前可执行动作（可胡/可杠才出对应钮）；不再使用「更多动作」折叠（见 `GD-CONV-04/05`）。
+- 广东常规范式：己方副露在手牌左侧角位、副露无「吃/碰/杠」字、鸣后默认抬最右牌（见 `docs/testing/guangdong-mahjong-convention-checklist.md`）。
 - 侧栏默认弱化：事件流/诊断默认折叠为轻量摘要，按需展开完整面板，首屏重心回到牌桌。
 - 移动端继续收敛：保持手牌主视觉，次要说明进入抽屉，减少垂向挤压并避免多层 sticky 叠压。
 - 终局精修：关键事件动效分级 + 结果角色 chips + 移动端底部操作黏性。
@@ -150,7 +151,7 @@ flowchart LR
 
 3. 响应阶段主路径优先展示：
 - 步骤：执行 `window.updateMajiangTableViewModel(window.majiangNextModelExample)`。
-- 预期：`#actionStageSummary` 显示“响应阶段”提示；动作区默认只突出主响应动作 + `过`；点击 `#toggleMoreActionsBtn` 后展开次要动作。
+- 预期：`#actionStageSummary` 显示阶段提示；动作区只出现当前可响应钮（如胡/碰/过），**无**「更多动作」入口；不可用动作不灰显占位。
 
 4. 桌心舞台与目标牌链路：
 - 步骤：保持 `response_window`，观察 `#stageActor/#stageVerb/#responseTargetTile/#stageToYou` 和 `#responseLinkHint`。
@@ -224,7 +225,7 @@ window.runMajiangDemoFlow()
 
 - 第3章：`#lobbyPage/#tablePage/#resultModal` + `createGame()/renderResult()`。
 - 第7章：`#primaryFocusHint/#latestActionMain/#latestActionSub/#responseCountdown/#availableActionReasons`。
-- 第7章（动作区降噪补充）：`#actionStageSummary/#toggleMoreActionsBtn + appState.showMoreActions`。
+- 第7章（动作区降噪）：`#actionStageSummary` + 仅可执行动作可见（无「更多动作」）。
 - 第7章（桌心链路补充）：`#stageActor/#responseTargetTile/#responseLinkHint`。
 - 第7章（唯一主动作补充）：`getPhasePrimaryActionId()/getPrimaryActionForPhase()` + `.action-main-path`。
 - 第7章（信息层级补充）：`#toggleDisabledReasonBtn/#disabledReasonPanel/#actionExplainDrawer`。

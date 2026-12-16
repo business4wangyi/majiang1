@@ -3,7 +3,8 @@
 > **适用范围**：麻将 Web UI 及其他棋类 Web 界面；纯 `core` 逻辑走自动化。  
 > **规则侧（Agent 执行）**：判定 P1–P6、不代签、触发表见 [`.cursor/rules/91-manual-acceptance.mdc`](../../.cursor/rules/91-manual-acceptance.mdc) 与 [`.cursor/rules/91-testing-quality.mdc`](../../.cursor/rules/91-testing-quality.mdc)。  
 > **结构说明**：[majiang-testing-rules-playbook.md](./majiang-testing-rules-playbook.md)。  
-> **证据口径**：与 [docs/product/caps/majiang-webui-acceptance-stages.md](../product/caps/majiang-webui-acceptance-stages.md) 第 0 节一致。
+> **证据口径**：与 [docs/product/caps/majiang-webui-acceptance-stages.md](../product/caps/majiang-webui-acceptance-stages.md) 第 0 节一致。  
+> **局内桌感常规范式**（副露角位、无吃碰标签、仅可执行动作、鸣后抬牌等）见 [guangdong-mahjong-convention-checklist.md](./guangdong-mahjong-convention-checklist.md)（`GD-CONV-*`），与本文叠加、不互相替代。
 
 本文是**给人填的签字长清单**；细则判定不在此重复维护第二份。
 
