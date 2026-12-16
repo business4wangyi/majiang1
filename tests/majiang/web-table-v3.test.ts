@@ -10,6 +10,7 @@ describe('CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01', () => {
   const protoRoot = path.resolve(__dirname, '../../docs/majiang/web-ui-prototype');
   const html = fs.readFileSync(path.join(protoRoot, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(protoRoot, 'styles.css'), 'utf8');
+  const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
 
   it('tablePage 关键 id 与四方座位/牌河在场', () => {
     expect(html).to.match(/id=["']tablePage["']/);
@@ -55,6 +56,59 @@ describe('CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01', () => {
 
   it('胡钮具备主路径类钩子', () => {
     expect(css).to.match(/data-action-id=["']hu["'].*action-main-path|action-main-path[\s\S]*data-action-id=["']hu["']|\.action-btn\[data-action-id=["']hu["']\]\.action-main-path/);
+  });
+
+  it('响应窗主路径优先级为胡>碰>杠>吃，且源码中 pass 不得先于调用动作被标为主路径', () => {
+    const fn = js.match(/function getPhasePrimaryActionId[\s\S]*?\n\}/);
+    expect(fn, '须有 getPhasePrimaryActionId').to.exist;
+    const body = fn![0];
+    const responseBlock = body.match(/response_window[\s\S]*/);
+    expect(responseBlock, '须有 response_window 分支').to.exist;
+    const block = responseBlock![0];
+    // 禁止旧合同：pass 出现在 peng/gang/chi 判定之前
+    const passIdx = block.search(/actionMap\.get\(["']pass["']\)/);
+    const pengIdx = block.search(/actionMap\.get\(["']peng["']\)/);
+    const gangIdx = block.search(/actionMap\.get\(["']gang["']\)/);
+    const chiIdx = block.search(/actionMap\.get\(["']chi["']\)/);
+    expect(pengIdx, '须检查 peng').to.be.greaterThan(-1);
+    expect(gangIdx, '须检查 gang').to.be.greaterThan(-1);
+    expect(chiIdx, '须检查 chi').to.be.greaterThan(-1);
+    if (passIdx !== -1) {
+      expect(passIdx, 'pass 不得排在 peng/gang/chi 之前作为主路径候选').to.be.greaterThan(Math.max(pengIdx, gangIdx, chiIdx));
+    }
+    // 胡仍须优先
+    const huIdx = block.search(/actionMap\.get\(["']hu["']\)/);
+    expect(huIdx).to.be.greaterThan(-1);
+    expect(huIdx).to.be.lessThan(pengIdx);
+  });
+
+  it('响应窗可见动作序为胡碰杠吃过（过在末）', () => {
+    const fn = js.match(/function getResponseVisibleActionIds[\s\S]*?\n\}/);
+    expect(fn, '须有 getResponseVisibleActionIds').to.exist;
+    expect(fn![0]).to.match(/\[["']hu["']\s*,\s*["']peng["']\s*,\s*["']gang["']\s*,\s*["']chi["']\s*,\s*["']pass["']\]/);
+  });
+
+  it('印章条 DOM 视觉序：过在吃之后（过靠右）', () => {
+    const bar = html.match(/action-seal-bar[\s\S]*?<\/section>/);
+    expect(bar, '须有 action-seal-bar').to.exist;
+    const hu = bar![0].search(/data-action-id=["']hu["']/);
+    const peng = bar![0].search(/data-action-id=["']peng["']/);
+    const gang = bar![0].search(/data-action-id=["']gang["']/);
+    const chi = bar![0].search(/data-action-id=["']chi["']/);
+    const pass = bar![0].search(/data-action-id=["']pass["']/);
+    expect(hu).to.be.lessThan(peng);
+    expect(peng).to.be.lessThan(gang);
+    expect(gang).to.be.lessThan(chi);
+    expect(chi).to.be.lessThan(pass);
+  });
+
+  it('过钮印章样式合同：小号暗印且无主路径镀金钩子绑在 pass 上', () => {
+    expect(css).to.match(/\.action-btn\.action-seal\.action-pass|\.action-btn\.action-seal\[data-action-id=["']pass["']\]/);
+    // pass 选择器块内不得出现 --gold-1 满填主钮口径（金色主路径只属于胡）
+    const passBlock = css.match(/\.action-btn\.action-seal(?:\.action-pass|\[data-action-id=["']pass["']\])[^{]*\{[^}]+\}/);
+    expect(passBlock, '须有 pass 印章覆盖规则').to.exist;
+    expect(passBlock![0]).to.not.match(/var\(--gold-1\)/);
+    expect(css).to.match(/action-pass[\s\S]{0,200}margin-inline-start|margin-inline-start[\s\S]{0,80}pass/);
   });
 
   it('胡/杠按钮 phase-scope 含 turn，出牌回合可暗杠与自摸胡', () => {

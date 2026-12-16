@@ -278,20 +278,21 @@ function getPhasePrimaryActionId(model, actionMap) {
   if (model.phase === "response_window") {
     const hu = actionMap.get("hu");
     if (hu && hu.available) return "hu";
-    const pass = actionMap.get("pass");
-    if (pass && pass.available) return "pass";
     const peng = actionMap.get("peng");
     if (peng && peng.available) return "peng";
     const gang = actionMap.get("gang");
     if (gang && gang.available) return "gang";
-    return "hu";
+    const chi = actionMap.get("chi");
+    if (chi && chi.available) return "chi";
+    // 仅「过」或无可调用作：不设主路径，避免「过」镀金
+    return null;
   }
   return null;
 }
 
 function getResponseVisibleActionIds(actionMap) {
-  /* W8-A 合同：胡 > 过 > 碰/杠/吃 */
-  const order = ["hu", "pass", "peng", "gang", "chi"];
+  /* 响应窗合同：胡 > 碰 > 杠 > 吃 > 过（过永不主路径） */
+  const order = ["hu", "peng", "gang", "chi", "pass"];
   return order.filter((actionId) => {
     const action = actionMap.get(actionId);
     return action && action.available;
