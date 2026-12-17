@@ -10,7 +10,7 @@
 |----|------|
 | 四方桌：手牌底栏、弃牌车道不压桌心盘、座位不压牌 | 通过：沿用既有 CAP-T3 / GD-CONV 布局合同；本任务未回退 |
 | 鬼局：翻鬼展示 +「本局鬼」常驻；无鬼局无鬼 UI | 通过：快照透传 `ghostTileLabel`/`ghostIndicatorLabel`；桌心 `#ghostPill` 仅 `enableGhost && ghostTileLabel` 显示 |
-| 抬牌；吃碰杠胡过仅可执行可见；抢杠胡+过 | 通过：既有抬牌/GD-CONV-04；`isRobbingKong` 时胡钮文案「抢杠胡」 |
+| 抬牌；吃碰杠胡过仅可执行可见；抢杠胡+过 | 通过：抬牌/GD-CONV-04；补杠可抢经 `handleBuGang` 开窗（胡+过）；见 Fix Round 1 |
 | 流局/牌山空可读；响应窗缺真机帧按 GD-CONV 暂定并诚实标注 | 通过：`wallCount===0` 显示「空」；`#responseConventionNote` 待人验文案 |
 | 禁止 UI 重写 core / 算胡碰杠番 | 遵守：只消费快照字段与 `availableActions` |
 
@@ -55,6 +55,7 @@ node scripts/test/run-mocha-cjs.js \
 ---
 
 ## Fix Round 1/5（Spec ❌ → 接通抢杠胡真路径）
+**Commits:** `1e55b8e`
 
 **Status:** PASS  
 **Date:** 2026-12-17  
