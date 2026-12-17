@@ -42,11 +42,23 @@ export interface TableResultSummaryRow {
   reason: string;
 }
 
+export interface TableResultFanLine {
+  name: string;
+  mul: string;
+}
+
 export interface TableResultSummary {
   type: string;
   title: string;
   reason: string;
   rows: TableResultSummaryRow[];
+  /** 胡牌牌面（手牌+副露）；流局/中止省略 */
+  winningTiles?: string[];
+  /** 进张/自摸张 */
+  winningTile?: string | null;
+  /** 权威番型行（会话透传，UI 不重算） */
+  fanLines?: TableResultFanLine[];
+  isRobbingKong?: boolean;
 }
 
 export interface TableSnapshot {
@@ -94,6 +106,12 @@ export interface BuildTableSnapshotOptions {
   selfSeatId?: 'east' | 'south' | 'west' | 'north';
   /** 胡牌形态提示（自摸/荣和）；缺省时有赢家则按 tsumo */
   resultTypeHint?: 'tsumo' | 'ron';
+  /** 胡时/结算写入的展示字段；禁止 UI 自造番型 */
+  winPresentation?: {
+    winningTile?: string | null;
+    isRobbingKong?: boolean;
+    fanLines?: TableResultFanLine[];
+  };
 }
 
 function formatScoreDelta(delta: number): string {
@@ -212,10 +230,20 @@ function buildDiscardRiver(
   return river;
 }
 
+/** 赢家牌面：副露 + 手牌（引擎权威牌面，不自造） */
+function buildWinningTileLabels(winner: Player): string[] {
+  const melds = (winner.revealedSets || []).flatMap((set) =>
+    (set.tiles || []).map((t) => t.toString())
+  );
+  const hand = (winner.handTiles || []).map((t) => t.toString());
+  return melds.concat(hand);
+}
+
 function buildResultSummary(
   game: Game,
   phase: TablePhase,
-  resultTypeHint?: 'tsumo' | 'ron'
+  resultTypeHint?: 'tsumo' | 'ron',
+  winPresentation?: BuildTableSnapshotOptions['winPresentation']
 ): TableResultSummary | null {
   if (phase !== 'ended') return null;
 
@@ -231,19 +259,37 @@ function buildResultSummary(
 
   if (winner) {
     const type = resultTypeHint === 'ron' ? 'ron' : 'tsumo';
+    const isRob =
+      winPresentation?.isRobbingKong === true ||
+      false;
     if (type === 'ron') {
       // Web 结算条用 role===点炮方 显示放炮人；负 delta 即点炮支付方
       const discarder = rows.find((r) => String(r.delta).startsWith('-'));
       if (discarder) {
         discarder.role = '点炮方';
-        discarder.reason = '放炮支付';
+        discarder.reason = isRob ? '被抢杠支付' : '放炮支付';
       }
     }
+    const winningTiles = buildWinningTileLabels(winner);
+    const winningTile =
+      (winPresentation && winPresentation.winningTile) ||
+      (type === 'tsumo' && winner.lastDrawnTile
+        ? winner.lastDrawnTile.toString()
+        : null);
+    const fanLines = Array.isArray(winPresentation?.fanLines)
+      ? winPresentation!.fanLines!.slice()
+      : [];
     return {
       type,
-      title: '胡牌',
-      reason: `${winner.name} 本局胡牌`,
+      title: isRob ? '抢杠胡' : '胡牌',
+      reason: isRob
+        ? `${winner.name} 抢杠胡`
+        : `${winner.name} 本局胡牌`,
       rows,
+      winningTiles,
+      winningTile,
+      fanLines,
+      isRobbingKong: isRob,
     };
   }
 
@@ -252,6 +298,7 @@ function buildResultSummary(
     title: '流局',
     reason: '本局流局或未记录胡牌方',
     rows,
+    fanLines: [],
   };
 }
 
@@ -335,7 +382,12 @@ export function buildTableSnapshotFromGame(
     })(),
     discardRiver: buildDiscardRiver(players),
     availableActions,
-    resultSummary: buildResultSummary(game, phase, options.resultTypeHint),
+    resultSummary: buildResultSummary(
+      game,
+      phase,
+      options.resultTypeHint,
+      options.winPresentation
+    ),
     latestEvent: {
       actor: pending ? seatIdAt(pending.fromPlayerId) : '系统',
       verb: lastTile ? '打出' : '等待',

@@ -1284,7 +1284,13 @@ function renderResult(model) {
     fanList.classList.toggle("is-empty", fans.length === 0);
     fans.forEach((fan) => {
       const li = document.createElement("li");
-      li.innerHTML = `<span>${fan.name || ""}</span><span class="result-fan-mul">${fan.mul || ""}</span>`;
+      const nameEl = document.createElement("span");
+      nameEl.textContent = String(fan.name || "");
+      const mulEl = document.createElement("span");
+      mulEl.className = "result-fan-mul";
+      mulEl.textContent = String(fan.mul || "");
+      li.appendChild(nameEl);
+      li.appendChild(mulEl);
       fanList.appendChild(li);
     });
   }

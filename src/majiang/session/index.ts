@@ -21,4 +21,5 @@ export {
   TableActionView,
   TableSeatView,
   TableResultSummary,
+  TableResultFanLine,
 } from './table-snapshot';

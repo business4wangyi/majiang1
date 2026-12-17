@@ -43,12 +43,36 @@ node scripts/test/run-mocha-cjs.js \
 ## 4. Concerns
 
 1. 会话 `playerTotal` 依赖结算行玩家名与座位名对齐；错名时回退首行（演示/本机人机足够）。
-2. 番型 `fanLines` 目前以演示摘要为主；真引擎番型透传若字段名不同，需后续适配，不在本任务扩 core。
-3. 未宣称视觉冲顶；结构对齐 result-hifi。
-4. 任务要求 **不 push**；与本仓「提交后必须推送」覆盖冲突时，以本任务 brief 为准。
+2. 未宣称视觉冲顶；结构对齐 result-hifi。
+3. 任务要求 **不 push**；与本仓「提交后必须推送」覆盖冲突时，以本任务 brief 为准。
 
 ## 5. Out of scope（已遵守）
 
 - 买马已生效、累计持久、联机  
 - UI 重写 core 番型计算  
 - 视觉冲顶毕业  
+
+---
+
+## Fix Round 1/5（Important：实机 `TableResultSummary` 缺 fanLines/winningTiles）
+
+**Status:** PASS  
+**Commits:**（提交后回填）
+
+### 变更
+
+- `GameEventHandler`：胡时写入 `lastWinningTileLabel` / `lastWinIsRobbingKong` / 胡时明细；`settleEndedRound` 用 `WinConditions.calculateScore` 权威结果覆盖 `lastWinFanLines`；`getLastWinPresentation()` 只读透传
+- `TableResultSummary` 增 `winningTiles` / `winningTile` / `fanLines` / `isRobbingKong`；`buildResultSummary` 从赢家牌面拼胡牌牌面，从 `winPresentation` 填番型
+- `GameSession.getTableSnapshot` 注入 `winPresentation`
+- 番型名渲染改 `textContent`（防注入）
+
+### 测试
+
+```bash
+node scripts/test/run-mocha-cjs.js \
+  tests/majiang/score-settlement.test.ts \
+  tests/majiang/table-snapshot.test.ts \
+  tests/majiang/web-result.test.ts
+```
+
+**输出：** `3484 passing`，失败 0。覆盖：`hu-ready`/`tsumo-ready` 断言 `winningTiles`+`fanLines` 非空。

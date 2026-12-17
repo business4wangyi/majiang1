@@ -271,6 +271,7 @@ export class GameSession {
       gameId: this.gameId,
       ...(this.mode === 'api' ? { selfSeatId: 'east' as const } : {}),
       resultTypeHint: this.handler.getLastWinKind() ?? undefined,
+      winPresentation: this.handler.getLastWinPresentation() ?? undefined,
     };
     return buildTableSnapshotFromGame(this.game, { ...defaults, ...options });
   }

@@ -107,6 +107,16 @@ describe('TableSnapshot (CAP-ENG-SNAP / MJ-ACC-SNAP-01)', function () {
     expect(snapEnd.phase).to.equal('ended');
     expect(snapEnd.resultSummary).to.be.an('object');
     expect(snapEnd.resultSummary).to.include.keys('type', 'title', 'reason', 'rows');
+    // 结束态可能流局（无 winningTiles）或胡牌（须透传）；有赢家时检查牌面/番型
+    const endSummary = snapEnd.resultSummary as {
+      type?: string;
+      winningTiles?: string[];
+      fanLines?: Array<{ name: string; mul: string }>;
+    };
+    if (endSummary && endSummary.type !== 'draw') {
+      expect(endSummary.winningTiles).to.be.an('array').that.is.not.empty;
+      expect(endSummary.fanLines).to.be.an('array');
+    }
 
     const vmEnd = createTableViewModelFromSnapshot(snapEnd);
     expect(vmEnd.phase).to.equal('ended');

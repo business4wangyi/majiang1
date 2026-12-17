@@ -37,6 +37,11 @@ export class GameEventHandler {
   private lastLoserIndex: number = -1; // 记录点炮者索引（荣和时）
   /** 胡牌当时算出的分，结算时作兜底（避免终局再判 canHu 失败得 0） */
   private lastWinScore: number = 0;
+  /** 胡进张牌面（荣和为点炮张；自摸为 lastDrawn）；供结算摘要透传，不在 UI 自造 */
+  private lastWinningTileLabel: string | null = null;
+  private lastWinIsRobbingKong = false;
+  /** 结算权威番型行（来自 WinConditions.calculateScore / 胡时 RuleEngine 明细） */
+  private lastWinFanLines: Array<{ name: string; mul: string }> = [];
   private roundSettled = false;
 
   /** 汇总桌上各家已弃牌（clone），供 AI 现物危险度评估；窄 API，不暴露整局 Game */
@@ -114,6 +119,9 @@ export class GameEventHandler {
     this.lastWinScore = 0;
     this.lastWinBySelfDrawn = false;
     this.lastLoserIndex = -1;
+    this.lastWinningTileLabel = null;
+    this.lastWinIsRobbingKong = false;
+    this.lastWinFanLines = [];
     for (const player of this.game.getAllPlayers()) {
       player.state = PlayerState.WAITING;
       player.handTiles = [];
@@ -1178,6 +1186,17 @@ export class GameEventHandler {
         isRobbingKong: gameState.isRobbingKong,
       });
       this.lastWinScore = scoreResult.score;
+      this.lastWinningTileLabel = tile
+        ? tile.toString()
+        : player.lastDrawnTile
+          ? player.lastDrawnTile.toString()
+          : null;
+      this.lastWinIsRobbingKong = Boolean(gameState.isRobbingKong);
+      // 胡时明细先写入；settleEndedRound 再用 WinConditions 权威结果覆盖
+      this.lastWinFanLines = (scoreResult.details || []).map((d) => ({
+        name: String(d.factor || ''),
+        mul: `×${d.value}`,
+      }));
       displayManager.printSuccess(`得分: ${scoreResult.score}`);
       player.state = PlayerState.WON;
       this.game.setState(GameState.ENDED);
@@ -1462,6 +1481,22 @@ export class GameEventHandler {
   }
 
   /**
+   * 胡牌展示字段：仅透传已结算/胡时写入的权威明细（番型行、进张），不在此重算番。
+   */
+  public getLastWinPresentation(): {
+    winningTile: string | null;
+    isRobbingKong: boolean;
+    fanLines: Array<{ name: string; mul: string }>;
+  } | null {
+    if (!this.getLastWinKind()) return null;
+    return {
+      winningTile: this.lastWinningTileLabel,
+      isRobbingKong: this.lastWinIsRobbingKong,
+      fanLines: this.lastWinFanLines.slice(),
+    };
+  }
+
+  /**
    * 终局分数/胜负统计（可被 API Session 与 CLI handleGameEnd 共用；幂等）。
    */
   public settleEndedRound(): void {
@@ -1503,10 +1538,25 @@ export class GameEventHandler {
       if (huType !== null && huType !== undefined) {
         const winScoreDetail = WinConditions.calculateScore(winningPlayer, {
           isDrawn: isSelfDrawn,
+          isRobbingKong: this.lastWinIsRobbingKong,
         });
         winnerScore = winScoreDetail.score;
         if (!(winnerScore > 0) && this.lastWinScore > 0) {
           winnerScore = this.lastWinScore;
+        }
+        // 权威番型行：供 TableResultSummary.fanLines 透传（会话层映射，UI 不重算）
+        const fanLines: Array<{ name: string; mul: string }> = [];
+        if (winScoreDetail.description) {
+          fanLines.push({
+            name: winScoreDetail.description,
+            mul: `×${winScoreDetail.scoreDetails.baseScore}`,
+          });
+        }
+        for (const add of winScoreDetail.scoreDetails.additionalScores || []) {
+          fanLines.push({ name: add.name, mul: `×${add.score}` });
+        }
+        if (fanLines.length > 0) {
+          this.lastWinFanLines = fanLines;
         }
         debugLog(`[调试] 结算分数: ${winnerScore} (detail=${JSON.stringify(winScoreDetail)})`);
 
