@@ -57,7 +57,7 @@ node scripts/test/run-mocha-cjs.js \
 ## Fix Round 1/5（Important：实机 `TableResultSummary` 缺 fanLines/winningTiles）
 
 **Status:** PASS  
-**Commits:**（提交后回填）
+**Commits:** `001682c` fix(result): 实机结算透传番型与胡牌牌面（F-Result fix1）
 
 ### 变更
 
