@@ -30,10 +30,10 @@ export class RobbingKongDetector extends BaseWinConditionDetector {
       flowers?: Tile[]
     }
   ): boolean {
-    // 抢杠和只需要检查游戏状态
+    // 抢杠胡只需要检查游戏状态
     return gameState?.isRobbingKong === true;
   }
 }
 
-// 注册抢杠和检测器
+// 注册抢杠胡检测器
 WinConditionRegistry.register(new RobbingKongDetector()); 

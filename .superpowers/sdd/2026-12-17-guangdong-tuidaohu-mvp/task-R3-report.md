@@ -37,3 +37,36 @@ DONE
 ## Commit
 
 见本任务提交（中文 message）；**未 push**（任务合同）。
+
+---
+
+## Fix round 1/5
+
+### What changed
+
+1. **抢成牌权**：`handleQiangGang` 在 `handlePlayerHu` 入抢家前，先从杠家（`currentPlayer`）手牌 `splice` 掉该张，避免同一 `Tile` 双边持有。
+2. **handler 级断言**：`handleBuGang` 抢成路径单测——补杠不落地（PENG 仍在）、牌权移交、`getLastWinKind()==='ron'`。
+3. **Minor**：`resolveRobKongOutcome` 已接入 `handleQiangGang`；`win-conditions_robbing-kong.ts` 注释/注册行改为「抢杠胡」。多家可抢即时结算仍留 MVP。
+
+### Covering tests
+
+- `tests/majiang/robbing-kong-semantics.test.ts`
+
+### Command + output
+
+```
+$ npm run test:unit
+3371 passing (580ms)
+```
+
+```
+$ node scripts/test/run-mocha-cjs.js tests/majiang/robbing-kong-semantics.test.ts
+  R-03 抢杠胡语义
+    ✔ 仅补杠（加杠）可抢…
+    ✔ 暗杠不可抢…
+    ✔ 抢成按点炮类…
+    ✔ handleBuGang 抢成：补杠不落地、牌权移交、点炮类
+    ✔ 产品/UI 主文案统一「抢杠胡」
+    ✔ 补杠检测对杠家仍返回补杠类型…
+  6 passing
+```

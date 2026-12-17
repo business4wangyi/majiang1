@@ -1,9 +1,12 @@
 import { expect } from 'chai';
 import { Tile, TileType } from '../../src/majiang/core/tile';
-import { Player, PlayerType } from '../../src/majiang/core/player';
+import { Player, PlayerState, PlayerType } from '../../src/majiang/core/player';
 import { RuleEngine } from '../../src/majiang/core/rule-engine';
 import { HuType } from '../../src/majiang/core/rule-types';
 import { ScoreCalculator } from '../../src/majiang/core/score-calculator';
+import { Game, GameState } from '../../src/majiang/core/game';
+import { TileManager } from '../../src/majiang/core/tile-manager';
+import { GameEventHandler } from '../../src/majiang/ui/game-event-handler';
 import {
   ROBBING_KONG_PRODUCT_LABEL,
   canRobKong,
@@ -84,10 +87,44 @@ describe('R-03 抢杠胡语义', () => {
     expect(outcome.buGangStands).to.equal(false);
     expect(outcome.productLabel).to.equal('抢杠胡');
 
-    // 解析不推进补杠：碰组仍为 PENG、第四张仍在杠家手中
+    // 纯函数不推进补杠、不移交牌权
     expect(declarer.revealedSets[0].type).to.equal('PENG');
     expect(declarer.revealedSets[0].tiles).to.have.length(3);
     expect(declarer.handTiles.some((x) => x.id === kongTile.id)).to.equal(true);
+  });
+
+  it('handleBuGang 抢成：补杠不落地、牌权移交、点炮类', async () => {
+    const game = new Game();
+    game.setupPlayers(true);
+    const wall = TileManager.getInstance();
+    wall.reset();
+    const handler = new GameEventHandler(game, wall);
+    game.setState(GameState.PLAYING);
+
+    const players = game.getAllPlayers();
+    const declarer = players[0];
+    const robber = players[1];
+    game.setCurrentPlayerIndex(0);
+
+    const kongTile = dealRobberListening5Wan(robber);
+    declarer.revealedSets = [{
+      type: 'PENG',
+      tiles: [t(TileType.WAN, 5), t(TileType.WAN, 5), t(TileType.WAN, 5)],
+    }];
+    declarer.handTiles = [kongTile, t(TileType.TIAO, 1), t(TileType.TIAO, 2)];
+
+    const ok = await handler.handleBuGang(declarer);
+    expect(ok).to.equal(true);
+
+    // 补杠不落地
+    expect(declarer.revealedSets[0].type).to.equal('PENG');
+    expect(declarer.revealedSets[0].tiles).to.have.length(3);
+    // 牌权：杠家不再持有，抢家持有
+    expect(declarer.handTiles.some((x) => x.id === kongTile.id)).to.equal(false);
+    expect(robber.handTiles.some((x) => x.id === kongTile.id)).to.equal(true);
+    expect(robber.state).to.equal(PlayerState.WON);
+    expect(game.state).to.equal(GameState.ENDED);
+    expect(handler.getLastWinKind()).to.equal('ron');
   });
 
   it('产品/UI 主文案统一「抢杠胡」', () => {

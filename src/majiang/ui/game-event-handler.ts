@@ -12,6 +12,7 @@ import { AIPlayer } from '../strategy/agents/ai-player';
 import { DEBUG_MODE, AUTO_PLAY_MODE } from '../config/runtime-state';
 import { AUTO_PLAY_ROUNDS } from '../config/config';
 import { ScoreCalculator } from '../core/score-calculator';
+import { resolveRobKongOutcome } from '../core/robbing-kong';
 import { runAutoGameLoop, runInteractiveGameLoop } from '../ui/gameLoop';
 
 /**
@@ -965,7 +966,7 @@ export class GameEventHandler {
   }
 
   /**
-   * 处理抢杠胡：点炮类；补杠方碰组保持不变
+   * 处理抢杠胡：点炮类；补杠方碰组保持不变；牌权从杠家手牌移交抢家
    */
   public async handleQiangGang(player: Player, tiles: Tile[]): Promise<boolean> {
     if (tiles.length === 0) return false;
@@ -974,11 +975,19 @@ export class GameEventHandler {
     if (!currentPlayer || currentPlayer === player) return false;
 
     const tile = tiles[0];
-    if (!RuleEngine.checkQiangGang(player, tile, currentPlayer, this.game.ghostTile).canGang) {
+    const outcome = resolveRobKongOutcome(player, tile, currentPlayer, this.game.ghostTile);
+    if (!outcome.ok) {
       return false;
     }
 
-    displayManager.printSuccess(`${player.name} 抢杠胡 ${tile.toString()}`);
+    // 牌权移交：从杠家手牌移除后再由 handlePlayerHu 入抢家（避免双边持有）
+    const fromIdx = currentPlayer.handTiles.findIndex((x) => x.id === tile.id);
+    if (fromIdx === -1) {
+      return false;
+    }
+    currentPlayer.handTiles.splice(fromIdx, 1);
+
+    displayManager.printSuccess(`${player.name} ${outcome.productLabel} ${tile.toString()}`);
     this.game.setLastDiscardedTile(tile);
     this.handlePlayerHu(player, tile, { isRobbingKong: true });
     return true;
