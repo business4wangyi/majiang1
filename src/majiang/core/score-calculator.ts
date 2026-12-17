@@ -240,7 +240,7 @@ export class ScoreCalculator {
     
     if (gameState.isRobbingKong) {
       fan += 1;
-      details.push({factor: "抢杠和", value: 1});
+      details.push({factor: "抢杠胡", value: 1});
     }
     
     // 手牌、杠的情况加番
@@ -561,8 +561,8 @@ export class ScoreCalculator {
         };
       case HuType.ROBBING_KONG:
         return {
-          name: "抢杠和",
-          description: "抢杠和",
+          name: "抢杠胡",
+          description: "抢杠胡",
           baseScore: 1
         };
       case HuType.EIGHT_FLOWERS:

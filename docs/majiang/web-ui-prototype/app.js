@@ -1,4 +1,15 @@
-const { ACTION_ORDER, createTableViewModelFromSnapshot, createDefaultLobbyState, createDefaultTableSnapshot, createResultSummary } = window.MajiangViewModelAdapter;
+const {
+  ACTION_ORDER,
+  createTableViewModelFromSnapshot,
+  createDefaultLobbyState,
+  createDefaultSessionScore,
+  shouldShowSessionChip,
+  formatSessionScoreDisplay,
+  applyResultToSessionScore,
+  formatSessionResultLine,
+  createDefaultTableSnapshot,
+  createResultSummary,
+} = window.MajiangViewModelAdapter;
 const UiCopy = window.MajiangUiCopy;
 const PAGE_PARAMS = new URLSearchParams(window.location.search);
 const IS_ACCEPTANCE_MODE = PAGE_PARAMS.get("acceptance") === "1";
@@ -33,6 +44,10 @@ document.body.classList.toggle("acceptance-mode", IS_ACCEPTANCE_MODE);
 
 const appState = {
   lobby: createDefaultLobbyState(),
+  /** 会话累计仅内存；关页清零；有局才显（F-08）；结算写入见 applySessionFromResult */
+  sessionScore: createDefaultSessionScore(),
+  /** 防重复写入：同一 gameId 只累加一次 */
+  sessionAppliedGameId: null,
   route: "lobby", // lobby | table
   phase: "lobby_idle", // lobby_idle | creating_game | lobby_error | table_loading | table
   tableSnapshot: createDefaultTableSnapshot(),
@@ -454,23 +469,75 @@ function renderRoute() {
   });
 }
 
+function selectLobbyMode(enableGhost) {
+  appState.lobby.enableGhost = enableGhost === true;
+  if (appState.phase === "lobby_error") {
+    appState.phase = "lobby_idle";
+    appState.lastLobbyError = null;
+  }
+  rerender();
+}
+
 function renderLobby() {
-  document.getElementById("cfgPlayers").textContent = String(appState.lobby.players);
-  // 商业大厅仅展示阶段 A 短文案；appState.lobby 完整字段仍供对局逻辑使用（U1 不开编辑）
-  document.getElementById("cfgAiType").textContent = "固定";
-  document.getElementById("cfgRuleSet").textContent = "广东推倒胡";
-  document.getElementById("cfgBaseScore").textContent = "25000";
+  const ghostOn = appState.lobby.enableGhost === true;
+  const modeGhost = document.getElementById("modeGhost");
+  const modePlain = document.getElementById("modePlain");
+  if (modeGhost && modePlain) {
+    modeGhost.classList.toggle("selected", ghostOn);
+    modePlain.classList.toggle("selected", !ghostOn);
+    modeGhost.setAttribute("aria-pressed", ghostOn ? "true" : "false");
+    modePlain.setAttribute("aria-pressed", ghostOn ? "false" : "true");
+  }
+  const ruleLine = document.getElementById("ruleLine");
+  if (ruleLine) {
+    ruleLine.textContent = ghostOn ? UiCopy.lobby.ruleGhost : UiCopy.lobby.rulePlain;
+  }
+  const ctaSub = document.getElementById("ctaSub");
+  if (ctaSub) {
+    ctaSub.textContent = ghostOn
+      ? `当前：${UiCopy.lobby.modeGhostLabel}`
+      : `当前：${UiCopy.lobby.modePlainLabel}`;
+  }
+
+  const sessionChip = document.getElementById("sessionChip");
+  if (sessionChip) {
+    const show = shouldShowSessionChip(appState.sessionScore);
+    sessionChip.classList.toggle("hidden", !show);
+    if (show) {
+      document.getElementById("sessionGames").textContent = String(appState.sessionScore.gamesPlayed);
+      document.getElementById("sessionScore").textContent = formatSessionScoreDisplay(
+        appState.sessionScore.playerTotal
+      );
+    }
+  }
 
   const startBtn = document.getElementById("startGameBtn");
+  const statusNode = document.getElementById("lobbyStatus");
   const errorNode = document.getElementById("lobbyError");
   if (appState.phase === "creating_game") {
     startBtn.disabled = true;
     startBtn.setAttribute("aria-busy", "true");
     startBtn.textContent = UiCopy.lobby.ctaBusy;
+    if (statusNode) {
+      statusNode.className = "lobby-status busy";
+      statusNode.textContent = UiCopy.lobby.statusBusy;
+    }
+  } else if (appState.phase === "lobby_error") {
+    startBtn.disabled = false;
+    startBtn.removeAttribute("aria-busy");
+    startBtn.textContent = UiCopy.lobby.ctaRetry;
+    if (statusNode) {
+      statusNode.className = "lobby-status error";
+      statusNode.textContent = "";
+    }
   } else {
     startBtn.disabled = false;
     startBtn.removeAttribute("aria-busy");
     startBtn.textContent = UiCopy.lobby.ctaStart;
+    if (statusNode) {
+      statusNode.className = "lobby-status";
+      statusNode.textContent = "";
+    }
   }
   const errorText = document.getElementById("lobbyErrorText");
   const errorRetryBtn = document.getElementById("lobbyErrorRetry");
@@ -514,6 +581,11 @@ function renderLobby() {
     friendsPlaceholder.dataset.featureId = featureId;
     friendsPlaceholder.innerHTML = `好友房：<em class="lobby-unwired-em">${UiCopy.UNWIRED}</em>（${featureId}）`;
   }
+  const clearBtn = document.getElementById("clearSessionBtn");
+  if (clearBtn) {
+    clearBtn.dataset.featureId = UiCopy.lobby.clearSessionUnwiredFeatureId;
+    clearBtn.textContent = UiCopy.lobby.clearSessionUnwired;
+  }
 
   const diagDetails = document.getElementById("lobbyDiagDetails");
   const diagOutput = document.getElementById("lobbyDiagOutput");
@@ -527,6 +599,7 @@ function renderLobby() {
         phase: appState.phase,
         error: appState.lastLobbyError,
         lobby: appState.lobby,
+        sessionScore: appState.sessionScore,
       },
       null,
       2
@@ -536,13 +609,40 @@ function renderLobby() {
   }
 }
 
+function renderGhostPill(model) {
+  const pill = document.getElementById("ghostPill");
+  const tileNode = document.getElementById("ghostPillTile");
+  if (!pill || !tileNode) return;
+  const ghostOn = model.enableGhost === true && Boolean(model.ghostTileLabel);
+  pill.classList.toggle("hidden", !ghostOn);
+  const text = pill.querySelector(".ghost-pill-text");
+  if (text) text.textContent = (UiCopy.table && UiCopy.table.ghostPillLabel) || "本局鬼";
+  if (ghostOn) {
+    tileNode.innerHTML = "";
+    applyTileVisual(tileNode, model.ghostTileLabel, { assetClassName: "tile-asset tile-asset--mini" });
+    pill.setAttribute("aria-label", `本局鬼 ${normalizeTileLabel(model.ghostTileLabel)}`);
+  } else {
+    tileNode.innerHTML = "";
+    pill.removeAttribute("aria-label");
+  }
+}
+
 function renderStatus(model) {
+  const wallEmpty = Number(model.wallCount) === 0;
+  const wallText = wallEmpty
+    ? (UiCopy.table && UiCopy.table.wallEmptyLabel) || "空"
+    : String(model.wallCount);
   document.getElementById("turnHint").textContent = model.turnHint;
-  document.getElementById("wallCount").textContent = String(model.wallCount);
+  document.getElementById("wallCount").textContent = wallText;
   document.getElementById("roundInfo").textContent = model.roundInfo;
   document.getElementById("centerRoundInfo").textContent = model.roundInfo;
-  document.getElementById("centerWallCount").textContent = String(model.wallCount);
-  document.getElementById("scoreCoreWall").textContent = String(model.wallCount);
+  document.getElementById("centerWallCount").textContent = wallText;
+  const scoreCoreWall = document.getElementById("scoreCoreWall");
+  scoreCoreWall.textContent = wallText;
+  const scoreWall = scoreCoreWall.closest(".score-wall");
+  if (scoreWall) scoreWall.classList.toggle("is-wall-empty", wallEmpty);
+  document.getElementById("tablePage").classList.toggle("is-wall-empty", wallEmpty);
+  renderGhostPill(model);
 
   const latestMain = `${model.latestEvent.actor} ${model.latestEvent.verb} ${model.latestEvent.tile}`.trim();
   const latestSub = `${model.latestEvent.target}：${model.latestEvent.responseHint}`;
@@ -790,6 +890,11 @@ function renderRiver(model) {
   });
 }
 
+function isGhostHandTile(tile, model) {
+  if (!model || !model.enableGhost || !model.ghostTileLabel) return false;
+  return normalizeTileLabel(tile) === normalizeTileLabel(model.ghostTileLabel);
+}
+
 function renderHand(model) {
   const hand = document.getElementById("handTiles");
   hand.innerHTML = "";
@@ -803,11 +908,13 @@ function renderHand(model) {
     btn.className = "tile";
     btn.dataset.handIndex = String(idx);
     if (idx === model.drawnTileIndex) btn.classList.add("tile--drawn");
+    if (isGhostHandTile(tile, model)) btn.classList.add("tile--ghost");
     if (model.phase === "response_window" && tile === model.responseContext.tile) btn.classList.add("tile--response-match");
     if (appState.selectedTileIndex === idx && model.phase === "response_window") btn.classList.add("tile--response-focus");
     if (appState.selectedTileIndex === idx) btn.classList.add("selected");
     applyTileVisual(btn, tile, { assetClassName: "tile-asset tile-asset--hand" });
-    btn.setAttribute("aria-label", `手牌 ${tile}${appState.selectedTileIndex === idx ? "，已选中" : ""}`);
+    const ghostMark = isGhostHandTile(tile, model) ? "，鬼" : "";
+    btn.setAttribute("aria-label", `手牌 ${tile}${ghostMark}${appState.selectedTileIndex === idx ? "，已选中" : ""}`);
     btn.setAttribute("aria-pressed", appState.selectedTileIndex === idx ? "true" : "false");
     btn.disabled = lockHand;
     btn.addEventListener("click", () => {
@@ -877,11 +984,17 @@ function renderActionBar(model) {
     });
   }
   document.getElementById("availableActionTitle").textContent = scope === "response" ? "可响应：" : scope === "turn" ? "可操作：" : "当前动作：";
+  const robKongLabel = (UiCopy.table && UiCopy.table.robKongLabel) || "抢杠胡";
   document.querySelectorAll("[data-action-id]").forEach((btn) => {
     const actionId = btn.getAttribute("data-action-id");
     const action = actionMap.get(actionId) || { label: btn.textContent, available: false, reasonText: "当前不可用" };
     const actionLabelFallback = { hu: "胡", pass: "过", peng: "碰", gang: "杠", chi: "吃", discard: "出牌", confirm: "确认", cancel: "取消" };
-    btn.textContent = action.label && action.label !== actionId ? action.label : (actionLabelFallback[actionId] || action.label || actionId);
+    let labelText = action.label && action.label !== actionId ? action.label : (actionLabelFallback[actionId] || action.label || actionId);
+    // 抢杠胡：快照/引擎标 isRobbingKong 或 label 已是产品文案；UI 不自算可否抢
+    if (actionId === "hu" && action.available && (model.isRobbingKong || labelText === robKongLabel)) {
+      labelText = robKongLabel;
+    }
+    btn.textContent = labelText;
     btn.classList.remove("action-primary", "action-main-path", "action-available", "action-disabled", "hidden-by-phase");
     btn.removeAttribute("data-primary");
     const phaseScope = (btn.getAttribute("data-phase-scope") || "").split(",");
@@ -930,11 +1043,23 @@ function renderActionBar(model) {
 
   if (scope === "response") {
     const targetTile = model.responseContext.tile || model.latestEvent.tile || "目标牌";
-    actionStageSummary.textContent = `右家打出${targetTile}，可胡。主动作【胡】；次动作【过】。`;
+    if (model.isRobbingKong) {
+      actionStageSummary.textContent = `可抢杠胡（${targetTile}）。主动作【抢杠胡】；次动作【过】。`;
+    } else {
+      actionStageSummary.textContent = `右家打出${targetTile}，可胡。主动作【胡】；次动作【过】。`;
+    }
   } else if (scope === "turn") {
     actionStageSummary.textContent = `出牌阶段：点已抬起的牌即可打出；换牌时先点按抬起，再点一次打出。`;
   } else {
     actionStageSummary.textContent = "当前不可操作：请等待系统推进到可行动阶段。";
+  }
+
+  const conventionNote = document.getElementById("responseConventionNote");
+  if (conventionNote) {
+    conventionNote.textContent =
+      (UiCopy.table && UiCopy.table.responseConventionNote) ||
+      "响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验";
+    conventionNote.classList.toggle("hidden", scope !== "response");
   }
 
   const resultButton = document.getElementById("openResult");
@@ -1012,9 +1137,34 @@ function renderDiagnostics(model) {
   );
 }
 
+/** 结算完成后写入会话累计（同 gameId 只写一次；abort 不计） */
+function applySessionFromResult(model) {
+  const summary = model && model.resultSummary;
+  if (!summary) return;
+  const gameId = model.gameId || "unknown";
+  if (appState.sessionAppliedGameId === gameId) return;
+  const rows = Array.isArray(summary.rows) ? summary.rows : [];
+  const selfSeat =
+    (model.seats || []).find((s) => s.id === model.selfSeatId) ||
+    (model.seats || [])[0];
+  const seatName = selfSeat && selfSeat.name;
+  const selfName =
+    (seatName && rows.some((r) => r.player === seatName) && seatName) ||
+    (rows[0] && rows[0].player) ||
+    "玩家1";
+  appState.sessionScore = applyResultToSessionScore(appState.sessionScore, summary, {
+    selfPlayerName: selfName,
+  });
+  if (summary.type !== "abort") {
+    appState.sessionAppliedGameId = gameId;
+  }
+}
+
 function renderResult(model) {
   const summary = model.resultSummary;
   if (!summary) return;
+
+  applySessionFromResult(model);
 
   document.getElementById("resultTitle").textContent = "分数变化与角色";
   document.getElementById("resultReason").textContent = summary.reason || "";
@@ -1022,13 +1172,36 @@ function renderResult(model) {
   const hero = document.getElementById("resultHero");
   const badge = document.getElementById("resultTypeBadge");
   const headline = document.getElementById("resultHeadline");
+  const heroScore = document.getElementById("resultHeroScore");
   const subline = document.getElementById("resultSubline");
+  const modeBadge = document.getElementById("resultModeBadge");
+  const modeLine = document.getElementById("resultModeLine");
+  const gameIndex = document.getElementById("resultGameIndex");
   const tilesEl = document.getElementById("resultWinningTiles");
   const statusEl = document.getElementById("resultStatusBar");
+  const fanList = document.getElementById("resultFanList");
   const cardsEl = document.getElementById("resultScoreCards");
+  const sessionGames = document.getElementById("resultSessionGames");
+  const sessionTotals = document.getElementById("resultSessionTotals");
   const diag = document.getElementById("resultDiag");
 
+  const ghostOn = model.enableGhost === true;
+  if (modeBadge) {
+    modeBadge.textContent = ghostOn ? UiCopy.result.modeGhost : UiCopy.result.modePlain;
+  }
+  if (modeLine) {
+    modeLine.textContent = ghostOn ? UiCopy.result.modeLineGhost : UiCopy.result.modeLinePlain;
+  }
+  if (gameIndex) {
+    const n = Math.max(1, Number(appState.sessionScore.gamesPlayed) || 1);
+    gameIndex.textContent = `第 ${n} 局`;
+  }
+
   hero.classList.remove("is-tsumo", "is-ron", "is-draw", "is-abort");
+  const isRob =
+    summary.isRobbingKong === true ||
+    /抢杠/.test(String(summary.reason || "")) ||
+    /抢杠/.test(String(summary.title || ""));
   const typeClass =
     summary.type === "ron"
       ? "is-ron"
@@ -1040,8 +1213,8 @@ function renderResult(model) {
   hero.classList.add(typeClass);
 
   if (summary.type === "ron") {
-    badge.textContent = "点炮胡";
-    headline.textContent = "胡牌";
+    badge.textContent = isRob ? "抢杠胡" : "点炮胡";
+    headline.textContent = isRob ? "你抢杠胡了" : "胡牌";
   } else if (summary.type === "draw") {
     badge.textContent = "流局";
     headline.textContent = "流局";
@@ -1050,20 +1223,28 @@ function renderResult(model) {
     headline.textContent = "本局中止";
   } else {
     badge.textContent = "自摸";
-    headline.textContent = "胡牌";
+    headline.textContent = "你自摸了";
   }
 
   const winnerRow = summary.rows.find((row) => row.role === "胡牌者") || summary.rows[0];
   const payerRows = summary.rows.filter((row) => String(row.delta).startsWith("-"));
   const payers = payerRows.map((row) => row.player).join("、");
   const discarderRow = summary.rows.find((row) => row.role === "点炮方");
+  if (heroScore) {
+    heroScore.textContent =
+      summary.type === "draw" || summary.type === "abort"
+        ? "0"
+        : String((winnerRow && winnerRow.delta) || "0");
+  }
 
   if (summary.type === "draw") {
     subline.textContent = summary.reason || "无人胡牌";
   } else if (summary.type === "abort") {
     subline.textContent = "本局不计分";
   } else if (summary.type === "ron") {
-    subline.textContent = `赢家：${winnerRow.player} · 放炮：${discarderRow?.player || "未知"}`;
+    subline.textContent = isRob
+      ? `赢家：${winnerRow.player} · 补杠被抢`
+      : `赢家：${winnerRow.player} · 放炮：${discarderRow?.player || "未知"}`;
   } else {
     subline.textContent = `赢家：${winnerRow.player} · 三家共同支付：${payers || "无"}`;
   }
@@ -1096,6 +1277,24 @@ function renderResult(model) {
     }
   }
 
+  // 番型（无买马）
+  if (fanList) {
+    fanList.innerHTML = "";
+    const fans = Array.isArray(summary.fanLines) ? summary.fanLines : [];
+    fanList.classList.toggle("is-empty", fans.length === 0);
+    fans.forEach((fan) => {
+      const li = document.createElement("li");
+      const nameEl = document.createElement("span");
+      nameEl.textContent = String(fan.name || "");
+      const mulEl = document.createElement("span");
+      mulEl.className = "result-fan-mul";
+      mulEl.textContent = String(fan.mul || "");
+      li.appendChild(nameEl);
+      li.appendChild(mulEl);
+      fanList.appendChild(li);
+    });
+  }
+
   // 2×2 分卡
   cardsEl.innerHTML = "";
   summary.rows.forEach((row) => {
@@ -1115,6 +1314,9 @@ function renderResult(model) {
       `<p class="result-score-meta">${row.role} · 总分 ${row.total}</p>`;
     cardsEl.appendChild(card);
   });
+
+  if (sessionGames) sessionGames.textContent = String(appState.sessionScore.gamesPlayed || 0);
+  if (sessionTotals) sessionTotals.textContent = formatSessionResultLine(appState.sessionScore);
 
   // sr-only 表：信息完整，不抢戏
   const tbody = document.getElementById("resultTableBody");
@@ -1241,13 +1443,18 @@ function makeRecoverableError(message) {
   };
 }
 
-async function defaultGameCreationHandler() {
+async function defaultGameCreationHandler({ lobby } = {}) {
   await new Promise((resolve) => setTimeout(resolve, 700));
   const base = createDefaultTableSnapshot();
+  const enableGhost = !!(lobby && lobby.enableGhost);
   return {
     ok: true,
     tableSnapshot: {
       ...base,
+      enableGhost,
+      ghostTileLabel: enableGhost ? base.ghostTileLabel || "发" : null,
+      ghostIndicatorLabel: enableGhost ? base.ghostIndicatorLabel || "中" : null,
+      isRobbingKong: false,
       phase: "player_turn",
       turnHint: "轮到你出牌",
       availableActions: (base.availableActions || []).map((action) => {
@@ -1346,12 +1553,14 @@ async function createGame() {
 
   try {
     // 先在大厅等 API 结果，避免未就绪时渲染默认演示快照导致误操作
+    // 再来一局：沿用 lobby.enableGhost（同模式）；会话累计不在此清零（F-23/F-26）
     const result = await handler({ lobby: appState.lobby });
     if (!result.ok) throw new Error(result.message || "创建失败");
 
     appState.route = "table";
     appState.tableSnapshot = result.tableSnapshot;
     appState.phase = "table";
+    appState.sessionAppliedGameId = null;
     appState.lobby.recentGames = [{ id: appState.tableSnapshot.gameId, result: "进行中" }];
     appState.selectedTileIndex = null;
     appState.inlineError = null;
@@ -1455,6 +1664,21 @@ function bindEvents() {
   if (lobbyErrorRetry) {
     lobbyErrorRetry.addEventListener("click", createGame);
   }
+  const modeGhost = document.getElementById("modeGhost");
+  const modePlain = document.getElementById("modePlain");
+  if (modeGhost) {
+    modeGhost.addEventListener("click", () => selectLobbyMode(true));
+  }
+  if (modePlain) {
+    modePlain.addEventListener("click", () => selectLobbyMode(false));
+  }
+  const clearSessionBtn = document.getElementById("clearSessionBtn");
+  if (clearSessionBtn) {
+    clearSessionBtn.addEventListener("click", () => {
+      // F-09 P1：未接入占位，不真清空、不与主 CTA 同级
+      showToast(UiCopy.lobby.clearSessionUnwired, "normal");
+    });
+  }
   const lobbyDiagDetails = document.getElementById("lobbyDiagDetails");
   if (lobbyDiagDetails) {
     lobbyDiagDetails.addEventListener("toggle", () => {
@@ -1469,7 +1693,11 @@ function bindEvents() {
     appState.lobbyDiagnosticsExpanded = true;
     const out = document.getElementById("lobbyDiagOutput");
     out.classList.remove("hidden");
-    out.textContent = JSON.stringify({ lobby: appState.lobby, phase: appState.phase }, null, 2);
+    out.textContent = JSON.stringify(
+      { lobby: appState.lobby, sessionScore: appState.sessionScore, phase: appState.phase },
+      null,
+      2
+    );
     if (lobbyDiagDetails) lobbyDiagDetails.open = true;
     rerender();
   });
@@ -1784,6 +2012,7 @@ window.majiangWinningModelExample = {
 window.majiangResultExamples = {
   tsumo: createResultSummary("tsumo"),
   ron: createResultSummary("ron"),
+  rob_kong: createResultSummary("rob_kong"),
   draw: createResultSummary("draw"),
   abort: createResultSummary("abort"),
 };
@@ -1856,6 +2085,8 @@ window.majiangActionHandlerExample = async function majiangActionHandlerExample(
 
 window.resetMajiangPrototype = function resetMajiangPrototype() {
   appState.lobby = createDefaultLobbyState();
+  appState.sessionScore = createDefaultSessionScore();
+  appState.sessionAppliedGameId = null;
   appState.route = "lobby";
   appState.phase = "lobby_idle";
   appState.tableSnapshot = createDefaultTableSnapshot();

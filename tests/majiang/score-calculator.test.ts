@@ -178,13 +178,13 @@ describe('ScoreCalculator', () => {
       expect(kongFlowerResult.score).to.equal(2); // 基本分1 * 2^1 = 2 (一个番)
       expect(kongFlowerResult.details.some(d => d.factor === '杠上开花')).to.be.true;
       
-      // 测试抢杠和
+      // 测试抢杠胡
       const robbingKongResult = ScoreCalculator.calculateScore(player, HuType.PING_HU, {
         isRobbingKong: true
       });
       
       expect(robbingKongResult.score).to.equal(2); // 基本分1 * 2^1 = 2 (一个番)
-      expect(robbingKongResult.details.some(d => d.factor === '抢杠和')).to.be.true;
+      expect(robbingKongResult.details.some(d => d.factor === '抢杠胡')).to.be.true;
     });
     
     it('应该正确处理多个特殊和牌情况', () => {
@@ -200,7 +200,7 @@ describe('ScoreCalculator', () => {
       expect(result.score).to.equal(8);
       expect(result.details.some(d => d.factor === '海底捞月')).to.be.true;
       expect(result.details.some(d => d.factor === '杠上开花')).to.be.true;
-      expect(result.details.some(d => d.factor === '抢杠和')).to.be.true;
+      expect(result.details.some(d => d.factor === '抢杠胡')).to.be.true;
       expect(result.details.some(d => d.factor === `番数(3番)`)).to.be.true;
     });
     
@@ -298,7 +298,7 @@ describe('ScoreCalculator', () => {
       const types = [
         { type: HuType.LAST_TILE, name: '海底捞月', baseScore: 1 },
         { type: HuType.KONG_FLOWER, name: '杠上开花', baseScore: 1 },
-        { type: HuType.ROBBING_KONG, name: '抢杠和', baseScore: 1 },
+        { type: HuType.ROBBING_KONG, name: '抢杠胡', baseScore: 1 },
         { type: HuType.EIGHT_FLOWERS, name: '花牌全', baseScore: 4 },
         { type: HuType.FOUR_FLOWERS, name: '花牌杠', baseScore: 2 }
       ];
@@ -395,12 +395,12 @@ describe('ScoreCalculator', () => {
       });
       
       // 清一色(6) * 自摸(x2) + 庄家(+1) = 13 (基本分)
-      // 13 * 2^5 = 416 (5番：1杠、海底捞月、杠上开花、抢杠和)
+      // 13 * 2^5 = 416 (5番：1杠、海底捞月、杠上开花、抢杠胡)
       expect(result.score).to.be.greaterThan(0);
       
       // 检查额外得分因素是否都包含了
       const additionalFactors = result.scoreDetails.additionalScores.map(s => s.name);
-      expect(additionalFactors).to.include.members(['杠(1个)', '海底捞月', '杠上开花', '抢杠和']);
+      expect(additionalFactors).to.include.members(['杠(1个)', '海底捞月', '杠上开花', '抢杠胡']);
     });
   });
 }); 

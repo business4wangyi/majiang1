@@ -13,6 +13,7 @@ import {
   TableSnapshot,
   buildTableSnapshotFromGame,
 } from './table-snapshot';
+import { tuidaohuGhostEntry, tuidaohuNoGhostEntry } from '../core/tuidaohu-non-goals';
 
 export type GameSessionMode = 'auto' | 'api';
 
@@ -54,6 +55,11 @@ export interface GameSessionOptions {
   gameId?: string;
   /** 仅测试/显式：开局后装入响应窗/决策点夹具 */
   fixture?: SessionFixtureId;
+  /**
+   * 推倒胡入口：是否鬼牌局。
+   * true → tuidaohuGhostEntry；false/未传 → tuidaohuNoGhostEntry（关错误字牌当花）。
+   */
+  enableGhost?: boolean;
 }
 
 /** CAP-API-GAME / CAP-WEB-BRIDGE：客户端提交的动作（状态机仍在服务端 Session） */
@@ -129,6 +135,10 @@ export class GameSession {
 
     const gameId = options.gameId ?? `session-${Date.now()}`;
     const game = new Game();
+    // 大厅双入口合同：须走 applyTuidaohuRules，禁止 UI 自算鬼规则
+    game.applyTuidaohuRules(
+      options.enableGhost === true ? tuidaohuGhostEntry() : tuidaohuNoGhostEntry()
+    );
     if (mode === 'auto') {
       setAutoPlayMode(true);
       game.setupPlayers(true);
@@ -261,6 +271,7 @@ export class GameSession {
       gameId: this.gameId,
       ...(this.mode === 'api' ? { selfSeatId: 'east' as const } : {}),
       resultTypeHint: this.handler.getLastWinKind() ?? undefined,
+      winPresentation: this.handler.getLastWinPresentation() ?? undefined,
     };
     return buildTableSnapshotFromGame(this.game, { ...defaults, ...options });
   }
@@ -285,7 +296,7 @@ export class GameSession {
     if (!current || current.id !== human.id) {
       throw new SessionActionError('tsumo hu only on human turn');
     }
-    if (!RuleEngine.canHu(human, null, { isDrawn: true })) {
+    if (!RuleEngine.canHu(human, null, { isDrawn: true }, { ghost: this.game.ghostTile })) {
       throw new SessionActionError('tsumo hu not available');
     }
     this.handler.handlePlayerHu(human, null);
@@ -294,7 +305,7 @@ export class GameSession {
 
   /**
    * 回合内暗杠/补杠：tile=null 走 RuleEngine.canGang → handleGang。
-   * 人类 requirePlayerToDiscard 仅提示、不阻塞；状态保持 PLAYING。
+   * 补杠可被抢时停在 WAITING_ACTION（isRobbingKong）；人类 requirePlayerToDiscard 仅提示。
    */
   private async applyHumanTurnGang(): Promise<void> {
     const human = this.getHumanPlayer();
@@ -310,8 +321,35 @@ export class GameSession {
     }
     const ok = await this.handler.handleGang(human, null);
     if (!ok) throw new SessionActionError('gang failed');
+    if (this.game.pendingAction?.isRobbingKong) {
+      await this.autoResolveRobKongIfNoHuman();
+      return;
+    }
     if (this.game.state !== GameState.ENDED) {
       this.game.setState(GameState.PLAYING);
+    }
+  }
+
+  /**
+   * 抢杠窗：人类在 waitingPlayers 则暂停；仅 AI 可抢则自动抢杠胡。
+   */
+  private async autoResolveRobKongIfNoHuman(): Promise<void> {
+    const pending = this.game.pendingAction;
+    if (!pending?.isRobbingKong || !pending.tile) return;
+    const players = this.game.getAllPlayers();
+    const human = this.getHumanPlayer();
+    const humanWaiting = pending.waitingPlayers.some((i) => players[i]?.id === human.id);
+    if (humanWaiting) return;
+
+    const robber = players[pending.waitingPlayers[0]];
+    if (!robber) {
+      this.clearResponseWindow();
+      return;
+    }
+    const ok = await this.handler.handleQiangGang(robber, [pending.tile]);
+    this.clearResponseWindow();
+    if (ok || this.game.state === GameState.ENDED) {
+      this.markWinnerStats();
     }
   }
 
@@ -372,11 +410,33 @@ export class GameSession {
         chiCombinationIndex = 0;
       }
     }
-    if (enumAction === PlayerAction.HU && !RuleEngine.canHu(human, tile)) {
+    if (enumAction === PlayerAction.HU && !RuleEngine.canHu(human, tile, {}, { ghost: this.game.ghostTile })) {
       throw new SessionActionError('hu not available');
     }
 
     if (enumAction === PlayerAction.PASS) {
+      if (pending.isRobbingKong) {
+        // 过：补杠落地（commitDespiteRobbers）；抢杠窗关闭
+        const declarer = this.game.getAllPlayers().find((p) => p.id === pending.fromPlayerId);
+        if (!declarer) throw new SessionActionError('rob kong declarer missing');
+        this.clearResponseWindow();
+        const ok = await this.handler.handleBuGang(declarer, { commitDespiteRobbers: true });
+        if (!ok) throw new SessionActionError('bu gang after pass failed');
+        if (this.game.state === GameState.ENDED) {
+          this.markWinnerStats();
+          return;
+        }
+        this.game.setState(GameState.PLAYING);
+        // 补杠路径内已要求杠家出牌；AI 出完后须 nextTurn 再续走，避免二次 forceDiscard
+        const cur = this.game.getCurrentPlayer();
+        if (cur?.type === PlayerType.AI && !cur.needsToDiscard()) {
+          this.handler.nextTurn();
+        }
+        if (this.game.getCurrentPlayer()?.type === PlayerType.AI) {
+          await this.advanceAiUntilHumanOrEnd();
+        }
+        return;
+      }
       await this.withHumanAutoPass(async () => {
         await this.handler.checkOtherPlayersResponse(tile);
       });
@@ -397,6 +457,13 @@ export class GameSession {
     }
 
     if (enumAction === PlayerAction.HU) {
+      if (pending.isRobbingKong) {
+        const ok = await this.handler.handleQiangGang(human, [tile]);
+        this.clearResponseWindow();
+        if (!ok) throw new SessionActionError('qiang gang hu failed');
+        this.markWinnerStats();
+        return;
+      }
       this.handler.handlePlayerHu(human, tile);
       this.clearResponseWindow();
       this.markWinnerStats();
@@ -490,6 +557,17 @@ export class GameSession {
         }
 
         const special = await this.handler.checkSpecialActions(current);
+        // 补杠开抢杠窗：停给人类，或仅 AI 可抢则自动结算
+        if ((this.game.state as GameState) === GameState.WAITING_ACTION) {
+          await this.autoResolveRobKongIfNoHuman();
+          if ((this.game.state as GameState) === GameState.WAITING_ACTION) {
+            return;
+          }
+          if ((this.game.state as GameState) === GameState.ENDED) {
+            this.markWinnerStats();
+            return;
+          }
+        }
         if (this.handler.checkGameEnd() || this.game.getRemainingTiles() <= 0) {
           this.game.setState(GameState.ENDED);
           this.markWinnerStats();
@@ -508,9 +586,16 @@ export class GameSession {
 
         this.handler.nextTurn();
         // currentPlayerDraw 可能已自摸终局；勿静默退出 while 而不结算
-        if (this.game.state === GameState.ENDED) {
+        // 显式断言打破 while(state===PLAYING) 收窄（否则 TS2367）
+        if ((this.game.state as GameState) === GameState.ENDED) {
           this.markWinnerStats();
           return;
+        }
+        if ((this.game.state as GameState) === GameState.WAITING_ACTION) {
+          await this.autoResolveRobKongIfNoHuman();
+          if ((this.game.state as GameState) === GameState.WAITING_ACTION) {
+            return;
+          }
         }
       }
     } finally {
@@ -524,15 +609,19 @@ export class GameSession {
     const allPlayers = this.game.getAllPlayers();
     const actions: PlayerAction[] = [];
 
-    if (RuleEngine.canHu(human, tile)) {
+    if (RuleEngine.canHu(human, tile, {}, { ghost: this.game.ghostTile })) {
       actions.push(PlayerAction.HU);
     }
     if (
-      RuleEngine.canGang(human, tile, { currentPlayer: discarder, allPlayers }).canGang
+      RuleEngine.canGang(human, tile, {
+        currentPlayer: discarder,
+        allPlayers,
+        ghost: this.game.ghostTile,
+      }).canGang
     ) {
       actions.push(PlayerAction.GANG);
     }
-    if (RuleEngine.canPeng(human, tile)) {
+    if (RuleEngine.canPeng(human, tile, this.game.ghostTile)) {
       actions.push(PlayerAction.PENG);
     }
     const nextIndex = (this.game.currentPlayerIndex + 1) % allPlayers.length;
@@ -549,7 +638,7 @@ export class GameSession {
     const discarder = this.game.getCurrentPlayer();
     const ais = this.game
       .getAllPlayers()
-      .filter((p) => p.id !== discarder.id && p.type === PlayerType.AI && RuleEngine.canHu(p, tile));
+      .filter((p) => p.id !== discarder.id && p.type === PlayerType.AI && RuleEngine.canHu(p, tile, {}, { ghost: this.game.ghostTile }));
     if (ais.length === 0) return false;
     this.handler.handlePlayerHu(ais[0], tile);
     return this.getState() !== GameState.PLAYING;
@@ -769,7 +858,7 @@ export class GameSession {
     ];
     human.sortHand();
 
-    if (!RuleEngine.canHu(human, null, { isDrawn: true })) {
+    if (!RuleEngine.canHu(human, null, { isDrawn: true }, { ghost: this.game.ghostTile })) {
       throw new Error('fixture tsumo-ready: HU not available');
     }
   }

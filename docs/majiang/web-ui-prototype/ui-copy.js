@@ -38,19 +38,46 @@
   }
 
   const lobby = {
-    ctaStart: "开始对局",
-    ctaBusy: busyState("创建对局"),
+    ctaStart: "快速开局",
+    ctaBusy: busyState("开局"),
+    ctaRetry: "重试开局",
     errorRetry: "重试",
+    statusBusy: busyState("开局"),
     emptyRecent: emptyState("最近对局", "开始一局后会在这里显示"),
-    createFailedWhat: "创建对局失败",
+    createFailedWhat: "开局失败",
     createFailedFallbackReason: "请重试或查看诊断",
-    friendsUnwiredFeatureId: "F-06",
+    modeGhostLabel: "推倒胡 · 鬼牌局",
+    modePlainLabel: "推倒胡 · 无鬼局",
+    ruleGhost: "鬼牌局：翻指示牌下一序数为鬼；可抢补杠；无花牌。",
+    rulePlain: "无鬼局：不翻鬼；可抢补杠；无花牌。积分进同一会话累计。",
+    friendsUnwiredFeatureId: "F-07",
+    clearSessionUnwiredFeatureId: "F-09",
+    clearSessionUnwired: "清空本会话累计 · 未接入",
   };
 
   const table = {
     loadingTitle: busyState("加载牌桌"),
     loadingBody: busyState("同步对局状态"),
     loadingFeedback: busyState("加载牌桌"),
+    ghostPillLabel: "本局鬼",
+    wallEmptyLabel: "空",
+    wallEmptyHint: "牌山已空",
+    robKongLabel: "抢杠胡",
+    /** 响应窗缺真机静帧：GD-CONV 暂定排布，诚实待人验 */
+    responseConventionNote: "响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验",
+  };
+
+  const result = {
+    modeGhost: "鬼牌局",
+    modePlain: "无鬼局",
+    modeLineGhost: "推倒胡 · 鬼牌局",
+    modeLinePlain: "推倒胡 · 无鬼局",
+    sessionHint: "会话累计（关页清零）",
+    restart: "再来一局",
+    backLobby: "回大厅",
+    fanTitle: "番型明细",
+    scoreTitle: "四家本局分",
+    noMaiMa: "无买马",
   };
 
   return {
@@ -61,5 +88,6 @@
     unwiredLabel,
     lobby,
     table,
+    result,
   };
 });

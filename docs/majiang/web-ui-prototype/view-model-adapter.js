@@ -74,11 +74,25 @@
       (modelError && modelError.diagnosticContext) ||
       null;
 
+    const enableGhost = Boolean(source.enableGhost);
+    const isRobbingKong = Boolean(source.isRobbingKong);
+    if (isRobbingKong) {
+      const hu = actions.find((a) => a.id === "hu" && a.available);
+      if (hu && (!hu.label || hu.label === "hu" || hu.label === "胡")) {
+        hu.label = "抢杠胡";
+      }
+    }
+
     return {
       gameId: source.gameId || "demo-round-001",
       phase,
       currentPlayerId: source.currentPlayerId || "south",
       selfSeatId: source.selfSeatId || "south",
+      enableGhost,
+      ghostTileLabel: enableGhost && source.ghostTileLabel ? String(source.ghostTileLabel) : null,
+      ghostIndicatorLabel:
+        enableGhost && source.ghostIndicatorLabel ? String(source.ghostIndicatorLabel) : null,
+      isRobbingKong,
       wallCount: Number.isFinite(source.wallCount) ? source.wallCount : 0,
       roundInfo: source.roundInfo || "东一局",
       turnHint: source.turnHint || "等待状态更新",
@@ -111,11 +125,79 @@
     return {
       players: 4,
       aiType: "RuleBased + AlphaZero Adapter",
-      ruleSet: "国标麻将（MVP固定）",
-      baseScore: 100,
+      ruleSet: "广东推倒胡",
+      baseScore: 25000,
       editable: false,
+      /** 主入口默认鬼牌局；开局经 applyTuidaohuRules / API enableGhost */
+      enableGhost: true,
       recentGames: [],
     };
+  }
+
+  /** 会话累计：仅内存；有局才在大厅展示（F-08）；禁止 localStorage；关页清零（F-26） */
+  function createDefaultSessionScore() {
+    return {
+      gamesPlayed: 0,
+      playerTotal: 0,
+      totalsByPlayer: {},
+    };
+  }
+
+  function shouldShowSessionChip(sessionScore) {
+    return Number(sessionScore && sessionScore.gamesPlayed) > 0;
+  }
+
+  function formatSessionScoreDisplay(playerTotal) {
+    const n = Number(playerTotal) || 0;
+    return n > 0 ? `+${n}` : String(n);
+  }
+
+  function parseScoreDelta(delta) {
+    const raw = String(delta == null ? "0" : delta)
+      .replace(/,/g, "")
+      .trim();
+    const n = Number(raw.replace(/^\+/, ""));
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  /**
+   * 整局结算后写入会话累计（abort 不计）。同一会话池不拆鬼/无鬼。
+   * @param {{ gamesPlayed?: number, playerTotal?: number, totalsByPlayer?: Record<string, number> }} sessionScore
+   * @param {{ type?: string, rows?: Array<{ player: string, delta?: string }> } | null} summary
+   * @param {{ selfPlayerName?: string }} [opts]
+   */
+  function applyResultToSessionScore(sessionScore, summary, opts) {
+    const prev = sessionScore || createDefaultSessionScore();
+    const next = {
+      gamesPlayed: Number(prev.gamesPlayed) || 0,
+      playerTotal: Number(prev.playerTotal) || 0,
+      totalsByPlayer: Object.assign({}, prev.totalsByPlayer || {}),
+    };
+    if (!summary || summary.type === "abort") return next;
+    const rows = Array.isArray(summary.rows) ? summary.rows : [];
+    if (!rows.length) return next;
+    next.gamesPlayed += 1;
+    const selfName =
+      (opts && opts.selfPlayerName) || (rows[0] && rows[0].player) || "玩家1";
+    rows.forEach((row) => {
+      const key = String(row.player || "");
+      if (!key) return;
+      next.totalsByPlayer[key] =
+        (Number(next.totalsByPlayer[key]) || 0) + parseScoreDelta(row.delta);
+    });
+    next.playerTotal = Number(next.totalsByPlayer[selfName]) || 0;
+    return next;
+  }
+
+  function formatSessionResultLine(sessionScore) {
+    const totals = (sessionScore && sessionScore.totalsByPlayer) || {};
+    const keys = Object.keys(totals);
+    if (!keys.length) {
+      return `你 ${formatSessionScoreDisplay(sessionScore && sessionScore.playerTotal)}`;
+    }
+    return keys
+      .map((k) => `${k} ${formatSessionScoreDisplay(totals[k])}`)
+      .join(" · ");
   }
 
   function createDefaultTableSnapshot() {
@@ -124,6 +206,10 @@
       phase: "response_window",
       currentPlayerId: "south",
       selfSeatId: "south",
+      enableGhost: true,
+      ghostTileLabel: "发",
+      ghostIndicatorLabel: "中",
+      isRobbingKong: false,
       wallCount: 36,
       roundInfo: "东风局",
       turnHint: "右家打出三万，你可胡",
@@ -168,19 +254,42 @@
   }
 
   function createResultSummary(type) {
-    if (type === "ron") {
+    if (type === "ron" || type === "rob_kong") {
+      const isRob = type === "rob_kong";
       return {
         type: "ron",
-        title: "点炮胡",
-        reason: "你胡了玩家4打出的五万",
+        winningTiles: ["1万", "1万", "1万", "2筒", "3筒", "4筒", "5条", "6条", "7条", "东", "东", "中", "5万"],
+        winningTile: "5万",
+        isRobbingKong: isRob,
+        title: isRob ? "抢杠胡" : "点炮胡",
+        reason: isRob ? "你抢杠胡了：补杠被抢" : "你胡了玩家4打出的五万",
+        fanLines: isRob
+          ? [
+              { name: "抢杠胡", mul: "×1" },
+              { name: "平胡", mul: "×1" },
+            ]
+          : [
+              { name: "点炮", mul: "×1" },
+              { name: "平胡", mul: "×1" },
+            ],
         rows: [
-          { player: "玩家1", delta: "+3900", total: 32300, role: "胡牌者", reason: "点炮胡" },
-          { player: "玩家4", delta: "-3900", total: 21700, role: "点炮方", reason: "放炮支付" },
+          {
+            player: "玩家1",
+            delta: isRob ? "+3600" : "+3900",
+            total: isRob ? 32000 : 32300,
+            role: "胡牌者",
+            reason: isRob ? "抢杠胡" : "点炮胡",
+          },
+          {
+            player: "玩家4",
+            delta: isRob ? "-3600" : "-3900",
+            total: isRob ? 22000 : 21700,
+            role: "点炮方",
+            reason: isRob ? "被抢杠支付" : "放炮支付",
+          },
           { player: "玩家2", delta: "0", total: 21800, role: "旁家", reason: "无支付" },
           { player: "玩家3", delta: "0", total: 24200, role: "旁家", reason: "无支付" },
         ],
-        winningTiles: ["1万", "1万", "1万", "2筒", "3筒", "4筒", "5条", "6条", "7条", "东", "东", "中", "5万"],
-        winningTile: "5万",
       };
     }
     if (type === "draw") {
@@ -188,6 +297,7 @@
         type,
         title: "流局",
         reason: "牌山耗尽，按流局规则结算",
+        fanLines: [],
         rows: [
           { player: "玩家1", delta: "0", total: 28400, role: "流局", reason: "未发生胡牌" },
           { player: "玩家2", delta: "0", total: 21800, role: "流局", reason: "未发生胡牌" },
@@ -201,6 +311,7 @@
         type,
         title: "异常终止",
         reason: "状态同步失败，已中止本局（不计分）",
+        fanLines: [],
         rows: [
           { player: "玩家1", delta: "0", total: 28400, role: "中止", reason: "未结算·不计分" },
           { player: "玩家2", delta: "0", total: 21800, role: "中止", reason: "未结算·不计分" },
@@ -213,6 +324,10 @@
       type: "tsumo",
       title: "自摸胡牌",
       reason: "你自摸胡牌：平胡（三家共同支付）",
+      fanLines: [
+        { name: "自摸", mul: "×2" },
+        { name: "平胡", mul: "×1" },
+      ],
       rows: [
         { player: "玩家1", delta: "+2400", total: 30800, role: "胡牌者", reason: "自摸" },
         { player: "玩家2", delta: "-800", total: 21000, role: "支付方", reason: "自摸支付" },
@@ -229,6 +344,12 @@
     PHASE_ACTION_SCOPE,
     createTableViewModelFromSnapshot,
     createDefaultLobbyState,
+    createDefaultSessionScore,
+    shouldShowSessionChip,
+    formatSessionScoreDisplay,
+    parseScoreDelta,
+    applyResultToSessionScore,
+    formatSessionResultLine,
     createDefaultTableSnapshot,
     createResultSummary,
   };

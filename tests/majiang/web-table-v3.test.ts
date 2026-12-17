@@ -181,6 +181,65 @@ describe('CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01', () => {
   });
 });
 
+/**
+ * F-Table：鬼标 / 抢杠胡文案 / 牌山空 / GD-CONV 暂定注
+ * 契约：UI 只读 enableGhost·ghostTileLabel·isRobbingKong；禁止前端算胡碰杠番。
+ */
+describe('F-Table 局内桌心与响应', () => {
+  const protoRoot = path.resolve(__dirname, '../../docs/majiang/web-ui-prototype');
+  const html = fs.readFileSync(path.join(protoRoot, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(protoRoot, 'styles.css'), 'utf8');
+  const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+  const adapter = fs.readFileSync(path.join(protoRoot, 'view-model-adapter.js'), 'utf8');
+  const uiCopy = fs.readFileSync(path.join(protoRoot, 'ui-copy.js'), 'utf8');
+
+  it('桌心有本局鬼 pill；默认 hidden，由 enableGhost+ghostTileLabel 驱动', () => {
+    expect(html).to.match(/id=["']ghostPill["']/);
+    expect(html).to.match(/ghost-pill/);
+    expect(html).to.match(/本局鬼/);
+    expect(html).to.match(/id=["']ghostPillTile["']/);
+    expect(js).to.match(/function renderGhostPill/);
+    expect(js).to.match(/enableGhost\s*===\s*true\s*&&\s*Boolean\(model\.ghostTileLabel\)/);
+    expect(css).to.match(/\.ghost-pill\.hidden/);
+  });
+
+  it('view-model 透传 enableGhost / ghostTileLabel / isRobbingKong；无鬼清空鬼字段', () => {
+    expect(adapter).to.match(/enableGhost/);
+    expect(adapter).to.match(/ghostTileLabel/);
+    expect(adapter).to.match(/isRobbingKong/);
+    expect(adapter).to.match(/ghostTileLabel:\s*enableGhost\s*&&\s*source\.ghostTileLabel/);
+    expect(js).to.match(/ghostTileLabel:\s*enableGhost\s*\?\s*base\.ghostTileLabel/);
+    expect(js).to.match(/ghostTileLabel:\s*enableGhost\s*\?[\s\S]{0,80}:\s*null/);
+  });
+
+  it('抢杠胡：isRobbingKong 时胡钮产品文案；响应窗仅可执行可见', () => {
+    expect(js).to.match(/robKongLabel|抢杠胡/);
+    expect(js).to.match(/model\.isRobbingKong/);
+    expect(js).to.match(/shouldShowByPriority/);
+    expect(uiCopy).to.match(/robKongLabel:\s*["']抢杠胡["']/);
+    expect(adapter).to.match(/hu\.label\s*=\s*["']抢杠胡["']/);
+  });
+
+  it('牌山空可读；响应窗 GD-CONV 暂定注诚实标注', () => {
+    expect(js).to.match(/wallEmptyLabel|is-wall-empty/);
+    expect(js).to.match(/wallCount\)\s*===\s*0|Number\(model\.wallCount\)\s*===\s*0/);
+    expect(html).to.match(/id=["']responseConventionNote["']/);
+    expect(uiCopy).to.match(/responseConventionNote/);
+    expect(uiCopy).to.match(/GD-CONV/);
+    expect(js).to.match(/responseConventionNote/);
+    expect(css).to.match(/\.response-convention-note/);
+  });
+
+  it('手牌鬼弱区分钩子在场；不引入前端 canHu/canPeng 规则计算', () => {
+    expect(js).to.match(/tile--ghost/);
+    expect(js).to.match(/function isGhostHandTile/);
+    expect(css).to.match(/\.tile\.tile--ghost|tile--ghost/);
+    // 禁止 UI 自造权威判定（允许读 availableActions / reasonText）
+    expect(js).to.not.match(/RuleEngine\.can(Hu|Peng|Gang)/);
+    expect(js).to.not.match(/computeGhostFromIndicator/);
+  });
+});
+
 describe('ResultModal 广东结算范式合同', () => {
   const protoRoot = path.resolve(__dirname, '../../docs/majiang/web-ui-prototype');
   const html = fs.readFileSync(path.join(protoRoot, 'index.html'), 'utf8');

@@ -211,7 +211,7 @@ describe('RobbingKongDetector', () => {
   });
 
   it('should return correct name, description, and score', () => {
-    expect(detector.getName()).to.equal('抢杠和');
+    expect(detector.getName()).to.equal('抢杠胡');
     expect(detector.getDescription()).to.equal('别人补杠时和牌');
     expect(detector.getScore()).to.equal(16);
     expect(detector.getHuType()).to.equal(HuType.ROBBING_KONG);

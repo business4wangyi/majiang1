@@ -30,11 +30,11 @@ describe('ui-copy 状态句式（最小设计系统试点）', () => {
     expect(UiCopy.lobby.emptyRecent).to.equal(
       UiCopy.emptyState('最近对局', '开始一局后会在这里显示')
     );
-    expect(UiCopy.busyState('创建对局')).to.equal('正在创建对局…');
-    expect(UiCopy.lobby.ctaBusy).to.equal('正在创建对局…');
+    expect(UiCopy.busyState('开局')).to.equal('正在开局…');
+    expect(UiCopy.lobby.ctaBusy).to.equal('正在开局…');
     expect(UiCopy.UNWIRED).to.equal('未接入');
-    expect(UiCopy.lobby.friendsUnwiredFeatureId).to.equal('F-06');
-    expect(UiCopy.unwiredLabel('F-06')).to.equal('未接入（F-06）');
+    expect(UiCopy.lobby.friendsUnwiredFeatureId).to.equal('F-07');
+    expect(UiCopy.unwiredLabel('F-07')).to.equal('未接入（F-07）');
     expect(UiCopy.lobby.errorRetry).to.equal('重试');
   });
 });

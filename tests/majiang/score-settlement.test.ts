@@ -56,6 +56,10 @@ describe('分数结算（API 胡牌后座位分不得全 0）', function () {
     expect(summary!.rows.some((r) => r.delta !== '0')).to.equal(true);
     expect(summary!.rows.some((r) => r.delta.startsWith('+'))).to.equal(true);
     expect(summary!.rows.some((r) => r.delta.startsWith('-'))).to.equal(true);
+    // F-Result fix：实机路径须透传胡牌牌面与番型行（会话层，非 UI 自造）
+    expect(summary!.winningTiles, '须有胡牌牌面').to.be.an('array').that.is.not.empty;
+    expect(summary!.fanLines, '须有番型行').to.be.an('array').that.is.not.empty;
+    expect(summary!.fanLines![0]).to.include.keys('name', 'mul');
 
     for (const row of summary!.rows) {
       const seat = snap.seats.find((s) => s.name === row.player);
@@ -96,6 +100,9 @@ describe('分数结算（API 胡牌后座位分不得全 0）', function () {
     const snap = session.getTableSnapshot();
     expect(snap.phase).to.equal('ended');
     expect(snap.resultSummary?.type).to.equal('tsumo');
+    expect(snap.resultSummary?.winningTiles, '自摸须有胡牌牌面').to.be.an('array').that.is.not.empty;
+    expect(snap.resultSummary?.fanLines, '自摸须有番型行').to.be.an('array').that.is.not.empty;
+    expect(snap.resultSummary?.winningTile, '自摸应有进张').to.be.a('string').that.is.not.empty;
     const deltas = (snap.resultSummary?.rows || []).map((r) => Number(r.delta));
     expect(deltas.some((d) => d !== 0)).to.equal(true);
     expect(deltas.reduce((a, b) => a + b, 0)).to.equal(0);

@@ -41,9 +41,10 @@ export function createMajiangApiApp(
 
   app.post('/games', (req: Request, res: Response) => {
     const id = randomUUID();
+    const body = (req.body || {}) as { fixture?: unknown; enableGhost?: unknown };
     let fixture;
     try {
-      fixture = parseMeldFixture((req.body || {}).fixture);
+      fixture = parseMeldFixture(body.fixture);
     } catch (err) {
       if (err instanceof SessionActionError) {
         res.status(400).json({ error: err.message });
@@ -51,12 +52,14 @@ export function createMajiangApiApp(
       }
       throw err;
     }
-    const session = GameSession.create({ mode: 'api', gameId: id, fixture });
+    const enableGhost = body.enableGhost === true;
+    const session = GameSession.create({ mode: 'api', gameId: id, fixture, enableGhost });
     session.start();
     store.set(id, session);
     res.status(201).json({
       id,
       snapshot: session.getTableSnapshot(),
+      enableGhost: session.game.enableGhost,
       ...(fixture ? { fixture } : {}),
     });
   });

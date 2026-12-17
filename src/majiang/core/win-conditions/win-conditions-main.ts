@@ -1,6 +1,7 @@
 import { Tile } from '../tile';
 import { TileSet, HuType } from '../rule-types';
 import { Player } from '../player';
+import { GhostIdentity } from '../ghost';
 import { WinConditionRegistry } from './win-condition-detector';
 import { debugLog } from '../../tools/logger';
 
@@ -248,7 +249,9 @@ export class WinConditions {
       isRobbingKong?: boolean
     } = {},
     extraOptions: {
-      flowers?: Tile[]
+      flowers?: Tile[];
+      /** 本局鬼身份；有值时平胡走鬼代用（禁止复用 flowerTiles） */
+      ghost?: GhostIdentity | null;
     } = {},
     excludeDetectors: Function[] = []
   ): {
@@ -502,9 +505,9 @@ export class WinConditions {
     if (gameState.isAfterKong) {
       additionalScores.push({ name: '杠上开花', score: 4 });
     }
-    // 抢杠和加分
+    // 抢杠胡加分
     if (gameState.isRobbingKong) {
-      additionalScores.push({ name: '抢杠和', score: 4 });
+      additionalScores.push({ name: '抢杠胡', score: 4 });
     }
     // 海底捞月或妙手回春加分
     if (gameState.isLastTile) {

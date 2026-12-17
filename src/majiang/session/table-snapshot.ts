@@ -1,7 +1,10 @@
 import { Game, GameState } from '../core/game';
+import { GhostIdentity } from '../core/ghost';
 import { Player, PlayerState } from '../core/player';
+import { ROBBING_KONG_PRODUCT_LABEL } from '../core/robbing-kong';
 import { RuleEngine } from '../core/rule-engine';
 import { PlayerAction } from '../core/rule-types';
+import { Tile } from '../core/tile';
 
 /** 与 web-ui-prototype view-model-adapter 对齐的桌面阶段 */
 export type TablePhase =
@@ -39,11 +42,23 @@ export interface TableResultSummaryRow {
   reason: string;
 }
 
+export interface TableResultFanLine {
+  name: string;
+  mul: string;
+}
+
 export interface TableResultSummary {
   type: string;
   title: string;
   reason: string;
   rows: TableResultSummaryRow[];
+  /** 胡牌牌面（手牌+副露）；流局/中止省略 */
+  winningTiles?: string[];
+  /** 进张/自摸张 */
+  winningTile?: string | null;
+  /** 权威番型行（会话透传，UI 不重算） */
+  fanLines?: TableResultFanLine[];
+  isRobbingKong?: boolean;
 }
 
 export interface TableSnapshot {
@@ -52,6 +67,14 @@ export interface TableSnapshot {
   currentPlayerId: string;
   /** 视角座位（api 模式为人类座位） */
   selfSeatId: 'east' | 'south' | 'west' | 'north';
+  /** 本局是否鬼牌局（来自 core.enableGhost，UI 只读） */
+  enableGhost: boolean;
+  /** 本局鬼牌面文字；无鬼局为 null（UI 只展示，不自算） */
+  ghostTileLabel: string | null;
+  /** 翻开的指示牌文字；无鬼局为 null */
+  ghostIndicatorLabel: string | null;
+  /** 当前响应是否抢杠胡（来自 pendingAction，UI 只改文案） */
+  isRobbingKong: boolean;
   wallCount: number;
   roundInfo: string;
   turnHint: string;
@@ -83,6 +106,12 @@ export interface BuildTableSnapshotOptions {
   selfSeatId?: 'east' | 'south' | 'west' | 'north';
   /** 胡牌形态提示（自摸/荣和）；缺省时有赢家则按 tsumo */
   resultTypeHint?: 'tsumo' | 'ron';
+  /** 胡时/结算写入的展示字段；禁止 UI 自造番型 */
+  winPresentation?: {
+    winningTile?: string | null;
+    isRobbingKong?: boolean;
+    fanLines?: TableResultFanLine[];
+  };
 }
 
 function formatScoreDelta(delta: number): string {
@@ -100,6 +129,12 @@ const ACTION_META: Record<string, { id: string; label: string }> = {
   [PlayerAction.GANG]: { id: 'gang', label: '杠' },
   [PlayerAction.CHI]: { id: 'chi', label: '吃' },
 };
+
+/** GhostIdentity → 与手牌/牌河相同的 toString 口径 */
+function ghostIdentityLabel(ghost: GhostIdentity | null): string | null {
+  if (!ghost) return null;
+  return new Tile(ghost.type, ghost.value, -1).toString();
+}
 
 export function mapGameStateToPhase(state: GameState): TablePhase {
   switch (state) {
@@ -149,7 +184,7 @@ function mapEngineActions(game: Game, phase: TablePhase): TableActionView[] {
   // 出牌义务 / 自摸胡：Game.getAvailableActions 在 PLAYING 恒为空，须走 RuleEngine
   const current = game.getCurrentPlayer();
   if (phase === 'player_turn' && current) {
-    for (const action of RuleEngine.getAvailableActions(current, null)) {
+    for (const action of RuleEngine.getAvailableActions(current, null, game.ghostTile)) {
       pushActionView(actions, seen, action, `引擎允许：${ACTION_META[action]?.label ?? action}`);
     }
     if (current.needsToDiscard() && !seen.has('discard')) {
@@ -195,10 +230,20 @@ function buildDiscardRiver(
   return river;
 }
 
+/** 赢家牌面：副露 + 手牌（引擎权威牌面，不自造） */
+function buildWinningTileLabels(winner: Player): string[] {
+  const melds = (winner.revealedSets || []).flatMap((set) =>
+    (set.tiles || []).map((t) => t.toString())
+  );
+  const hand = (winner.handTiles || []).map((t) => t.toString());
+  return melds.concat(hand);
+}
+
 function buildResultSummary(
   game: Game,
   phase: TablePhase,
-  resultTypeHint?: 'tsumo' | 'ron'
+  resultTypeHint?: 'tsumo' | 'ron',
+  winPresentation?: BuildTableSnapshotOptions['winPresentation']
 ): TableResultSummary | null {
   if (phase !== 'ended') return null;
 
@@ -214,19 +259,37 @@ function buildResultSummary(
 
   if (winner) {
     const type = resultTypeHint === 'ron' ? 'ron' : 'tsumo';
+    const isRob =
+      winPresentation?.isRobbingKong === true ||
+      false;
     if (type === 'ron') {
       // Web 结算条用 role===点炮方 显示放炮人；负 delta 即点炮支付方
       const discarder = rows.find((r) => String(r.delta).startsWith('-'));
       if (discarder) {
         discarder.role = '点炮方';
-        discarder.reason = '放炮支付';
+        discarder.reason = isRob ? '被抢杠支付' : '放炮支付';
       }
     }
+    const winningTiles = buildWinningTileLabels(winner);
+    const winningTile =
+      (winPresentation && winPresentation.winningTile) ||
+      (type === 'tsumo' && winner.lastDrawnTile
+        ? winner.lastDrawnTile.toString()
+        : null);
+    const fanLines = Array.isArray(winPresentation?.fanLines)
+      ? winPresentation!.fanLines!.slice()
+      : [];
     return {
       type,
-      title: '胡牌',
-      reason: `${winner.name} 本局胡牌`,
+      title: isRob ? '抢杠胡' : '胡牌',
+      reason: isRob
+        ? `${winner.name} 抢杠胡`
+        : `${winner.name} 本局胡牌`,
       rows,
+      winningTiles,
+      winningTile,
+      fanLines,
+      isRobbingKong: isRob,
     };
   }
 
@@ -235,6 +298,7 @@ function buildResultSummary(
     title: '流局',
     reason: '本局流局或未记录胡牌方',
     rows,
+    fanLines: [],
   };
 }
 
@@ -260,6 +324,7 @@ export function buildTableSnapshotFromGame(
   const availableActions = mapEngineActions(game, phase);
   const lastTile = game.getLastDiscardedTile();
   const pending = game.pendingAction;
+  const isRobbingKong = Boolean(pending?.isRobbingKong);
   // 吃法明细只透传 core 计算结果，会话/界面不自造判定
   if (phase === 'response_window' && pending?.tile && selfPlayer) {
     const chiAction = availableActions.find((a) => a.id === 'chi' && a.available);
@@ -272,13 +337,27 @@ export function buildTableSnapshotFromGame(
       }
     }
   }
+  if (isRobbingKong) {
+    const huAction = availableActions.find((a) => a.id === 'hu' && a.available);
+    if (huAction) {
+      huAction.label = ROBBING_KONG_PRODUCT_LABEL;
+      huAction.reasonText = '引擎：可抢杠胡';
+    }
+  }
+  const wallCount = game.getRemainingTiles();
   const turnHint =
     phase === 'ended'
-      ? '本局已结束'
+      ? game.getAllPlayers().some((p) => p.winCount > 0 || p.state === PlayerState.WON)
+        ? '本局已结束'
+        : '流局：无人胡牌'
       : phase === 'response_window'
-        ? '可响应：选择胡/碰/杠或过'
+        ? isRobbingKong
+          ? '可响应：抢杠胡或过'
+          : '可响应：选择胡/碰/杠或过'
         : phase === 'player_turn'
-          ? '轮到你出牌：先选手牌再点出牌'
+          ? wallCount === 0
+            ? '牌山已空：打完手中牌后将流局'
+            : '轮到你出牌：先选手牌再点出牌'
           : '等待状态更新';
 
   return {
@@ -286,7 +365,12 @@ export function buildTableSnapshotFromGame(
     phase,
     currentPlayerId,
     selfSeatId,
-    wallCount: game.getRemainingTiles(),
+    enableGhost: Boolean(game.enableGhost),
+    ghostTileLabel: game.enableGhost ? ghostIdentityLabel(game.ghostTile) : null,
+    ghostIndicatorLabel:
+      game.enableGhost && game.ghostIndicator ? game.ghostIndicator.toString() : null,
+    isRobbingKong,
+    wallCount,
     roundInfo: `风圈${game.windRound}`,
     turnHint,
     seats,
@@ -298,7 +382,12 @@ export function buildTableSnapshotFromGame(
     })(),
     discardRiver: buildDiscardRiver(players),
     availableActions,
-    resultSummary: buildResultSummary(game, phase, options.resultTypeHint),
+    resultSummary: buildResultSummary(
+      game,
+      phase,
+      options.resultTypeHint,
+      options.winPresentation
+    ),
     latestEvent: {
       actor: pending ? seatIdAt(pending.fromPlayerId) : '系统',
       verb: lastTile ? '打出' : '等待',

@@ -33,15 +33,18 @@
     };
   }
 
-  async function apiGameCreationHandler() {
+  async function apiGameCreationHandler(ctx) {
     // 可选 ?fixture=peng-ready|chi-ready|hu-ready|pass-ready|...：测试夹具；默认不传
-    var body;
+    // enableGhost 来自大厅入口；服务端 applyTuidaohuRules，UI 不自算鬼规则
+    var body = {
+      enableGhost: !!(ctx && ctx.lobby && ctx.lobby.enableGhost),
+    };
     try {
       var q = new URLSearchParams(global.location.search || "");
       var fixture = q.get("fixture");
-      if (fixture) body = { fixture: fixture };
+      if (fixture) body.fixture = fixture;
     } catch (_err) {
-      body = undefined;
+      /* keep enableGhost only */
     }
     const result = await requestJson("POST", "/games", body);
     if (!result.ok || !result.json || !result.json.id || !result.json.snapshot) {

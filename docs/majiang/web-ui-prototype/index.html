@@ -21,44 +21,87 @@
 
     <section id="lobbyPage" class="page lobby-page">
       <div class="lobby-felt" aria-hidden="true"></div>
-      <header class="lobby-brand">
-        <h1 class="lobby-brand-title">广东麻将</h1>
-      </header>
-      <div class="lobby-hero">
-        <p class="lobby-tagline">一局见真章</p>
-        <button id="startGameBtn" type="button" class="primary-btn lobby-cta">开始对局</button>
-        <div id="lobbyError" class="lobby-error hidden" role="alert">
-          <span id="lobbyErrorText"></span>
-          <button type="button" id="lobbyErrorRetry" class="lobby-error-go hidden">重试</button>
+      <div class="lobby-stage">
+        <header class="lobby-brand brand-row">
+          <div>
+            <h1 class="lobby-brand-title">广东麻将</h1>
+            <p class="lobby-tagline">推倒胡 · 本机人机</p>
+          </div>
+          <div id="sessionChip" class="lobby-session hidden" aria-live="polite">
+            本会话 <strong id="sessionGames">0</strong> 局 · 累计
+            <strong id="sessionScore">0</strong>
+          </div>
+        </header>
+
+        <div class="lobby-main">
+          <div class="lobby-desk-hero" aria-hidden="true"></div>
+          <div class="lobby-modes-wrap">
+            <section class="lobby-modes" aria-label="开局入口">
+              <button
+                type="button"
+                class="lobby-mode primary selected"
+                id="modeGhost"
+                data-enable-ghost="true"
+                aria-pressed="true"
+              >
+                <span class="lobby-mode-ribbon">主推</span>
+                <h2>推倒胡 · 鬼牌局</h2>
+                <p class="lobby-mode-blurb">开局翻指示牌，下一序数为鬼。鬼可代用，不可被碰杠。</p>
+                <div class="lobby-mode-chips" id="chipsGhost" aria-hidden="false">
+                  <span>翻鬼</span><span>抢杠胡</span><span>不能吃</span>
+                </div>
+              </button>
+              <button
+                type="button"
+                class="lobby-mode secondary"
+                id="modePlain"
+                data-enable-ghost="false"
+                aria-pressed="false"
+              >
+                <h2>推倒胡 · 无鬼局</h2>
+                <p class="lobby-mode-blurb">不翻鬼。其余规则相同，积分进同一会话累计池。</p>
+                <div class="lobby-mode-chips" id="chipsPlain" aria-hidden="true">
+                  <span>无鬼</span><span>抢杠胡</span><span>不能吃</span>
+                </div>
+              </button>
+            </section>
+
+            <div class="lobby-side-fold">
+              <details class="lobby-panel more-panel">
+                <summary>规则与其它</summary>
+                <p id="ruleLine">鬼牌局：翻指示牌下一序数为鬼；可抢补杠；无花牌。</p>
+                <p id="recentGamesEmpty">还没有最近对局，开始一局后会在这里显示</p>
+                <ul id="recentGamesList" class="hidden"></ul>
+                <p id="lobbyFriendsPlaceholder" class="lobby-unwired" data-feature-id="F-07">
+                  好友房：<em class="lobby-unwired-em">未接入</em>（F-07）
+                </p>
+                <button type="button" class="lobby-linkish" id="clearSessionBtn" data-feature-id="F-09">
+                  清空本会话累计 · 未接入
+                </button>
+                <details id="lobbyDiagDetails" class="lobby-secondary lobby-diagnostics">
+                  <summary>诊断</summary>
+                  <button id="lobbyDiagBtn" type="button" class="ghost-btn">查看状态快照</button>
+                  <pre id="lobbyDiagOutput" class="diagnostics-output hidden">等待诊断操作...</pre>
+                </details>
+              </details>
+            </div>
+          </div>
         </div>
+
+        <footer class="lobby-footer">
+          <div>
+            <div id="lobbyStatus" class="lobby-status" role="status"></div>
+            <div id="lobbyError" class="lobby-error hidden" role="alert">
+              <span id="lobbyErrorText"></span>
+              <button type="button" id="lobbyErrorRetry" class="lobby-error-go hidden">重试</button>
+            </div>
+          </div>
+          <div class="lobby-cta-wrap">
+            <div class="lobby-cta-sub" id="ctaSub">当前：推倒胡 · 鬼牌局</div>
+            <button id="startGameBtn" type="button" class="primary-btn lobby-cta">快速开局</button>
+          </div>
+        </footer>
       </div>
-      <ul class="lobby-config-chips" aria-label="固定配置摘要（本版不可改）">
-        <li class="lobby-chip">玩家 <span id="cfgPlayers"></span></li>
-        <li class="lobby-chip">AI <span id="cfgAiType"></span></li>
-        <li class="lobby-chip"><span id="cfgRuleSet"></span></li>
-        <li class="lobby-chip">起始分 <span id="cfgBaseScore"></span></li>
-      </ul>
-      <footer class="lobby-drawer">
-        <div class="lobby-drawer-col">
-          <h2 class="lobby-drawer-heading">▾ 最近对局</h2>
-          <p id="recentGamesEmpty">还没有最近对局，开始一局后会在这里显示</p>
-          <ul id="recentGamesList" class="hidden"></ul>
-        </div>
-        <div class="lobby-drawer-col">
-          <h2 class="lobby-drawer-heading">▾ 更多（P1 占位）</h2>
-          <p id="lobbyFriendsPlaceholder" class="lobby-unwired" data-feature-id="F-06">
-            好友房：<em class="lobby-unwired-em">未接入</em>（F-06）
-          </p>
-        </div>
-        <div class="lobby-drawer-aside">
-          <p class="lobby-diag-hint">诊断次要 · 不抢主 CTA</p>
-          <details id="lobbyDiagDetails" class="lobby-secondary lobby-diagnostics">
-            <summary>诊断</summary>
-            <button id="lobbyDiagBtn" type="button" class="ghost-btn">查看状态快照</button>
-            <pre id="lobbyDiagOutput" class="diagnostics-output hidden">等待诊断操作...</pre>
-          </details>
-        </div>
-      </footer>
     </section>
 
     <section id="tablePage" class="page table-page hidden" aria-busy="false">
@@ -133,6 +176,10 @@
               <div class="score-core">
                 <div class="score-round">东风局</div>
                 <div class="score-wall"><span class="score-wall-label">余牌</span><span id="scoreCoreWall">36</span></div>
+                <span id="ghostPill" class="ghost-pill hidden" aria-label="本局鬼">
+                  <span class="ghost-pill-text">本局鬼</span>
+                  <span id="ghostPillTile" class="ghost-pill-tile" aria-hidden="true"></span>
+                </span>
               </div>
             </div>
             <div class="latest-action-wrap center-detail-drawer table-aux">
@@ -239,6 +286,7 @@
           <button type="button" class="action-btn action-seal action-confirm-cancel" data-action-id="cancel" data-phase-scope="turn" hidden>取消</button>
           <button id="openResult" type="button" class="action-btn action-seal action-secondary action-btn-aux">查看结算</button>
         </section>
+        <p id="responseConventionNote" class="response-convention-note hidden" role="note">响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验</p>
 
         <section class="hand-panel">
           <div class="hand-head"><span>你的手牌</span><span id="actionReason" class="action-reason"></span></div>
@@ -279,16 +327,36 @@
 
     <div id="resultModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="结算结果">
       <div class="modal-content result-modal-panel" tabindex="-1">
+        <!-- 单列信息链：谁赢 → 英雄分 → 牌面 → 番型/四家分 → 会话累计 → 再来主/回大厅次 -->
+        <header class="result-top">
+          <div class="result-top-text">
+            <p id="resultHeadline" class="result-headline">胡牌</p>
+            <p id="resultModeLine" class="result-mode-line">推倒胡 · 鬼牌局</p>
+          </div>
+          <div class="result-top-badges">
+            <span id="resultModeBadge" class="result-mode-badge">鬼牌局</span>
+            <span id="resultGameIndex" class="result-mode-badge result-game-index">第 1 局</span>
+          </div>
+        </header>
         <div id="resultHero" class="result-hero">
           <span id="resultTypeBadge" class="result-type-badge">自摸</span>
-          <p id="resultHeadline" class="result-headline">胡牌</p>
+          <p id="resultHeroScore" class="result-hero-score">+0</p>
           <p id="resultSubline" class="result-subline">赢家：你 · 支付方：其余三家</p>
+          <div id="resultMiddle" class="result-middle">
+            <div id="resultWinningTiles" class="result-winning-tiles" hidden aria-label="胡牌牌面"></div>
+            <p id="resultStatusBar" class="result-status-bar" hidden></p>
+          </div>
         </div>
-        <div id="resultMiddle" class="result-middle">
-          <div id="resultWinningTiles" class="result-winning-tiles" hidden aria-label="胡牌牌面"></div>
-          <p id="resultStatusBar" class="result-status-bar" hidden></p>
+        <section id="resultDetailPanel" class="result-detail-panel" aria-label="番型与本局分">
+          <h2 class="result-panel-title">番型明细</h2>
+          <ul id="resultFanList" class="result-fan-list" aria-label="番型"></ul>
+          <h2 class="result-panel-title">四家本局分</h2>
+          <div id="resultScoreCards" class="result-score-cards" aria-label="四家分数"></div>
+        </section>
+        <div id="resultSessionBar" class="result-session-bar" aria-live="polite">
+          <div id="resultSessionMeta">会话累计（关页清零）· 共 <strong id="resultSessionGames">0</strong> 局</div>
+          <div id="resultSessionTotals">—</div>
         </div>
-        <div id="resultScoreCards" class="result-score-cards" aria-label="四家分数"></div>
         <div id="resultTableWrap" class="sr-only">
           <h2 id="resultTitle">分数变化与角色</h2>
           <p id="resultReason"></p>
@@ -301,7 +369,7 @@
         <div class="modal-actions result-modal-actions">
           <button id="restartBtn" type="button" class="action-btn result-restart">再来一局</button>
           <div class="result-secondary-actions">
-            <button id="backLobbyBtn" type="button" class="action-btn action-secondary">回到大厅</button>
+            <button id="backLobbyBtn" type="button" class="action-btn action-secondary">回大厅</button>
             <button id="openReplay" type="button" class="action-btn action-secondary">查看复盘</button>
             <button id="closeResult" type="button" class="action-btn action-secondary">关闭</button>
           </div>

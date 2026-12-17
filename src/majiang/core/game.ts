@@ -6,6 +6,8 @@ import { RuleEngine } from '../core/rule-engine';
 import { displayManager } from '../ui/display-manager';
 import { AIPlayer } from '../strategy/agents/ai-player';
 import { HumanPlayer } from '../ui/human-player';
+import { GhostIdentity, computeGhostFromIndicator } from '../core/ghost';
+import { TuidaohuRuleOptions } from '../core/tuidaohu-non-goals';
 
 // 游戏状态
 export enum GameState {
@@ -23,6 +25,8 @@ export interface PendingAction {
   allowedActions: PlayerAction[];
   waitingPlayers: number[];
   timeoutId?: NodeJS.Timeout;
+  /** 抢杠胡响应窗：UI 文案「抢杠胡」；会话层置位，UI 不自算 */
+  isRobbingKong?: boolean;
 }
 
 // 游戏类 - 只负责游戏状态管理和核心逻辑
@@ -37,6 +41,18 @@ export class Game {
   public drawCount: number = 0;
   public lastDrawCount: number = 0;
 
+  /** 是否鬼牌局（默认关，避免影响既有无鬼流程） */
+  public enableGhost: boolean = false;
+  /**
+   * 是否启用错误「字牌当花」补花（风/箭 → flowerTiles）。
+   * 推倒胡一期默认关；真花牌另开开关，与 enableGhost 正交。
+   */
+  public enableHonorAsFlower: boolean = false;
+  /** 翻开的指示牌（仅 enableGhost 时有值） */
+  public ghostIndicator: Tile | null = null;
+  /** 本局鬼身份（仅 enableGhost 时有值；禁止写入 flowerTiles） */
+  public ghostTile: GhostIdentity | null = null;
+
   private tileManager: TileManager;
   private players: Player[] = [];
 
@@ -44,6 +60,46 @@ export class Game {
     // 使用 TileManager 的单例实例
     this.tileManager = TileManager.getInstance();
     this.players = players || [];
+  }
+
+  public setEnableGhost(enabled: boolean): void {
+    this.enableGhost = enabled;
+    if (!enabled) {
+      this.clearGhostState();
+    }
+  }
+
+  public setEnableHonorAsFlower(enabled: boolean): void {
+    this.enableHonorAsFlower = enabled;
+  }
+
+  /** 应用推倒胡入口规则（两入口均关闭字牌当花） */
+  public applyTuidaohuRules(opts: TuidaohuRuleOptions): void {
+    this.setEnableGhost(opts.enableGhost);
+    this.setEnableHonorAsFlower(opts.enableHonorAsFlower);
+  }
+
+  public clearGhostState(): void {
+    this.ghostIndicator = null;
+    this.ghostTile = null;
+  }
+
+  /**
+   * 发牌结束后、第一手前：按 enableGhost 翻指示牌并计算鬼。
+   * enableGhost=false 时清空鬼状态且不从牌山取牌。
+   */
+  public flipGhostAfterDeal(): void {
+    if (!this.enableGhost) {
+      this.clearGhostState();
+      return;
+    }
+    const indicator = this.tileManager.drawTile();
+    if (!indicator) {
+      this.clearGhostState();
+      return;
+    }
+    this.ghostIndicator = indicator;
+    this.ghostTile = computeGhostFromIndicator(indicator);
   }
 
   /**
@@ -190,18 +246,18 @@ export class Game {
         actions.push(PlayerAction.CHI);
       }
       
-      // 检查是否可以碰
-      if (RuleEngine.canPeng(currentPlayer, this.lastDiscardedTile)) {
+      // 检查是否可以碰（鬼不可作目标）
+      if (RuleEngine.canPeng(currentPlayer, this.lastDiscardedTile, this.ghostTile)) {
         actions.push(PlayerAction.PENG);
       }
       
-      // 检查是否可以杠
-      if (RuleEngine.canGang(currentPlayer, this.lastDiscardedTile)) {
+      // 检查是否可以杠（鬼不可作明杠目标）
+      if (RuleEngine.canGang(currentPlayer, this.lastDiscardedTile, { ghost: this.ghostTile })) {
         actions.push(PlayerAction.GANG);
       }
       
-      // 检查是否可以胡
-      if (RuleEngine.canHu(currentPlayer, this.lastDiscardedTile)) {
+      // 检查是否可以胡（鬼可代用）
+      if (RuleEngine.canHu(currentPlayer, this.lastDiscardedTile, {}, { ghost: this.ghostTile })) {
         actions.push(PlayerAction.HU);
       }
       
@@ -221,6 +277,7 @@ export class Game {
     this.pendingAction = null;
     this.drawCount = 0;
     this.lastDrawCount = 0;
+    this.clearGhostState();
     
     // 重置牌管理器
     this.tileManager.reset();

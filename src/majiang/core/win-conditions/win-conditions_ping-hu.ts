@@ -1,6 +1,7 @@
 import { Tile, TileType } from '../tile';
 import { TileSet, HuType } from '../rule-types';
 import { Player } from '../player';
+import { GhostIdentity, canFormStandardHandWithGhost } from '../ghost';
 import { BaseWinConditionDetector, WinConditionRegistry } from './win-condition-detector';
 
 /**
@@ -24,7 +25,8 @@ export class PingHuDetector extends BaseWinConditionDetector {
       isRobbingKong?: boolean
     },
     extraOptions?: {
-      flowers?: Tile[]
+      flowers?: Tile[];
+      ghost?: GhostIdentity | null;
     }
   ): boolean {
     // 如果手牌和明牌都为空，则不能和牌
@@ -84,6 +86,12 @@ export class PingHuDetector extends BaseWinConditionDetector {
       if (count > 4) {
         return false;
       }
+    }
+
+    // 鬼牌局：鬼可代用凑面子/将（独立于 flowerTiles）
+    const ghost = extraOptions?.ghost ?? null;
+    if (ghost) {
+      return canFormStandardHandWithGhost(handTiles, remainingSetsNeeded, ghost);
     }
 
     // 按类型和点数排序手牌

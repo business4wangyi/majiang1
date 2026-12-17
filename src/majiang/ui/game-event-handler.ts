@@ -12,6 +12,7 @@ import { AIPlayer } from '../strategy/agents/ai-player';
 import { DEBUG_MODE, AUTO_PLAY_MODE } from '../config/runtime-state';
 import { AUTO_PLAY_ROUNDS } from '../config/config';
 import { ScoreCalculator } from '../core/score-calculator';
+import { resolveRobKongOutcome } from '../core/robbing-kong';
 import { runAutoGameLoop, runInteractiveGameLoop } from '../ui/gameLoop';
 
 /**
@@ -36,6 +37,11 @@ export class GameEventHandler {
   private lastLoserIndex: number = -1; // 记录点炮者索引（荣和时）
   /** 胡牌当时算出的分，结算时作兜底（避免终局再判 canHu 失败得 0） */
   private lastWinScore: number = 0;
+  /** 胡进张牌面（荣和为点炮张；自摸为 lastDrawn）；供结算摘要透传，不在 UI 自造 */
+  private lastWinningTileLabel: string | null = null;
+  private lastWinIsRobbingKong = false;
+  /** 结算权威番型行（来自 WinConditions.calculateScore / 胡时 RuleEngine 明细） */
+  private lastWinFanLines: Array<{ name: string; mul: string }> = [];
   private roundSettled = false;
 
   /** 汇总桌上各家已弃牌（clone），供 AI 现物危险度评估；窄 API，不暴露整局 Game */
@@ -113,6 +119,9 @@ export class GameEventHandler {
     this.lastWinScore = 0;
     this.lastWinBySelfDrawn = false;
     this.lastLoserIndex = -1;
+    this.lastWinningTileLabel = null;
+    this.lastWinIsRobbingKong = false;
+    this.lastWinFanLines = [];
     for (const player of this.game.getAllPlayers()) {
       player.state = PlayerState.WAITING;
       player.handTiles = [];
@@ -136,6 +145,9 @@ export class GameEventHandler {
     
     displayManager.print("开始发牌...");
     this.dealInitialTiles();
+
+    // 发完牌、第一手前：按 enableGhost 翻指示牌定鬼（独立于 flowerTiles）
+    this.game.flipGhostAfterDeal();
     
     // 设置第一个玩家为当前玩家，并设置状态为ACTING
     this.game.setCurrentPlayerIndex(0);
@@ -318,7 +330,7 @@ export class GameEventHandler {
     // 摸牌后，检查当前玩家是否可以自摸胡牌
     debugLog(`玩家 ${currentPlayer.name} 摸到了 ${drawnTile.toString()}`);
     // 新增调试：每次摸牌后输出canHu判定
-    const huResult = RuleEngine.getHuDetails(currentPlayer, null, { isDrawn: true, isLastTile: this.tileManager.getRemainingTiles() === 0 });
+    const huResult = RuleEngine.getHuDetails(currentPlayer, null, { isDrawn: true, isLastTile: this.tileManager.getRemainingTiles() === 0 }, { ghost: this.game.ghostTile });
     debugLog(`[调试] ${currentPlayer.name} 摸牌后canHu: ${huResult.canHu}, huType: ${huResult.huType}, desc: ${huResult.description}`);
     if (huResult.canHu) {
       // 统一走 handlePlayerHu：写入 lastWinScore / lastWinBySelfDrawn，避免误标点炮且漏结算
@@ -494,7 +506,7 @@ export class GameEventHandler {
    * @returns 是否胡牌
    */
   private checkHu(player: Player, tile: Tile | null = null): boolean {
-    const result = RuleEngine.getHuDetails(player, tile);
+    const result = RuleEngine.getHuDetails(player, tile, {}, { ghost: this.game.ghostTile });
     if (result.canHu) {
       this.handlePlayerHu(player, tile);
     }
@@ -550,8 +562,8 @@ export class GameEventHandler {
    * @returns 是否成功碰牌
    */
   public async handlePeng(player: Player, tile: Tile): Promise<boolean> {
-    // 使用 RuleEngine 检查是否可以碰
-    if (!RuleEngine.canPeng(player, tile)) {
+    // 使用 RuleEngine 检查是否可以碰（鬼不可作目标）
+    if (!RuleEngine.canPeng(player, tile, this.game.ghostTile)) {
       displayManager.printError(`${player.name} 没有足够的牌进行碰牌`);
       return false;
     }
@@ -590,10 +602,11 @@ export class GameEventHandler {
    * @returns 是否成功杠牌
    */
   public async handleGang(player: Player, tile: Tile | null = null): Promise<boolean> {
-    // 准备游戏状态信息
+    // 准备游戏状态信息（含鬼：目标为鬼时不可明杠）
     const gameState = {
       currentPlayer: this.game.getCurrentPlayer(),
-      allPlayers: this.game.getAllPlayers()
+      allPlayers: this.game.getAllPlayers(),
+      ghost: this.game.ghostTile
     };
     
     // 使用 RuleEngine 检查是否可以杠
@@ -726,7 +739,7 @@ export class GameEventHandler {
       this.drawTileForPlayer(player, { notify: true });
 
       // 检查是否可以胡牌
-      const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true });
+      const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true }, { ghost: this.game.ghostTile });
       if (huResult.canHu) {
         displayManager.printSuccess(`${player.name} 暗杠后胡牌！类型：${huResult.description}`);
         this.handlePlayerHu(player, null);
@@ -757,7 +770,7 @@ export class GameEventHandler {
     const drawnTile = this.drawTileForPlayer(player, { notify: true });
     
     // 检查是否可以胡牌，并指定游戏状态为杠上开花
-    const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true });
+    const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true }, { ghost: this.game.ghostTile });
     if (huResult.canHu) {
       displayManager.printSuccess(`${player.name} 杠上开花胡牌！类型：${huResult.description}`);
       this.handlePlayerHu(player, null);
@@ -912,76 +925,108 @@ export class GameEventHandler {
   }
 
   /**
-   * 处理玩家补杠
-   * @param player 要补杠的玩家
-   * @returns 是否成功补杠
+   * 处理玩家补杠。
+   * 若有人可抢杠胡：默认只开响应窗（isRobbingKong），不自动胡、不落地补杠；
+   * 选「过」后由会话以 commitDespiteRobbers 再调本方法落地补杠。
    */
-  public async handleBuGang(player: Player): Promise<boolean> {
-    // 补杠使用 player.gang(null) 方法
-    if (player.gang(null)) {
-      displayManager.printSuccess(`${player.name} 补杠了一组牌`);
+  public async handleBuGang(
+    player: Player,
+    options: { commitDespiteRobbers?: boolean } = {}
+  ): Promise<boolean> {
+    const bu = RuleEngine.checkBuGang(player);
+    if (!bu.canGang || !bu.tiles || bu.tiles.length < 4) {
+      return false;
+    }
+    const kongTile = bu.tiles[bu.tiles.length - 1];
+    const allPlayers = this.game.getAllPlayers();
 
-      // 设置该玩家为当前玩家
-      const playerIndex = this.game.getAllPlayers().findIndex(p => p.id === player.id);
-      if (playerIndex !== -1) {
-
-        this.game.setCurrentPlayerIndex(playerIndex);
-        
-        // 更新玩家状态
-        this.updatePlayerState(playerIndex)
-      }
-
-      // 如果牌山为空，直接返回成功，但仍需出牌
-      if (this.tileManager.getRemainingTiles() === 0) {
-        displayManager.printWarning(`牌山已空，无法摸牌进行杠上开花`);
-        
-        // 要求玩家出牌
-        await this.requirePlayerToDiscard(player, "杠");
-        
+    if (!options.commitDespiteRobbers) {
+      const robbers = allPlayers.filter(
+        (p) =>
+          p !== player &&
+          RuleEngine.checkQiangGang(p, kongTile, player, this.game.ghostTile).canGang
+      );
+      if (robbers.length > 0) {
+        const waitingPlayers = robbers
+          .map((r) => allPlayers.findIndex((p) => p.id === r.id))
+          .filter((i) => i >= 0);
+        this.game.setCurrentPlayerIndex(allPlayers.findIndex((p) => p.id === player.id));
+        this.game.setLastDiscardedTile(kongTile);
+        this.game.setState(GameState.WAITING_ACTION);
+        this.game.setPendingAction({
+          tile: kongTile,
+          fromPlayerId: player.id,
+          allowedActions: [PlayerAction.HU, PlayerAction.PASS],
+          waitingPlayers,
+          isRobbingKong: true,
+        });
+        displayManager.printWarning(
+          `${player.name} 补杠可被抢，等待抢杠胡响应（仅胡/过）`
+        );
         return true;
       }
-      
-      // 补杠成功后，应该摸牌
-      this.drawTileForPlayer(player, { notify: true });
-      
-      // 检查是否可以胡牌
-      const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true });
-      if (huResult.canHu) {
-        displayManager.printSuccess(`${player.name} 补杠后胡牌！类型：${huResult.description}`);
-        this.handlePlayerHu(player, null);
-        return true;
-      }
-      
-      // 补杠后需要出牌
-      await this.requirePlayerToDiscard(player, "补杠");
-      
+    }
+
+    if (!player.gang(null)) {
+      return false;
+    }
+    displayManager.printSuccess(`${player.name} 补杠了一组牌`);
+
+    const playerIndex = allPlayers.findIndex((p) => p.id === player.id);
+    if (playerIndex !== -1) {
+      this.game.setCurrentPlayerIndex(playerIndex);
+      this.updatePlayerState(playerIndex);
+    }
+
+    if (this.tileManager.getRemainingTiles() === 0) {
+      displayManager.printWarning(`牌山已空，无法摸牌进行杠上开花`);
+      await this.requirePlayerToDiscard(player, "杠");
       return true;
     }
-    return false;
+
+    this.drawTileForPlayer(player, { notify: true });
+
+    const huResult = RuleEngine.getHuDetails(
+      player,
+      null,
+      { isDrawn: true, isAfterKong: true },
+      { ghost: this.game.ghostTile }
+    );
+    if (huResult.canHu) {
+      displayManager.printSuccess(`${player.name} 补杠后胡牌！类型：${huResult.description}`);
+      this.handlePlayerHu(player, null);
+      return true;
+    }
+
+    await this.requirePlayerToDiscard(player, "补杠");
+    return true;
   }
 
   /**
-   * 处理抢杠
-   * @param player 要抢杠的玩家
-   * @param tiles 被抢杠的牌
-   * @returns 是否成功抢杠
+   * 处理抢杠胡：点炮类；补杠方碰组保持不变；牌权从杠家手牌移交抢家
    */
   public async handleQiangGang(player: Player, tiles: Tile[]): Promise<boolean> {
     if (tiles.length === 0) return false;
-    
-    // 抢杠的处理比较特殊，需要获取当前玩家正在补杠的牌
+
     const currentPlayer = this.game.getCurrentPlayer();
     if (!currentPlayer || currentPlayer === player) return false;
-    
-    // 检查玩家是否能胡这张牌
-    if (!this.checkHu(player, tiles[0])) return false;
-    
-    // 如果玩家可以胡牌，则执行抢杠操作
-    displayManager.printSuccess(`${player.name} 抢杠了 ${tiles[0].toString()}`);
-    
-    // 抢杠成功后，设置游戏状态
-    this.game.setLastDiscardedTile(tiles[0]);
-    
+
+    const tile = tiles[0];
+    const outcome = resolveRobKongOutcome(player, tile, currentPlayer, this.game.ghostTile);
+    if (!outcome.ok) {
+      return false;
+    }
+
+    // 牌权移交：从杠家手牌移除后再由 handlePlayerHu 入抢家（避免双边持有）
+    const fromIdx = currentPlayer.handTiles.findIndex((x) => x.id === tile.id);
+    if (fromIdx === -1) {
+      return false;
+    }
+    currentPlayer.handTiles.splice(fromIdx, 1);
+
+    displayManager.printSuccess(`${player.name} ${outcome.productLabel} ${tile.toString()}`);
+    this.game.setLastDiscardedTile(tile);
+    this.handlePlayerHu(player, tile, { isRobbingKong: true });
     return true;
   }
 
@@ -992,7 +1037,11 @@ export class GameEventHandler {
    * @returns 是否成功处理花牌
    */
   public handleHuaPai(player: Player, tile: Tile): boolean {
-    // 检查是否是花牌
+    // F-15：推倒胡默认关闭错误「字牌当花」；禁止复用本路径当鬼
+    if (!this.game.enableHonorAsFlower) {
+      return false;
+    }
+    // 检查是否是花牌（仅 enableHonorAsFlower 时风/箭可走此错误路径）
     if (tile.type !== TileType.FENG && tile.type !== TileType.JIAN) {
       return false;
     }
@@ -1018,7 +1067,7 @@ export class GameEventHandler {
     this.drawTileForPlayer(player, { notify: true });
     
     // 检查补到的牌是否可以胡牌
-    if (RuleEngine.canHu(player, null, { isDrawn: true })) {
+    if (RuleEngine.canHu(player, null, { isDrawn: true }, { ghost: this.game.ghostTile })) {
       displayManager.printSuccess(`${player.name} 补花后胡牌！`);
       this.handlePlayerHu(player, null);
       return true;
@@ -1037,7 +1086,7 @@ export class GameEventHandler {
     const possibleActions: PlayerAction[] = [PlayerAction.PASS];
     
     // 检查是否可以胡牌
-    if (RuleEngine.canHu(player, null)) {
+    if (RuleEngine.canHu(player, null, {}, { ghost: this.game.ghostTile })) {
       possibleActions.push(PlayerAction.HU);
     }
     
@@ -1104,30 +1153,52 @@ export class GameEventHandler {
 
   /**
    * 处理玩家胡牌
+   * @param gameState.isRobbingKong 抢杠胡时置 true（点炮类；产品文案「抢杠胡」）
    */
-  public handlePlayerHu(player: Player, tile: Tile | null): void {
-    // 获取胡牌详情
-    const huDetails = RuleEngine.getHuDetails(player, tile);
+  public handlePlayerHu(
+    player: Player,
+    tile: Tile | null,
+    gameState: {
+      isLastTile?: boolean;
+      isDrawn?: boolean;
+      isAfterKong?: boolean;
+      isRobbingKong?: boolean;
+    } = {}
+  ): void {
+    const huDetails = RuleEngine.getHuDetails(player, tile, gameState, { ghost: this.game.ghostTile });
     if (huDetails.canHu) {
-      // 如果是荣和，把胡的牌加到手牌
+      // 荣和/抢杠胡：把胡的牌加到手牌；点炮类（非自摸）
       if (tile) {
         player.handTiles.push(tile);
         this.lastWinBySelfDrawn = false;
-        // 记录点炮者索引（当前出牌玩家）
         this.lastLoserIndex = this.game.currentPlayerIndex;
       } else {
         this.lastWinBySelfDrawn = true;
         this.lastLoserIndex = -1;
       }
       const winTypeInfo = ScoreCalculator.getWinTypeInfo(huDetails.huType);
-      displayManager.printSuccess(`${player.name} ${winTypeInfo.name} ${huDetails.description}`);
-      // 计算得分（写入 lastWinScore，供 settleEndedRound 使用）
-      const scoreResult = RuleEngine.calculateScore(player, huDetails.huType, { isSelfDrawn: !tile });
+      const label = gameState.isRobbingKong
+        ? '抢杠胡'
+        : winTypeInfo.name;
+      displayManager.printSuccess(`${player.name} ${label} ${huDetails.description}`);
+      const scoreResult = RuleEngine.calculateScore(player, huDetails.huType, {
+        isSelfDrawn: !tile,
+        isRobbingKong: gameState.isRobbingKong,
+      });
       this.lastWinScore = scoreResult.score;
+      this.lastWinningTileLabel = tile
+        ? tile.toString()
+        : player.lastDrawnTile
+          ? player.lastDrawnTile.toString()
+          : null;
+      this.lastWinIsRobbingKong = Boolean(gameState.isRobbingKong);
+      // 胡时明细先写入；settleEndedRound 再用 WinConditions 权威结果覆盖
+      this.lastWinFanLines = (scoreResult.details || []).map((d) => ({
+        name: String(d.factor || ''),
+        mul: `×${d.value}`,
+      }));
       displayManager.printSuccess(`得分: ${scoreResult.score}`);
-      // 设置玩家状态为赢
       player.state = PlayerState.WON;
-      // 设置游戏状态为结束
       this.game.setState(GameState.ENDED);
     } else {
       displayManager.printError(`${player.name} 不能胡牌`);
@@ -1241,7 +1312,7 @@ export class GameEventHandler {
     // 按照优先级检查响应：胡 > 杠 > 碰 > 吃
     // 先检查是否有人可以胡牌
     const canHuPlayers = otherPlayers.filter(p => 
-      RuleEngine.canHu(p, discardedTile)
+      RuleEngine.canHu(p, discardedTile, {}, { ghost: this.game.ghostTile })
     );
     
     let hasHu = false;
@@ -1272,7 +1343,11 @@ export class GameEventHandler {
     
     // 检查是否有人可以杠牌
     const canGangPlayers = otherPlayers.filter(p => 
-      RuleEngine.canGang(p, discardedTile, { currentPlayer: currentPlayer, allPlayers: allPlayers }).canGang
+      RuleEngine.canGang(p, discardedTile, {
+        currentPlayer: currentPlayer,
+        allPlayers: allPlayers,
+        ghost: this.game.ghostTile
+      }).canGang
     );
     
     if (canGangPlayers.length > 0) {
@@ -1304,7 +1379,7 @@ export class GameEventHandler {
     
     // 检查是否有人可以碰牌
     const canPengPlayers = otherPlayers.filter(p => 
-      RuleEngine.canPeng(p, discardedTile)
+      RuleEngine.canPeng(p, discardedTile, this.game.ghostTile)
     );
     
     if (canPengPlayers.length > 0) {
@@ -1406,6 +1481,22 @@ export class GameEventHandler {
   }
 
   /**
+   * 胡牌展示字段：仅透传已结算/胡时写入的权威明细（番型行、进张），不在此重算番。
+   */
+  public getLastWinPresentation(): {
+    winningTile: string | null;
+    isRobbingKong: boolean;
+    fanLines: Array<{ name: string; mul: string }>;
+  } | null {
+    if (!this.getLastWinKind()) return null;
+    return {
+      winningTile: this.lastWinningTileLabel,
+      isRobbingKong: this.lastWinIsRobbingKong,
+      fanLines: this.lastWinFanLines.slice(),
+    };
+  }
+
+  /**
    * 终局分数/胜负统计（可被 API Session 与 CLI handleGameEnd 共用；幂等）。
    */
   public settleEndedRound(): void {
@@ -1439,7 +1530,7 @@ export class GameEventHandler {
       if (isSelfDrawn === undefined || isSelfDrawn === null) {
         isSelfDrawn = this.lastLoserIndex === -1;
       }
-      const huDetails = RuleEngine.getHuDetails(winningPlayer, null, { isDrawn: isSelfDrawn });
+      const huDetails = RuleEngine.getHuDetails(winningPlayer, null, { isDrawn: isSelfDrawn }, { ghost: this.game.ghostTile });
       const huType = huDetails.huType;
       debugLog(`[调试] 赢家胡牌类型: ${huType}, canHu: ${huDetails.canHu}`);
 
@@ -1447,10 +1538,25 @@ export class GameEventHandler {
       if (huType !== null && huType !== undefined) {
         const winScoreDetail = WinConditions.calculateScore(winningPlayer, {
           isDrawn: isSelfDrawn,
+          isRobbingKong: this.lastWinIsRobbingKong,
         });
         winnerScore = winScoreDetail.score;
         if (!(winnerScore > 0) && this.lastWinScore > 0) {
           winnerScore = this.lastWinScore;
+        }
+        // 权威番型行：供 TableResultSummary.fanLines 透传（会话层映射，UI 不重算）
+        const fanLines: Array<{ name: string; mul: string }> = [];
+        if (winScoreDetail.description) {
+          fanLines.push({
+            name: winScoreDetail.description,
+            mul: `×${winScoreDetail.scoreDetails.baseScore}`,
+          });
+        }
+        for (const add of winScoreDetail.scoreDetails.additionalScores || []) {
+          fanLines.push({ name: add.name, mul: `×${add.score}` });
+        }
+        if (fanLines.length > 0) {
+          this.lastWinFanLines = fanLines;
         }
         debugLog(`[调试] 结算分数: ${winnerScore} (detail=${JSON.stringify(winScoreDetail)})`);
 
