@@ -74,6 +74,10 @@ describe('CAP-WEB-RESULT / F-Result 结算与再来', () => {
     expect(css).to.match(/\.result-modal-panel\s*\{[^}]*grid-template-columns:\s*1fr/);
     expect(css).to.match(/\.result-session-bar/);
     expect(css).to.match(/\.result-hero-score/);
+    // 矮视口：面板限高并可纵向滚动，避免会话累计/按钮被裁切
+    expect(css).to.match(
+      /#resultModal\s+\.result-modal-panel\s*\{[^}]*max-height:\s*calc\(100dvh\s*-\s*32px\)[^}]*overflow-y:\s*auto|#resultModal\s+\.result-modal-panel\s*\{[^}]*overflow-y:\s*auto[^}]*max-height:\s*calc\(100dvh\s*-\s*32px\)/
+    );
   });
 
   it('可区分鬼/无鬼；结算区无买马', () => {

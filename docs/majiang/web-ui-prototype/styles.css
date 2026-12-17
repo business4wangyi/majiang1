@@ -3108,8 +3108,21 @@ body {
   padding: 16px;
 }
 
+/* 内容高于视口时：safe 居中避免上下被裁；面板自身可滚到底（会话累计/按钮） */
+#resultModal {
+  overflow-y: auto;
+  align-items: safe center;
+  justify-items: center;
+  -webkit-overflow-scrolling: touch;
+}
+
 #resultModal .result-modal-panel {
   width: min(440px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   border-radius: 16px;
   border: 1px solid #e8c57a;
   background: linear-gradient(165deg, #1a120c 0%, #2a1810 100%);
