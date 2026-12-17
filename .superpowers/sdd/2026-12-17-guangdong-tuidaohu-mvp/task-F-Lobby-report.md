@@ -2,7 +2,7 @@
 
 **Status:** PASS  
 **Date:** 2026-12-17  
-**Commits:** （见下方，本报告随同提交）
+**Commits:** `f14f1b7` feat(lobby): 大厅双入口与会话条接线 enableGhost（F-Lobby）
 
 ## 1. 验收对照
 
