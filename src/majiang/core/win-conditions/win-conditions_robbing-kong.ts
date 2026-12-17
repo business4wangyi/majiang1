@@ -4,17 +4,17 @@ import { Player } from '../player';
 import { BaseWinConditionDetector, WinConditionRegistry } from './win-condition-detector';
 
 /**
- * 抢杠和检测器
- * 抢杠和：别人补杠时和牌
+ * 抢杠胡检测器（旧称抢杠和；产品/UI 主文案「抢杠胡」）
+ * 别人补杠时和牌
  */
 export class RobbingKongDetector extends BaseWinConditionDetector {
-  protected name = '抢杠和';
+  protected name = '抢杠胡';
   protected description = '别人补杠时和牌';
   protected scoreValue = 16;
   protected huType = HuType.ROBBING_KONG;
   
   /**
-   * 检测是否为抢杠和
+   * 检测是否为抢杠胡
    */
   detect(
     handTiles: Tile[], 

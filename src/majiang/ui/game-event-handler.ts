@@ -917,75 +917,70 @@ export class GameEventHandler {
 
   /**
    * 处理玩家补杠
-   * @param player 要补杠的玩家
-   * @returns 是否成功补杠
+   * 若有人可抢杠胡：补杠不成立，改走抢杠胡（点炮类）
    */
   public async handleBuGang(player: Player): Promise<boolean> {
-    // 补杠使用 player.gang(null) 方法
-    if (player.gang(null)) {
-      displayManager.printSuccess(`${player.name} 补杠了一组牌`);
+    const bu = RuleEngine.checkBuGang(player);
+    if (!bu.canGang || !bu.tiles || bu.tiles.length < 4) {
+      return false;
+    }
+    const kongTile = bu.tiles[bu.tiles.length - 1];
 
-      // 设置该玩家为当前玩家
-      const playerIndex = this.game.getAllPlayers().findIndex(p => p.id === player.id);
-      if (playerIndex !== -1) {
+    // 抢杠优先：成功则补杠不落地
+    const robber = this.game.getAllPlayers().find(
+      (p) => p !== player && RuleEngine.checkQiangGang(p, kongTile, player, this.game.ghostTile).canGang
+    );
+    if (robber) {
+      return this.handleQiangGang(robber, [kongTile]);
+    }
 
-        this.game.setCurrentPlayerIndex(playerIndex);
-        
-        // 更新玩家状态
-        this.updatePlayerState(playerIndex)
-      }
+    if (!player.gang(null)) {
+      return false;
+    }
+    displayManager.printSuccess(`${player.name} 补杠了一组牌`);
 
-      // 如果牌山为空，直接返回成功，但仍需出牌
-      if (this.tileManager.getRemainingTiles() === 0) {
-        displayManager.printWarning(`牌山已空，无法摸牌进行杠上开花`);
-        
-        // 要求玩家出牌
-        await this.requirePlayerToDiscard(player, "杠");
-        
-        return true;
-      }
-      
-      // 补杠成功后，应该摸牌
-      this.drawTileForPlayer(player, { notify: true });
-      
-      // 检查是否可以胡牌
-      const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true }, { ghost: this.game.ghostTile });
-      if (huResult.canHu) {
-        displayManager.printSuccess(`${player.name} 补杠后胡牌！类型：${huResult.description}`);
-        this.handlePlayerHu(player, null);
-        return true;
-      }
-      
-      // 补杠后需要出牌
-      await this.requirePlayerToDiscard(player, "补杠");
-      
+    const playerIndex = this.game.getAllPlayers().findIndex(p => p.id === player.id);
+    if (playerIndex !== -1) {
+      this.game.setCurrentPlayerIndex(playerIndex);
+      this.updatePlayerState(playerIndex);
+    }
+
+    if (this.tileManager.getRemainingTiles() === 0) {
+      displayManager.printWarning(`牌山已空，无法摸牌进行杠上开花`);
+      await this.requirePlayerToDiscard(player, "杠");
       return true;
     }
-    return false;
+
+    this.drawTileForPlayer(player, { notify: true });
+
+    const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true }, { ghost: this.game.ghostTile });
+    if (huResult.canHu) {
+      displayManager.printSuccess(`${player.name} 补杠后胡牌！类型：${huResult.description}`);
+      this.handlePlayerHu(player, null);
+      return true;
+    }
+
+    await this.requirePlayerToDiscard(player, "补杠");
+    return true;
   }
 
   /**
-   * 处理抢杠
-   * @param player 要抢杠的玩家
-   * @param tiles 被抢杠的牌
-   * @returns 是否成功抢杠
+   * 处理抢杠胡：点炮类；补杠方碰组保持不变
    */
   public async handleQiangGang(player: Player, tiles: Tile[]): Promise<boolean> {
     if (tiles.length === 0) return false;
-    
-    // 抢杠的处理比较特殊，需要获取当前玩家正在补杠的牌
+
     const currentPlayer = this.game.getCurrentPlayer();
     if (!currentPlayer || currentPlayer === player) return false;
-    
-    // 检查玩家是否能胡这张牌
-    if (!this.checkHu(player, tiles[0])) return false;
-    
-    // 如果玩家可以胡牌，则执行抢杠操作
-    displayManager.printSuccess(`${player.name} 抢杠了 ${tiles[0].toString()}`);
-    
-    // 抢杠成功后，设置游戏状态
-    this.game.setLastDiscardedTile(tiles[0]);
-    
+
+    const tile = tiles[0];
+    if (!RuleEngine.checkQiangGang(player, tile, currentPlayer, this.game.ghostTile).canGang) {
+      return false;
+    }
+
+    displayManager.printSuccess(`${player.name} 抢杠胡 ${tile.toString()}`);
+    this.game.setLastDiscardedTile(tile);
+    this.handlePlayerHu(player, tile, { isRobbingKong: true });
     return true;
   }
 
@@ -1108,30 +1103,41 @@ export class GameEventHandler {
 
   /**
    * 处理玩家胡牌
+   * @param gameState.isRobbingKong 抢杠胡时置 true（点炮类；产品文案「抢杠胡」）
    */
-  public handlePlayerHu(player: Player, tile: Tile | null): void {
-    // 获取胡牌详情
-    const huDetails = RuleEngine.getHuDetails(player, tile, {}, { ghost: this.game.ghostTile });
+  public handlePlayerHu(
+    player: Player,
+    tile: Tile | null,
+    gameState: {
+      isLastTile?: boolean;
+      isDrawn?: boolean;
+      isAfterKong?: boolean;
+      isRobbingKong?: boolean;
+    } = {}
+  ): void {
+    const huDetails = RuleEngine.getHuDetails(player, tile, gameState, { ghost: this.game.ghostTile });
     if (huDetails.canHu) {
-      // 如果是荣和，把胡的牌加到手牌
+      // 荣和/抢杠胡：把胡的牌加到手牌；点炮类（非自摸）
       if (tile) {
         player.handTiles.push(tile);
         this.lastWinBySelfDrawn = false;
-        // 记录点炮者索引（当前出牌玩家）
         this.lastLoserIndex = this.game.currentPlayerIndex;
       } else {
         this.lastWinBySelfDrawn = true;
         this.lastLoserIndex = -1;
       }
       const winTypeInfo = ScoreCalculator.getWinTypeInfo(huDetails.huType);
-      displayManager.printSuccess(`${player.name} ${winTypeInfo.name} ${huDetails.description}`);
-      // 计算得分（写入 lastWinScore，供 settleEndedRound 使用）
-      const scoreResult = RuleEngine.calculateScore(player, huDetails.huType, { isSelfDrawn: !tile });
+      const label = gameState.isRobbingKong
+        ? '抢杠胡'
+        : winTypeInfo.name;
+      displayManager.printSuccess(`${player.name} ${label} ${huDetails.description}`);
+      const scoreResult = RuleEngine.calculateScore(player, huDetails.huType, {
+        isSelfDrawn: !tile,
+        isRobbingKong: gameState.isRobbingKong,
+      });
       this.lastWinScore = scoreResult.score;
       displayManager.printSuccess(`得分: ${scoreResult.score}`);
-      // 设置玩家状态为赢
       player.state = PlayerState.WON;
-      // 设置游戏状态为结束
       this.game.setState(GameState.ENDED);
     } else {
       displayManager.printError(`${player.name} 不能胡牌`);

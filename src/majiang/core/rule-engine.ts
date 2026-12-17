@@ -4,6 +4,7 @@ import { PlayerAction, GangType, HuType } from '../core/rule-types';
 import { WinConditions } from './win-conditions/win-conditions-main';
 import { ScoreCalculator } from './score-calculator';
 import { GhostIdentity, isGhostTile } from './ghost';
+import { checkQiangGang as checkQiangGangImpl } from './robbing-kong';
 
 
 /**
@@ -98,9 +99,14 @@ export class RuleEngine {
         return mingGangResult;
       }
       
-      // 检查抢杠
+      // 检查抢杠（仅补杠可抢）
       if (gameState.currentPlayer && gameState.currentPlayer !== player) {
-        const qiangGangResult = this.checkQiangGang(player, tile, gameState.currentPlayer);
+        const qiangGangResult = this.checkQiangGang(
+          player,
+          tile,
+          gameState.currentPlayer,
+          gameState.ghost ?? null
+        );
         if (qiangGangResult.canGang) {
           return qiangGangResult;
         }
@@ -188,77 +194,40 @@ export class RuleEngine {
    * @param allPlayers 所有玩家，用于检查是否有人可以抢杠
    * @returns 补杠检查结果
    */
-  static checkBuGang(player: Player, allPlayers: Player[] = []): { canGang: boolean, gangType: GangType | null, tiles?: Tile[] } {
-    // 检查是否可以补杠（已经碰过的牌，再摸到第四张）
+  static checkBuGang(player: Player, _allPlayers: Player[] = []): { canGang: boolean, gangType: GangType | null, tiles?: Tile[] } {
+    // 补杠检测只回答「杠家能否补杠」；可被抢由 checkQiangGang / canRobKong 另判，不改成 QIANG
     for (const set of player.revealedSets) {
       if (set.type === 'PENG') {
         const firstTile = set.tiles[0];
-        // 检查手牌中是否有相同的牌
-        const matchingTile = player.handTiles.find(t => 
+        const matchingTile = player.handTiles.find(t =>
           t.type === firstTile.type && t.value === firstTile.value
         );
-        
         if (matchingTile) {
-          // 检查是否有其他玩家可以抢杠
-          const canBeRobbed = allPlayers.some(otherPlayer => {
-            if (otherPlayer !== player) {
-              const huResult = this.canHu(otherPlayer, matchingTile);
-              return huResult;
-            }
-            return false;
-          });
-          
-          if (canBeRobbed) {
-            return {
-              canGang: true,
-              gangType: GangType.QIANG,
-              tiles: [...set.tiles, matchingTile]
-            };
-          }
-          
-          return { 
-            canGang: true, 
+          return {
+            canGang: true,
             gangType: GangType.BU,
-            tiles: [...set.tiles, matchingTile]
+            tiles: [...set.tiles, matchingTile],
           };
         }
       }
     }
-    
     return { canGang: false, gangType: null };
   }
   
   /**
-   * 检查抢杠
+   * 检查抢杠（仅补杠/加杠可抢；暗杠不可抢）
    * @param player 要抢杠的玩家
    * @param tile 可能被抢杠的牌
    * @param currentPlayer 当前玩家，正在尝试补杠
-   * @returns 抢杠检查结果
+   * @param ghost 本局鬼身份（可选）
    */
-  static checkQiangGang(player: Player, tile: Tile, currentPlayer: Player): { canGang: boolean, gangType: GangType | null, tiles?: Tile[] } {
-    // 检查当前玩家是否有一个碰的牌组，并且手中有对应的第四张牌
-    const hasPengSet = currentPlayer.revealedSets.some(set => 
-      set.type === 'PENG' && set.tiles[0].equals(tile)
-    );
-    
-    // 检查玩家手中是否有这张牌（即将用于补杠）
-    const hasTileInHand = currentPlayer.handTiles.some(t => t.equals(tile));
-    
-    if (!hasPengSet || !hasTileInHand) {
-      return { canGang: false, gangType: null };
-    }
-    
-    // 检查抢杠玩家是否可以使用这张牌胡牌
-    const canHu = this.canHu(player, tile);
-    if (canHu) {
-      return {
-        canGang: true,
-        gangType: GangType.QIANG,
-        tiles: [tile]
-      };
-    }
-    
-    return { canGang: false, gangType: null };
+  static checkQiangGang(
+    player: Player,
+    tile: Tile,
+    currentPlayer: Player,
+    ghost: GhostIdentity | null = null
+  ): { canGang: boolean, gangType: GangType | null, tiles?: Tile[] } {
+    return checkQiangGangImpl(player, tile, currentPlayer, ghost);
   }
 
   /**

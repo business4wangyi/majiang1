@@ -84,7 +84,7 @@ export enum HuType {
   MIXED_TERMINALS, // 混幺九 - 由幺九牌和字牌组成的和牌
   LAST_TILE, // 海底捞月 - 抓到最后一张牌和牌
   KONG_FLOWER, // 杠上开花 - 摸杠牌后和牌
-  ROBBING_KONG, // 抢杠和 - 别人补杠时和牌
+  ROBBING_KONG, // 抢杠胡（旧称抢杠和）- 别人补杠时和牌
   
   // 花牌相关（需要系统支持花牌）
   EIGHT_FLOWERS, // 花牌全 - 集齐全部8张花牌
