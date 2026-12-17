@@ -111,11 +111,30 @@
     return {
       players: 4,
       aiType: "RuleBased + AlphaZero Adapter",
-      ruleSet: "国标麻将（MVP固定）",
-      baseScore: 100,
+      ruleSet: "广东推倒胡",
+      baseScore: 25000,
       editable: false,
+      /** 主入口默认鬼牌局；开局经 applyTuidaohuRules / API enableGhost */
+      enableGhost: true,
       recentGames: [],
     };
+  }
+
+  /** 会话累计：仅内存；有局才在大厅展示（F-08）；禁止 localStorage */
+  function createDefaultSessionScore() {
+    return {
+      gamesPlayed: 0,
+      playerTotal: 0,
+    };
+  }
+
+  function shouldShowSessionChip(sessionScore) {
+    return Number(sessionScore && sessionScore.gamesPlayed) > 0;
+  }
+
+  function formatSessionScoreDisplay(playerTotal) {
+    const n = Number(playerTotal) || 0;
+    return n > 0 ? `+${n}` : String(n);
   }
 
   function createDefaultTableSnapshot() {
@@ -124,6 +143,7 @@
       phase: "response_window",
       currentPlayerId: "south",
       selfSeatId: "south",
+      enableGhost: true,
       wallCount: 36,
       roundInfo: "东风局",
       turnHint: "右家打出三万，你可胡",
@@ -229,6 +249,9 @@
     PHASE_ACTION_SCOPE,
     createTableViewModelFromSnapshot,
     createDefaultLobbyState,
+    createDefaultSessionScore,
+    shouldShowSessionChip,
+    formatSessionScoreDisplay,
     createDefaultTableSnapshot,
     createResultSummary,
   };

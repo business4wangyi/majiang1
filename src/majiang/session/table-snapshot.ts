@@ -52,6 +52,8 @@ export interface TableSnapshot {
   currentPlayerId: string;
   /** 视角座位（api 模式为人类座位） */
   selfSeatId: 'east' | 'south' | 'west' | 'north';
+  /** 本局是否鬼牌局（来自 core.enableGhost，UI 只读） */
+  enableGhost: boolean;
   wallCount: number;
   roundInfo: string;
   turnHint: string;
@@ -286,6 +288,7 @@ export function buildTableSnapshotFromGame(
     phase,
     currentPlayerId,
     selfSeatId,
+    enableGhost: Boolean(game.enableGhost),
     wallCount: game.getRemainingTiles(),
     roundInfo: `风圈${game.windRound}`,
     turnHint,

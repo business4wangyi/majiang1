@@ -1,4 +1,13 @@
-const { ACTION_ORDER, createTableViewModelFromSnapshot, createDefaultLobbyState, createDefaultTableSnapshot, createResultSummary } = window.MajiangViewModelAdapter;
+const {
+  ACTION_ORDER,
+  createTableViewModelFromSnapshot,
+  createDefaultLobbyState,
+  createDefaultSessionScore,
+  shouldShowSessionChip,
+  formatSessionScoreDisplay,
+  createDefaultTableSnapshot,
+  createResultSummary,
+} = window.MajiangViewModelAdapter;
 const UiCopy = window.MajiangUiCopy;
 const PAGE_PARAMS = new URLSearchParams(window.location.search);
 const IS_ACCEPTANCE_MODE = PAGE_PARAMS.get("acceptance") === "1";
@@ -33,6 +42,8 @@ document.body.classList.toggle("acceptance-mode", IS_ACCEPTANCE_MODE);
 
 const appState = {
   lobby: createDefaultLobbyState(),
+  /** 会话累计仅内存；关页清零；有局才显（F-08） */
+  sessionScore: createDefaultSessionScore(),
   route: "lobby", // lobby | table
   phase: "lobby_idle", // lobby_idle | creating_game | lobby_error | table_loading | table
   tableSnapshot: createDefaultTableSnapshot(),
@@ -454,23 +465,75 @@ function renderRoute() {
   });
 }
 
+function selectLobbyMode(enableGhost) {
+  appState.lobby.enableGhost = enableGhost === true;
+  if (appState.phase === "lobby_error") {
+    appState.phase = "lobby_idle";
+    appState.lastLobbyError = null;
+  }
+  rerender();
+}
+
 function renderLobby() {
-  document.getElementById("cfgPlayers").textContent = String(appState.lobby.players);
-  // 商业大厅仅展示阶段 A 短文案；appState.lobby 完整字段仍供对局逻辑使用（U1 不开编辑）
-  document.getElementById("cfgAiType").textContent = "固定";
-  document.getElementById("cfgRuleSet").textContent = "广东推倒胡";
-  document.getElementById("cfgBaseScore").textContent = "25000";
+  const ghostOn = appState.lobby.enableGhost === true;
+  const modeGhost = document.getElementById("modeGhost");
+  const modePlain = document.getElementById("modePlain");
+  if (modeGhost && modePlain) {
+    modeGhost.classList.toggle("selected", ghostOn);
+    modePlain.classList.toggle("selected", !ghostOn);
+    modeGhost.setAttribute("aria-pressed", ghostOn ? "true" : "false");
+    modePlain.setAttribute("aria-pressed", ghostOn ? "false" : "true");
+  }
+  const ruleLine = document.getElementById("ruleLine");
+  if (ruleLine) {
+    ruleLine.textContent = ghostOn ? UiCopy.lobby.ruleGhost : UiCopy.lobby.rulePlain;
+  }
+  const ctaSub = document.getElementById("ctaSub");
+  if (ctaSub) {
+    ctaSub.textContent = ghostOn
+      ? `当前：${UiCopy.lobby.modeGhostLabel}`
+      : `当前：${UiCopy.lobby.modePlainLabel}`;
+  }
+
+  const sessionChip = document.getElementById("sessionChip");
+  if (sessionChip) {
+    const show = shouldShowSessionChip(appState.sessionScore);
+    sessionChip.classList.toggle("hidden", !show);
+    if (show) {
+      document.getElementById("sessionGames").textContent = String(appState.sessionScore.gamesPlayed);
+      document.getElementById("sessionScore").textContent = formatSessionScoreDisplay(
+        appState.sessionScore.playerTotal
+      );
+    }
+  }
 
   const startBtn = document.getElementById("startGameBtn");
+  const statusNode = document.getElementById("lobbyStatus");
   const errorNode = document.getElementById("lobbyError");
   if (appState.phase === "creating_game") {
     startBtn.disabled = true;
     startBtn.setAttribute("aria-busy", "true");
     startBtn.textContent = UiCopy.lobby.ctaBusy;
+    if (statusNode) {
+      statusNode.className = "lobby-status busy";
+      statusNode.textContent = UiCopy.lobby.statusBusy;
+    }
+  } else if (appState.phase === "lobby_error") {
+    startBtn.disabled = false;
+    startBtn.removeAttribute("aria-busy");
+    startBtn.textContent = UiCopy.lobby.ctaRetry;
+    if (statusNode) {
+      statusNode.className = "lobby-status error";
+      statusNode.textContent = "";
+    }
   } else {
     startBtn.disabled = false;
     startBtn.removeAttribute("aria-busy");
     startBtn.textContent = UiCopy.lobby.ctaStart;
+    if (statusNode) {
+      statusNode.className = "lobby-status";
+      statusNode.textContent = "";
+    }
   }
   const errorText = document.getElementById("lobbyErrorText");
   const errorRetryBtn = document.getElementById("lobbyErrorRetry");
@@ -514,6 +577,11 @@ function renderLobby() {
     friendsPlaceholder.dataset.featureId = featureId;
     friendsPlaceholder.innerHTML = `好友房：<em class="lobby-unwired-em">${UiCopy.UNWIRED}</em>（${featureId}）`;
   }
+  const clearBtn = document.getElementById("clearSessionBtn");
+  if (clearBtn) {
+    clearBtn.dataset.featureId = UiCopy.lobby.clearSessionUnwiredFeatureId;
+    clearBtn.textContent = UiCopy.lobby.clearSessionUnwired;
+  }
 
   const diagDetails = document.getElementById("lobbyDiagDetails");
   const diagOutput = document.getElementById("lobbyDiagOutput");
@@ -527,6 +595,7 @@ function renderLobby() {
         phase: appState.phase,
         error: appState.lastLobbyError,
         lobby: appState.lobby,
+        sessionScore: appState.sessionScore,
       },
       null,
       2
@@ -1241,13 +1310,15 @@ function makeRecoverableError(message) {
   };
 }
 
-async function defaultGameCreationHandler() {
+async function defaultGameCreationHandler({ lobby } = {}) {
   await new Promise((resolve) => setTimeout(resolve, 700));
   const base = createDefaultTableSnapshot();
+  const enableGhost = !!(lobby && lobby.enableGhost);
   return {
     ok: true,
     tableSnapshot: {
       ...base,
+      enableGhost,
       phase: "player_turn",
       turnHint: "轮到你出牌",
       availableActions: (base.availableActions || []).map((action) => {
@@ -1455,6 +1526,21 @@ function bindEvents() {
   if (lobbyErrorRetry) {
     lobbyErrorRetry.addEventListener("click", createGame);
   }
+  const modeGhost = document.getElementById("modeGhost");
+  const modePlain = document.getElementById("modePlain");
+  if (modeGhost) {
+    modeGhost.addEventListener("click", () => selectLobbyMode(true));
+  }
+  if (modePlain) {
+    modePlain.addEventListener("click", () => selectLobbyMode(false));
+  }
+  const clearSessionBtn = document.getElementById("clearSessionBtn");
+  if (clearSessionBtn) {
+    clearSessionBtn.addEventListener("click", () => {
+      // F-09 P1：未接入占位，不真清空、不与主 CTA 同级
+      showToast(UiCopy.lobby.clearSessionUnwired, "normal");
+    });
+  }
   const lobbyDiagDetails = document.getElementById("lobbyDiagDetails");
   if (lobbyDiagDetails) {
     lobbyDiagDetails.addEventListener("toggle", () => {
@@ -1469,7 +1555,11 @@ function bindEvents() {
     appState.lobbyDiagnosticsExpanded = true;
     const out = document.getElementById("lobbyDiagOutput");
     out.classList.remove("hidden");
-    out.textContent = JSON.stringify({ lobby: appState.lobby, phase: appState.phase }, null, 2);
+    out.textContent = JSON.stringify(
+      { lobby: appState.lobby, sessionScore: appState.sessionScore, phase: appState.phase },
+      null,
+      2
+    );
     if (lobbyDiagDetails) lobbyDiagDetails.open = true;
     rerender();
   });
@@ -1856,6 +1946,7 @@ window.majiangActionHandlerExample = async function majiangActionHandlerExample(
 
 window.resetMajiangPrototype = function resetMajiangPrototype() {
   appState.lobby = createDefaultLobbyState();
+  appState.sessionScore = createDefaultSessionScore();
   appState.route = "lobby";
   appState.phase = "lobby_idle";
   appState.tableSnapshot = createDefaultTableSnapshot();

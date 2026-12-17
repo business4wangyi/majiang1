@@ -13,6 +13,7 @@ import {
   TableSnapshot,
   buildTableSnapshotFromGame,
 } from './table-snapshot';
+import { tuidaohuGhostEntry, tuidaohuNoGhostEntry } from '../core/tuidaohu-non-goals';
 
 export type GameSessionMode = 'auto' | 'api';
 
@@ -54,6 +55,11 @@ export interface GameSessionOptions {
   gameId?: string;
   /** 仅测试/显式：开局后装入响应窗/决策点夹具 */
   fixture?: SessionFixtureId;
+  /**
+   * 推倒胡入口：是否鬼牌局。
+   * true → tuidaohuGhostEntry；false/未传 → tuidaohuNoGhostEntry（关错误字牌当花）。
+   */
+  enableGhost?: boolean;
 }
 
 /** CAP-API-GAME / CAP-WEB-BRIDGE：客户端提交的动作（状态机仍在服务端 Session） */
@@ -129,6 +135,10 @@ export class GameSession {
 
     const gameId = options.gameId ?? `session-${Date.now()}`;
     const game = new Game();
+    // 大厅双入口合同：须走 applyTuidaohuRules，禁止 UI 自算鬼规则
+    game.applyTuidaohuRules(
+      options.enableGhost === true ? tuidaohuGhostEntry() : tuidaohuNoGhostEntry()
+    );
     if (mode === 'auto') {
       setAutoPlayMode(true);
       game.setupPlayers(true);
@@ -508,9 +518,8 @@ export class GameSession {
 
         this.handler.nextTurn();
         // currentPlayerDraw 可能已自摸终局；勿静默退出 while 而不结算
-        // 读局部变量以打破 while(state===PLAYING) 的收窄，否则 TS2367
-        const stateAfterTurn = this.game.state;
-        if (stateAfterTurn === GameState.ENDED) {
+        // 显式断言打破 while(state===PLAYING) 收窄（否则 TS2367）
+        if ((this.game.state as GameState) === GameState.ENDED) {
           this.markWinnerStats();
           return;
         }

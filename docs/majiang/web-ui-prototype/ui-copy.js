@@ -38,13 +38,21 @@
   }
 
   const lobby = {
-    ctaStart: "开始对局",
-    ctaBusy: busyState("创建对局"),
+    ctaStart: "快速开局",
+    ctaBusy: busyState("开局"),
+    ctaRetry: "重试开局",
     errorRetry: "重试",
+    statusBusy: busyState("开局"),
     emptyRecent: emptyState("最近对局", "开始一局后会在这里显示"),
-    createFailedWhat: "创建对局失败",
+    createFailedWhat: "开局失败",
     createFailedFallbackReason: "请重试或查看诊断",
-    friendsUnwiredFeatureId: "F-06",
+    modeGhostLabel: "推倒胡 · 鬼牌局",
+    modePlainLabel: "推倒胡 · 无鬼局",
+    ruleGhost: "鬼牌局：翻指示牌下一序数为鬼；可抢补杠；无花牌。",
+    rulePlain: "无鬼局：不翻鬼；可抢补杠；无花牌。积分进同一会话累计。",
+    friendsUnwiredFeatureId: "F-07",
+    clearSessionUnwiredFeatureId: "F-09",
+    clearSessionUnwired: "清空本会话累计 · 未接入",
   };
 
   const table = {

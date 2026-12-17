@@ -115,4 +115,33 @@ describe('CAP-API-GAME / MJ-ACC-API-01', function () {
       );
     }
   });
+
+  it('HTTP：POST /games 带 enableGhost 走推倒胡入口（applyTuidaohuRules）', async () => {
+    const { app } = createMajiangApiApp();
+    const server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    const base = `http://127.0.0.1:${port}`;
+
+    try {
+      const ghost = await requestJson(base, 'POST', '/games', { enableGhost: true });
+      expect(ghost.status).to.equal(201);
+      expect(ghost.json.enableGhost).to.equal(true);
+      expect(ghost.json.snapshot.enableGhost).to.equal(true);
+
+      const plain = await requestJson(base, 'POST', '/games', { enableGhost: false });
+      expect(plain.status).to.equal(201);
+      expect(plain.json.enableGhost).to.equal(false);
+      expect(plain.json.snapshot.enableGhost).to.equal(false);
+
+      const omitted = await requestJson(base, 'POST', '/games');
+      expect(omitted.status).to.equal(201);
+      expect(omitted.json.enableGhost).to.equal(false);
+      expect(omitted.json.snapshot.enableGhost).to.equal(false);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((err) => (err ? reject(err) : resolve()))
+      );
+    }
+  });
 });
