@@ -228,18 +228,18 @@ export class Game {
         actions.push(PlayerAction.CHI);
       }
       
-      // 检查是否可以碰
-      if (RuleEngine.canPeng(currentPlayer, this.lastDiscardedTile)) {
+      // 检查是否可以碰（鬼不可作目标）
+      if (RuleEngine.canPeng(currentPlayer, this.lastDiscardedTile, this.ghostTile)) {
         actions.push(PlayerAction.PENG);
       }
       
-      // 检查是否可以杠
-      if (RuleEngine.canGang(currentPlayer, this.lastDiscardedTile)) {
+      // 检查是否可以杠（鬼不可作明杠目标）
+      if (RuleEngine.canGang(currentPlayer, this.lastDiscardedTile, { ghost: this.ghostTile })) {
         actions.push(PlayerAction.GANG);
       }
       
-      // 检查是否可以胡
-      if (RuleEngine.canHu(currentPlayer, this.lastDiscardedTile)) {
+      // 检查是否可以胡（鬼可代用）
+      if (RuleEngine.canHu(currentPlayer, this.lastDiscardedTile, {}, { ghost: this.ghostTile })) {
         actions.push(PlayerAction.HU);
       }
       

@@ -3,6 +3,7 @@ import { Tile, TileType } from '../core/tile';
 import { PlayerAction, GangType, HuType } from '../core/rule-types';
 import { WinConditions } from './win-conditions/win-conditions-main';
 import { ScoreCalculator } from './score-calculator';
+import { GhostIdentity, isGhostTile } from './ghost';
 
 
 /**
@@ -51,8 +52,12 @@ export class RuleEngine {
 
   /**
    * 检查玩家是否可以碰指定的牌
+   * @param ghost 本局鬼身份；目标为鬼时不可碰
    */
-  static canPeng(player: Player, tile: Tile): boolean {
+  static canPeng(player: Player, tile: Tile, ghost: GhostIdentity | null = null): boolean {
+    if (isGhostTile(tile, ghost)) {
+      return false;
+    }
 
     // 检查是否有两张相同的牌
     const sameTiles = player.handTiles.filter(t => 
@@ -73,7 +78,9 @@ export class RuleEngine {
     tile: Tile | null = null,
     gameState: {
       currentPlayer?: Player,
-      allPlayers?: Player[]
+      allPlayers?: Player[],
+      /** 本局鬼身份；目标为鬼时不可明杠 */
+      ghost?: GhostIdentity | null
     } = {}
   ): { 
     canGang: boolean, 
@@ -82,6 +89,10 @@ export class RuleEngine {
   } {
     // 检查明杠
     if (tile) {
+      // 鬼不可作为被杠目标
+      if (isGhostTile(tile, gameState.ghost ?? null)) {
+        return { canGang: false, gangType: null };
+      }
       const mingGangResult = this.checkMingGang(player, tile);
       if (mingGangResult.canGang) {
         return mingGangResult;
@@ -329,9 +340,13 @@ export class RuleEngine {
       isDrawn?: boolean,
       isAfterKong?: boolean,
       isRobbingKong?: boolean
+    } = {},
+    extraOptions: {
+      flowers?: Tile[];
+      ghost?: GhostIdentity | null;
     } = {}
   ): boolean {
-    const result = WinConditions.canHu(player, tile, gameState);
+    const result = WinConditions.canHu(player, tile, gameState, extraOptions);
     return result.canHu;
   }
 
@@ -350,13 +365,17 @@ export class RuleEngine {
       isDrawn?: boolean,
       isAfterKong?: boolean,
       isRobbingKong?: boolean
+    } = {},
+    extraOptions: {
+      flowers?: Tile[];
+      ghost?: GhostIdentity | null;
     } = {}
   ): { 
     canHu: boolean, 
     huType: HuType,
     description?: string
   } {
-    return WinConditions.canHu(player, tile, gameState);
+    return WinConditions.canHu(player, tile, gameState, extraOptions);
   }
 
   /**
@@ -365,23 +384,28 @@ export class RuleEngine {
    * @param tile 外部牌（打出的牌），为null表示检查自己回合
    * @returns 可用操作列表
    */
-  static getAvailableActions(player: Player, tile: Tile | null = null): PlayerAction[] {
+  static getAvailableActions(
+    player: Player,
+    tile: Tile | null = null,
+    ghost: GhostIdentity | null = null
+  ): PlayerAction[] {
     const actions: PlayerAction[] = [];
+    const ghostOpts = { ghost };
 
     // 检查是否可以胡牌
-    if (this.canHu(player, tile)) {
+    if (this.canHu(player, tile, {}, ghostOpts)) {
       actions.push(PlayerAction.HU);
     }
 
     if (tile) {
-      // 检查是否可以杠
-      const gangResult = this.canGang(player, tile);
+      // 检查是否可以杠（鬼不可作明杠目标）
+      const gangResult = this.canGang(player, tile, { ghost });
       if (gangResult.canGang) {
         actions.push(PlayerAction.GANG);
       }
 
-      // 检查是否可以碰
-      if (this.canPeng(player, tile)) {
+      // 检查是否可以碰（鬼不可作目标）
+      if (this.canPeng(player, tile, ghost)) {
         actions.push(PlayerAction.PENG);
       }
 
@@ -391,7 +415,7 @@ export class RuleEngine {
       }
     } else {
       // 检查是否可以自摸胡
-      if (this.canHu(player, null, { isDrawn: true })) {
+      if (this.canHu(player, null, { isDrawn: true }, ghostOpts)) {
         actions.push(PlayerAction.HU);
       }
 

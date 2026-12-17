@@ -149,7 +149,7 @@ function mapEngineActions(game: Game, phase: TablePhase): TableActionView[] {
   // 出牌义务 / 自摸胡：Game.getAvailableActions 在 PLAYING 恒为空，须走 RuleEngine
   const current = game.getCurrentPlayer();
   if (phase === 'player_turn' && current) {
-    for (const action of RuleEngine.getAvailableActions(current, null)) {
+    for (const action of RuleEngine.getAvailableActions(current, null, game.ghostTile)) {
       pushActionView(actions, seen, action, `引擎允许：${ACTION_META[action]?.label ?? action}`);
     }
     if (current.needsToDiscard() && !seen.has('discard')) {

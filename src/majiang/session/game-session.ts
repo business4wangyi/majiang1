@@ -285,7 +285,7 @@ export class GameSession {
     if (!current || current.id !== human.id) {
       throw new SessionActionError('tsumo hu only on human turn');
     }
-    if (!RuleEngine.canHu(human, null, { isDrawn: true })) {
+    if (!RuleEngine.canHu(human, null, { isDrawn: true }, { ghost: this.game.ghostTile })) {
       throw new SessionActionError('tsumo hu not available');
     }
     this.handler.handlePlayerHu(human, null);
@@ -372,7 +372,7 @@ export class GameSession {
         chiCombinationIndex = 0;
       }
     }
-    if (enumAction === PlayerAction.HU && !RuleEngine.canHu(human, tile)) {
+    if (enumAction === PlayerAction.HU && !RuleEngine.canHu(human, tile, {}, { ghost: this.game.ghostTile })) {
       throw new SessionActionError('hu not available');
     }
 
@@ -526,15 +526,19 @@ export class GameSession {
     const allPlayers = this.game.getAllPlayers();
     const actions: PlayerAction[] = [];
 
-    if (RuleEngine.canHu(human, tile)) {
+    if (RuleEngine.canHu(human, tile, {}, { ghost: this.game.ghostTile })) {
       actions.push(PlayerAction.HU);
     }
     if (
-      RuleEngine.canGang(human, tile, { currentPlayer: discarder, allPlayers }).canGang
+      RuleEngine.canGang(human, tile, {
+        currentPlayer: discarder,
+        allPlayers,
+        ghost: this.game.ghostTile,
+      }).canGang
     ) {
       actions.push(PlayerAction.GANG);
     }
-    if (RuleEngine.canPeng(human, tile)) {
+    if (RuleEngine.canPeng(human, tile, this.game.ghostTile)) {
       actions.push(PlayerAction.PENG);
     }
     const nextIndex = (this.game.currentPlayerIndex + 1) % allPlayers.length;
@@ -551,7 +555,7 @@ export class GameSession {
     const discarder = this.game.getCurrentPlayer();
     const ais = this.game
       .getAllPlayers()
-      .filter((p) => p.id !== discarder.id && p.type === PlayerType.AI && RuleEngine.canHu(p, tile));
+      .filter((p) => p.id !== discarder.id && p.type === PlayerType.AI && RuleEngine.canHu(p, tile, {}, { ghost: this.game.ghostTile }));
     if (ais.length === 0) return false;
     this.handler.handlePlayerHu(ais[0], tile);
     return this.getState() !== GameState.PLAYING;
@@ -771,7 +775,7 @@ export class GameSession {
     ];
     human.sortHand();
 
-    if (!RuleEngine.canHu(human, null, { isDrawn: true })) {
+    if (!RuleEngine.canHu(human, null, { isDrawn: true }, { ghost: this.game.ghostTile })) {
       throw new Error('fixture tsumo-ready: HU not available');
     }
   }

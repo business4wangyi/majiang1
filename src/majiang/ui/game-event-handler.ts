@@ -321,7 +321,7 @@ export class GameEventHandler {
     // 摸牌后，检查当前玩家是否可以自摸胡牌
     debugLog(`玩家 ${currentPlayer.name} 摸到了 ${drawnTile.toString()}`);
     // 新增调试：每次摸牌后输出canHu判定
-    const huResult = RuleEngine.getHuDetails(currentPlayer, null, { isDrawn: true, isLastTile: this.tileManager.getRemainingTiles() === 0 });
+    const huResult = RuleEngine.getHuDetails(currentPlayer, null, { isDrawn: true, isLastTile: this.tileManager.getRemainingTiles() === 0 }, { ghost: this.game.ghostTile });
     debugLog(`[调试] ${currentPlayer.name} 摸牌后canHu: ${huResult.canHu}, huType: ${huResult.huType}, desc: ${huResult.description}`);
     if (huResult.canHu) {
       // 统一走 handlePlayerHu：写入 lastWinScore / lastWinBySelfDrawn，避免误标点炮且漏结算
@@ -497,7 +497,7 @@ export class GameEventHandler {
    * @returns 是否胡牌
    */
   private checkHu(player: Player, tile: Tile | null = null): boolean {
-    const result = RuleEngine.getHuDetails(player, tile);
+    const result = RuleEngine.getHuDetails(player, tile, {}, { ghost: this.game.ghostTile });
     if (result.canHu) {
       this.handlePlayerHu(player, tile);
     }
@@ -553,8 +553,8 @@ export class GameEventHandler {
    * @returns 是否成功碰牌
    */
   public async handlePeng(player: Player, tile: Tile): Promise<boolean> {
-    // 使用 RuleEngine 检查是否可以碰
-    if (!RuleEngine.canPeng(player, tile)) {
+    // 使用 RuleEngine 检查是否可以碰（鬼不可作目标）
+    if (!RuleEngine.canPeng(player, tile, this.game.ghostTile)) {
       displayManager.printError(`${player.name} 没有足够的牌进行碰牌`);
       return false;
     }
@@ -593,10 +593,11 @@ export class GameEventHandler {
    * @returns 是否成功杠牌
    */
   public async handleGang(player: Player, tile: Tile | null = null): Promise<boolean> {
-    // 准备游戏状态信息
+    // 准备游戏状态信息（含鬼：目标为鬼时不可明杠）
     const gameState = {
       currentPlayer: this.game.getCurrentPlayer(),
-      allPlayers: this.game.getAllPlayers()
+      allPlayers: this.game.getAllPlayers(),
+      ghost: this.game.ghostTile
     };
     
     // 使用 RuleEngine 检查是否可以杠
@@ -729,7 +730,7 @@ export class GameEventHandler {
       this.drawTileForPlayer(player, { notify: true });
 
       // 检查是否可以胡牌
-      const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true });
+      const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true }, { ghost: this.game.ghostTile });
       if (huResult.canHu) {
         displayManager.printSuccess(`${player.name} 暗杠后胡牌！类型：${huResult.description}`);
         this.handlePlayerHu(player, null);
@@ -760,7 +761,7 @@ export class GameEventHandler {
     const drawnTile = this.drawTileForPlayer(player, { notify: true });
     
     // 检查是否可以胡牌，并指定游戏状态为杠上开花
-    const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true });
+    const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true }, { ghost: this.game.ghostTile });
     if (huResult.canHu) {
       displayManager.printSuccess(`${player.name} 杠上开花胡牌！类型：${huResult.description}`);
       this.handlePlayerHu(player, null);
@@ -948,7 +949,7 @@ export class GameEventHandler {
       this.drawTileForPlayer(player, { notify: true });
       
       // 检查是否可以胡牌
-      const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true });
+      const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true }, { ghost: this.game.ghostTile });
       if (huResult.canHu) {
         displayManager.printSuccess(`${player.name} 补杠后胡牌！类型：${huResult.description}`);
         this.handlePlayerHu(player, null);
@@ -1021,7 +1022,7 @@ export class GameEventHandler {
     this.drawTileForPlayer(player, { notify: true });
     
     // 检查补到的牌是否可以胡牌
-    if (RuleEngine.canHu(player, null, { isDrawn: true })) {
+    if (RuleEngine.canHu(player, null, { isDrawn: true }, { ghost: this.game.ghostTile })) {
       displayManager.printSuccess(`${player.name} 补花后胡牌！`);
       this.handlePlayerHu(player, null);
       return true;
@@ -1040,7 +1041,7 @@ export class GameEventHandler {
     const possibleActions: PlayerAction[] = [PlayerAction.PASS];
     
     // 检查是否可以胡牌
-    if (RuleEngine.canHu(player, null)) {
+    if (RuleEngine.canHu(player, null, {}, { ghost: this.game.ghostTile })) {
       possibleActions.push(PlayerAction.HU);
     }
     
@@ -1110,7 +1111,7 @@ export class GameEventHandler {
    */
   public handlePlayerHu(player: Player, tile: Tile | null): void {
     // 获取胡牌详情
-    const huDetails = RuleEngine.getHuDetails(player, tile);
+    const huDetails = RuleEngine.getHuDetails(player, tile, {}, { ghost: this.game.ghostTile });
     if (huDetails.canHu) {
       // 如果是荣和，把胡的牌加到手牌
       if (tile) {
@@ -1244,7 +1245,7 @@ export class GameEventHandler {
     // 按照优先级检查响应：胡 > 杠 > 碰 > 吃
     // 先检查是否有人可以胡牌
     const canHuPlayers = otherPlayers.filter(p => 
-      RuleEngine.canHu(p, discardedTile)
+      RuleEngine.canHu(p, discardedTile, {}, { ghost: this.game.ghostTile })
     );
     
     let hasHu = false;
@@ -1275,7 +1276,11 @@ export class GameEventHandler {
     
     // 检查是否有人可以杠牌
     const canGangPlayers = otherPlayers.filter(p => 
-      RuleEngine.canGang(p, discardedTile, { currentPlayer: currentPlayer, allPlayers: allPlayers }).canGang
+      RuleEngine.canGang(p, discardedTile, {
+        currentPlayer: currentPlayer,
+        allPlayers: allPlayers,
+        ghost: this.game.ghostTile
+      }).canGang
     );
     
     if (canGangPlayers.length > 0) {
@@ -1307,7 +1312,7 @@ export class GameEventHandler {
     
     // 检查是否有人可以碰牌
     const canPengPlayers = otherPlayers.filter(p => 
-      RuleEngine.canPeng(p, discardedTile)
+      RuleEngine.canPeng(p, discardedTile, this.game.ghostTile)
     );
     
     if (canPengPlayers.length > 0) {
@@ -1442,7 +1447,7 @@ export class GameEventHandler {
       if (isSelfDrawn === undefined || isSelfDrawn === null) {
         isSelfDrawn = this.lastLoserIndex === -1;
       }
-      const huDetails = RuleEngine.getHuDetails(winningPlayer, null, { isDrawn: isSelfDrawn });
+      const huDetails = RuleEngine.getHuDetails(winningPlayer, null, { isDrawn: isSelfDrawn }, { ghost: this.game.ghostTile });
       const huType = huDetails.huType;
       debugLog(`[调试] 赢家胡牌类型: ${huType}, canHu: ${huDetails.canHu}`);
 
