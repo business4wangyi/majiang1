@@ -43,13 +43,44 @@ node scripts/test/run-mocha-cjs.js \
 
 ## 4. Concerns
 
-1. **抢杠胡响应窗会话接线**：快照已支持 `pendingAction.isRobbingKong`；真人机「补杠→等人抢」开窗路径若未在 session 置位，UI 仍只显示引擎给出的 `hu` 文案「胡」。需后续 session/handler 在可抢时置位。
-2. **翻鬼开局短动画**：一期以桌心「本局鬼」常驻为准，未做竞品级翻指示牌动画；不宣称视觉冲顶。
-3. **GD-CONV / 响应窗排布**：自动化合同绿 ≠ 人验通过；`responseConventionNote` 已诚实标注待人验。
-4. 任务要求 **不 push**；与本仓「提交后必须推送」覆盖冲突时，以本任务 brief 为准。
+1. **翻鬼开局短动画**：一期以桌心「本局鬼」常驻为准，未做竞品级翻指示牌动画；不宣称视觉冲顶。
+2. **GD-CONV / 响应窗排布**：自动化合同绿 ≠ 人验通过；`responseConventionNote` 已诚实标注待人验。
+3. 任务要求 **不 push**；与本仓「提交后必须推送」覆盖冲突时，以本任务 brief 为准。
 
 ## 5. Out of scope（已遵守）
 
 - F-Result 结算页、买马、联机好友房  
 - 材质/庭院冲顶毕业  
-- 会话层抢杠胡开窗完整人机路径（仅快照/UI 合同）
+
+---
+
+## Fix Round 1/5（Spec ❌ → 接通抢杠胡真路径）
+
+**Status:** PASS  
+**Date:** 2026-12-17  
+**Finding:** Critical — `handleBuGang` 不得直接 `handleQiangGang` 自动胡；须开 `WAITING_ACTION` + `isRobbingKong`，仅胡/过；过则补杠落地。
+
+### 改动
+
+- `handleBuGang`：可抢时只开窗（`allowedActions=[胡,过]`，`isRobbingKong:true`）；`commitDespiteRobbers` 才落地补杠
+- `GameSession.applyHumanResponse`：胡 → `handleQiangGang`；过 → `handleBuGang(..., { commitDespiteRobbers: true })`
+- AI 续走遇抢杠窗：人类可抢则暂停；仅 AI 可抢则自动抢
+
+### 覆盖测试
+
+| 测例 | 文件 |
+|------|------|
+| 可抢只开窗、再 `handleQiangGang` 抢成 | `tests/majiang/robbing-kong-semantics.test.ts` |
+| `commitDespiteRobbers` 补杠落地 | 同上 |
+| session：开窗 + 快照仅胡/过文案抢杠胡 | `tests/majiang/rob-kong-session.test.ts` |
+| session：选胡抢成 / 选过落地 | 同上 |
+
+### 命令与输出
+
+```bash
+node scripts/test/run-mocha-cjs.js \
+  tests/majiang/robbing-kong-semantics.test.ts \
+  tests/majiang/rob-kong-session.test.ts
+```
+
+末行：**`3479 passing`**，失败 0。

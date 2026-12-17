@@ -304,7 +304,7 @@ export class GameSession {
 
   /**
    * 回合内暗杠/补杠：tile=null 走 RuleEngine.canGang → handleGang。
-   * 人类 requirePlayerToDiscard 仅提示、不阻塞；状态保持 PLAYING。
+   * 补杠可被抢时停在 WAITING_ACTION（isRobbingKong）；人类 requirePlayerToDiscard 仅提示。
    */
   private async applyHumanTurnGang(): Promise<void> {
     const human = this.getHumanPlayer();
@@ -320,8 +320,35 @@ export class GameSession {
     }
     const ok = await this.handler.handleGang(human, null);
     if (!ok) throw new SessionActionError('gang failed');
+    if (this.game.pendingAction?.isRobbingKong) {
+      await this.autoResolveRobKongIfNoHuman();
+      return;
+    }
     if (this.game.state !== GameState.ENDED) {
       this.game.setState(GameState.PLAYING);
+    }
+  }
+
+  /**
+   * 抢杠窗：人类在 waitingPlayers 则暂停；仅 AI 可抢则自动抢杠胡。
+   */
+  private async autoResolveRobKongIfNoHuman(): Promise<void> {
+    const pending = this.game.pendingAction;
+    if (!pending?.isRobbingKong || !pending.tile) return;
+    const players = this.game.getAllPlayers();
+    const human = this.getHumanPlayer();
+    const humanWaiting = pending.waitingPlayers.some((i) => players[i]?.id === human.id);
+    if (humanWaiting) return;
+
+    const robber = players[pending.waitingPlayers[0]];
+    if (!robber) {
+      this.clearResponseWindow();
+      return;
+    }
+    const ok = await this.handler.handleQiangGang(robber, [pending.tile]);
+    this.clearResponseWindow();
+    if (ok || this.game.state === GameState.ENDED) {
+      this.markWinnerStats();
     }
   }
 
@@ -387,6 +414,28 @@ export class GameSession {
     }
 
     if (enumAction === PlayerAction.PASS) {
+      if (pending.isRobbingKong) {
+        // 过：补杠落地（commitDespiteRobbers）；抢杠窗关闭
+        const declarer = this.game.getAllPlayers().find((p) => p.id === pending.fromPlayerId);
+        if (!declarer) throw new SessionActionError('rob kong declarer missing');
+        this.clearResponseWindow();
+        const ok = await this.handler.handleBuGang(declarer, { commitDespiteRobbers: true });
+        if (!ok) throw new SessionActionError('bu gang after pass failed');
+        if (this.game.state === GameState.ENDED) {
+          this.markWinnerStats();
+          return;
+        }
+        this.game.setState(GameState.PLAYING);
+        // 补杠路径内已要求杠家出牌；AI 出完后须 nextTurn 再续走，避免二次 forceDiscard
+        const cur = this.game.getCurrentPlayer();
+        if (cur?.type === PlayerType.AI && !cur.needsToDiscard()) {
+          this.handler.nextTurn();
+        }
+        if (this.game.getCurrentPlayer()?.type === PlayerType.AI) {
+          await this.advanceAiUntilHumanOrEnd();
+        }
+        return;
+      }
       await this.withHumanAutoPass(async () => {
         await this.handler.checkOtherPlayersResponse(tile);
       });
@@ -407,6 +456,13 @@ export class GameSession {
     }
 
     if (enumAction === PlayerAction.HU) {
+      if (pending.isRobbingKong) {
+        const ok = await this.handler.handleQiangGang(human, [tile]);
+        this.clearResponseWindow();
+        if (!ok) throw new SessionActionError('qiang gang hu failed');
+        this.markWinnerStats();
+        return;
+      }
       this.handler.handlePlayerHu(human, tile);
       this.clearResponseWindow();
       this.markWinnerStats();
@@ -500,6 +556,17 @@ export class GameSession {
         }
 
         const special = await this.handler.checkSpecialActions(current);
+        // 补杠开抢杠窗：停给人类，或仅 AI 可抢则自动结算
+        if ((this.game.state as GameState) === GameState.WAITING_ACTION) {
+          await this.autoResolveRobKongIfNoHuman();
+          if ((this.game.state as GameState) === GameState.WAITING_ACTION) {
+            return;
+          }
+          if ((this.game.state as GameState) === GameState.ENDED) {
+            this.markWinnerStats();
+            return;
+          }
+        }
         if (this.handler.checkGameEnd() || this.game.getRemainingTiles() <= 0) {
           this.game.setState(GameState.ENDED);
           this.markWinnerStats();
@@ -522,6 +589,12 @@ export class GameSession {
         if ((this.game.state as GameState) === GameState.ENDED) {
           this.markWinnerStats();
           return;
+        }
+        if ((this.game.state as GameState) === GameState.WAITING_ACTION) {
+          await this.autoResolveRobKongIfNoHuman();
+          if ((this.game.state as GameState) === GameState.WAITING_ACTION) {
+            return;
+          }
         }
       }
     } finally {

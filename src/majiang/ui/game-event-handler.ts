@@ -917,22 +917,46 @@ export class GameEventHandler {
   }
 
   /**
-   * 处理玩家补杠
-   * 若有人可抢杠胡：补杠不成立，改走抢杠胡（点炮类）
+   * 处理玩家补杠。
+   * 若有人可抢杠胡：默认只开响应窗（isRobbingKong），不自动胡、不落地补杠；
+   * 选「过」后由会话以 commitDespiteRobbers 再调本方法落地补杠。
    */
-  public async handleBuGang(player: Player): Promise<boolean> {
+  public async handleBuGang(
+    player: Player,
+    options: { commitDespiteRobbers?: boolean } = {}
+  ): Promise<boolean> {
     const bu = RuleEngine.checkBuGang(player);
     if (!bu.canGang || !bu.tiles || bu.tiles.length < 4) {
       return false;
     }
     const kongTile = bu.tiles[bu.tiles.length - 1];
+    const allPlayers = this.game.getAllPlayers();
 
-    // 抢杠优先：成功则补杠不落地
-    const robber = this.game.getAllPlayers().find(
-      (p) => p !== player && RuleEngine.checkQiangGang(p, kongTile, player, this.game.ghostTile).canGang
-    );
-    if (robber) {
-      return this.handleQiangGang(robber, [kongTile]);
+    if (!options.commitDespiteRobbers) {
+      const robbers = allPlayers.filter(
+        (p) =>
+          p !== player &&
+          RuleEngine.checkQiangGang(p, kongTile, player, this.game.ghostTile).canGang
+      );
+      if (robbers.length > 0) {
+        const waitingPlayers = robbers
+          .map((r) => allPlayers.findIndex((p) => p.id === r.id))
+          .filter((i) => i >= 0);
+        this.game.setCurrentPlayerIndex(allPlayers.findIndex((p) => p.id === player.id));
+        this.game.setLastDiscardedTile(kongTile);
+        this.game.setState(GameState.WAITING_ACTION);
+        this.game.setPendingAction({
+          tile: kongTile,
+          fromPlayerId: player.id,
+          allowedActions: [PlayerAction.HU, PlayerAction.PASS],
+          waitingPlayers,
+          isRobbingKong: true,
+        });
+        displayManager.printWarning(
+          `${player.name} 补杠可被抢，等待抢杠胡响应（仅胡/过）`
+        );
+        return true;
+      }
     }
 
     if (!player.gang(null)) {
@@ -940,7 +964,7 @@ export class GameEventHandler {
     }
     displayManager.printSuccess(`${player.name} 补杠了一组牌`);
 
-    const playerIndex = this.game.getAllPlayers().findIndex(p => p.id === player.id);
+    const playerIndex = allPlayers.findIndex((p) => p.id === player.id);
     if (playerIndex !== -1) {
       this.game.setCurrentPlayerIndex(playerIndex);
       this.updatePlayerState(playerIndex);
@@ -954,7 +978,12 @@ export class GameEventHandler {
 
     this.drawTileForPlayer(player, { notify: true });
 
-    const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true }, { ghost: this.game.ghostTile });
+    const huResult = RuleEngine.getHuDetails(
+      player,
+      null,
+      { isDrawn: true, isAfterKong: true },
+      { ghost: this.game.ghostTile }
+    );
     if (huResult.canHu) {
       displayManager.printSuccess(`${player.name} 补杠后胡牌！类型：${huResult.description}`);
       this.handlePlayerHu(player, null);
