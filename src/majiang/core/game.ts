@@ -7,6 +7,7 @@ import { displayManager } from '../ui/display-manager';
 import { AIPlayer } from '../strategy/agents/ai-player';
 import { HumanPlayer } from '../ui/human-player';
 import { GhostIdentity, computeGhostFromIndicator } from '../core/ghost';
+import { TuidaohuRuleOptions } from '../core/tuidaohu-non-goals';
 
 // 游戏状态
 export enum GameState {
@@ -40,6 +41,11 @@ export class Game {
 
   /** 是否鬼牌局（默认关，避免影响既有无鬼流程） */
   public enableGhost: boolean = false;
+  /**
+   * 是否启用错误「字牌当花」补花（风/箭 → flowerTiles）。
+   * 推倒胡一期默认关；真花牌另开开关，与 enableGhost 正交。
+   */
+  public enableHonorAsFlower: boolean = false;
   /** 翻开的指示牌（仅 enableGhost 时有值） */
   public ghostIndicator: Tile | null = null;
   /** 本局鬼身份（仅 enableGhost 时有值；禁止写入 flowerTiles） */
@@ -59,6 +65,16 @@ export class Game {
     if (!enabled) {
       this.clearGhostState();
     }
+  }
+
+  public setEnableHonorAsFlower(enabled: boolean): void {
+    this.enableHonorAsFlower = enabled;
+  }
+
+  /** 应用推倒胡入口规则（两入口均关闭字牌当花） */
+  public applyTuidaohuRules(opts: TuidaohuRuleOptions): void {
+    this.setEnableGhost(opts.enableGhost);
+    this.setEnableHonorAsFlower(opts.enableHonorAsFlower);
   }
 
   public clearGhostState(): void {

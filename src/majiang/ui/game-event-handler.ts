@@ -1000,7 +1000,11 @@ export class GameEventHandler {
    * @returns 是否成功处理花牌
    */
   public handleHuaPai(player: Player, tile: Tile): boolean {
-    // 检查是否是花牌
+    // F-15：推倒胡默认关闭错误「字牌当花」；禁止复用本路径当鬼
+    if (!this.game.enableHonorAsFlower) {
+      return false;
+    }
+    // 检查是否是花牌（仅 enableHonorAsFlower 时风/箭可走此错误路径）
     if (tile.type !== TileType.FENG && tile.type !== TileType.JIAN) {
       return false;
     }
