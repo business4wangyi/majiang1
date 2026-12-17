@@ -74,11 +74,25 @@
       (modelError && modelError.diagnosticContext) ||
       null;
 
+    const enableGhost = Boolean(source.enableGhost);
+    const isRobbingKong = Boolean(source.isRobbingKong);
+    if (isRobbingKong) {
+      const hu = actions.find((a) => a.id === "hu" && a.available);
+      if (hu && (!hu.label || hu.label === "hu" || hu.label === "胡")) {
+        hu.label = "抢杠胡";
+      }
+    }
+
     return {
       gameId: source.gameId || "demo-round-001",
       phase,
       currentPlayerId: source.currentPlayerId || "south",
       selfSeatId: source.selfSeatId || "south",
+      enableGhost,
+      ghostTileLabel: enableGhost && source.ghostTileLabel ? String(source.ghostTileLabel) : null,
+      ghostIndicatorLabel:
+        enableGhost && source.ghostIndicatorLabel ? String(source.ghostIndicatorLabel) : null,
+      isRobbingKong,
       wallCount: Number.isFinite(source.wallCount) ? source.wallCount : 0,
       roundInfo: source.roundInfo || "东一局",
       turnHint: source.turnHint || "等待状态更新",
@@ -144,6 +158,9 @@
       currentPlayerId: "south",
       selfSeatId: "south",
       enableGhost: true,
+      ghostTileLabel: "发",
+      ghostIndicatorLabel: "中",
+      isRobbingKong: false,
       wallCount: 36,
       roundInfo: "东风局",
       turnHint: "右家打出三万，你可胡",

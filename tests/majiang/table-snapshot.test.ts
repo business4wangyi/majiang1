@@ -141,4 +141,63 @@ describe('TableSnapshot (CAP-ENG-SNAP / MJ-ACC-SNAP-01)', function () {
       '出牌回合暗杠不得被 PHASE_ACTION_SCOPE 滤掉'
     );
   });
+
+  it('F-Table：鬼局快照带 ghostTileLabel；无鬼局清空鬼字段', () => {
+    const ghostSession = GameSession.create({ mode: 'api', enableGhost: true });
+    ghostSession.start();
+    const ghostSnap = ghostSession.getTableSnapshot();
+    expect(ghostSnap.enableGhost).to.equal(true);
+    expect(ghostSnap).to.include.keys('ghostTileLabel', 'ghostIndicatorLabel', 'isRobbingKong');
+    expect(ghostSnap.ghostTileLabel).to.be.a('string').that.is.not.empty;
+    expect(ghostSnap.ghostIndicatorLabel).to.be.a('string').that.is.not.empty;
+    expect(ghostSnap.isRobbingKong).to.equal(false);
+
+    const plainSession = GameSession.create({ mode: 'api', enableGhost: false });
+    plainSession.start();
+    const plainSnap = plainSession.getTableSnapshot();
+    expect(plainSnap.enableGhost).to.equal(false);
+    expect(plainSnap.ghostTileLabel).to.equal(null);
+    expect(plainSnap.ghostIndicatorLabel).to.equal(null);
+
+    const vmGhost = createTableViewModelFromSnapshot(ghostSnap) as unknown as {
+      enableGhost: boolean;
+      ghostTileLabel: string | null;
+    };
+    expect(vmGhost.enableGhost).to.equal(true);
+    expect(vmGhost.ghostTileLabel).to.equal(ghostSnap.ghostTileLabel);
+
+    const vmPlain = createTableViewModelFromSnapshot(plainSnap) as unknown as {
+      enableGhost: boolean;
+      ghostTileLabel: string | null;
+    };
+    expect(vmPlain.enableGhost).to.equal(false);
+    expect(vmPlain.ghostTileLabel).to.equal(null);
+  });
+
+  it('F-Table：pending isRobbingKong 时胡动作标签为抢杠胡', () => {
+    const session = GameSession.create({ mode: 'api' });
+    session.start();
+    session.game.setState(GameState.WAITING_ACTION);
+    session.game.pendingAction = {
+      tile: new Tile(TileType.WAN, 5, 9002),
+      fromPlayerId: 0,
+      allowedActions: [PlayerAction.HU, PlayerAction.PASS],
+      waitingPlayers: [1],
+      isRobbingKong: true,
+    };
+    const snap = session.getTableSnapshot();
+    expect(snap.isRobbingKong).to.equal(true);
+    const hu = snap.availableActions.find((a) => a.id === 'hu' && a.available);
+    expect(hu, '须有可用胡').to.exist;
+    expect(hu!.label).to.equal('抢杠胡');
+    expect(snap.turnHint).to.match(/抢杠胡/);
+
+    const vm = createTableViewModelFromSnapshot(snap) as unknown as {
+      isRobbingKong: boolean;
+      availableActions: Array<{ id: string; label: string; available: boolean }>;
+    };
+    expect(vm.isRobbingKong).to.equal(true);
+    const vmHu = vm.availableActions.find((a) => a.id === 'hu' && a.available);
+    expect(vmHu!.label).to.equal('抢杠胡');
+  });
 });

@@ -25,6 +25,8 @@ export interface PendingAction {
   allowedActions: PlayerAction[];
   waitingPlayers: number[];
   timeoutId?: NodeJS.Timeout;
+  /** 抢杠胡响应窗：UI 文案「抢杠胡」；会话层置位，UI 不自算 */
+  isRobbingKong?: boolean;
 }
 
 // 游戏类 - 只负责游戏状态管理和核心逻辑

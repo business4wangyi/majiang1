@@ -1171,6 +1171,83 @@ body {
   font-weight: 800;
 }
 
+.score-wall.is-wall-empty #scoreCoreWall,
+#tablePage.is-wall-empty #wallCount {
+  color: #ffb4a8;
+}
+
+.ghost-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 3px 8px 3px 10px;
+  border-radius: 999px;
+  background: rgba(12, 28, 48, 0.88);
+  border: 1px solid rgba(90, 150, 255, 0.55);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #cfe0ff;
+  max-width: 100%;
+}
+
+.ghost-pill.hidden {
+  display: none !important;
+}
+
+.ghost-pill-text {
+  white-space: nowrap;
+}
+
+.ghost-pill-tile {
+  display: inline-flex;
+  width: 22px;
+  height: 30px;
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.ghost-pill-tile .tile-asset,
+.ghost-pill-tile .tile-atlas {
+  width: 100%;
+  height: 100%;
+}
+
+.hand-tiles .tile.tile--ghost {
+  box-shadow: 0 0 0 2px rgba(47, 116, 224, 0.55), 0 6px 14px rgba(0, 0, 0, 0.28);
+}
+
+.hand-tiles .tile.tile--ghost::after {
+  content: "鬼";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 2;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  color: #dce9ff;
+  background: rgba(20, 60, 140, 0.85);
+  border-radius: 3px;
+  padding: 1px 3px;
+  pointer-events: none;
+}
+
+.response-convention-note {
+  margin: 4px 12px 0;
+  padding: 0;
+  text-align: center;
+  font-size: 11px;
+  color: rgba(220, 230, 224, 0.55);
+  letter-spacing: 0.02em;
+}
+
+.response-convention-note.hidden {
+  display: none !important;
+}
+
 /* 桌心说明抽屉：弱化不抢主；保留 id 供展开；避开牌河贴盘区 */
 .center-detail-drawer,
 .latest-action-wrap.table-aux {

@@ -176,6 +176,10 @@
               <div class="score-core">
                 <div class="score-round">东风局</div>
                 <div class="score-wall"><span class="score-wall-label">余牌</span><span id="scoreCoreWall">36</span></div>
+                <span id="ghostPill" class="ghost-pill hidden" aria-label="本局鬼">
+                  <span class="ghost-pill-text">本局鬼</span>
+                  <span id="ghostPillTile" class="ghost-pill-tile" aria-hidden="true"></span>
+                </span>
               </div>
             </div>
             <div class="latest-action-wrap center-detail-drawer table-aux">
@@ -282,6 +286,7 @@
           <button type="button" class="action-btn action-seal action-confirm-cancel" data-action-id="cancel" data-phase-scope="turn" hidden>取消</button>
           <button id="openResult" type="button" class="action-btn action-seal action-secondary action-btn-aux">查看结算</button>
         </section>
+        <p id="responseConventionNote" class="response-convention-note hidden" role="note">响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验</p>
 
         <section class="hand-panel">
           <div class="hand-head"><span>你的手牌</span><span id="actionReason" class="action-reason"></span></div>

@@ -605,13 +605,40 @@ function renderLobby() {
   }
 }
 
+function renderGhostPill(model) {
+  const pill = document.getElementById("ghostPill");
+  const tileNode = document.getElementById("ghostPillTile");
+  if (!pill || !tileNode) return;
+  const ghostOn = model.enableGhost === true && Boolean(model.ghostTileLabel);
+  pill.classList.toggle("hidden", !ghostOn);
+  const text = pill.querySelector(".ghost-pill-text");
+  if (text) text.textContent = (UiCopy.table && UiCopy.table.ghostPillLabel) || "本局鬼";
+  if (ghostOn) {
+    tileNode.innerHTML = "";
+    applyTileVisual(tileNode, model.ghostTileLabel, { assetClassName: "tile-asset tile-asset--mini" });
+    pill.setAttribute("aria-label", `本局鬼 ${normalizeTileLabel(model.ghostTileLabel)}`);
+  } else {
+    tileNode.innerHTML = "";
+    pill.removeAttribute("aria-label");
+  }
+}
+
 function renderStatus(model) {
+  const wallEmpty = Number(model.wallCount) === 0;
+  const wallText = wallEmpty
+    ? (UiCopy.table && UiCopy.table.wallEmptyLabel) || "空"
+    : String(model.wallCount);
   document.getElementById("turnHint").textContent = model.turnHint;
-  document.getElementById("wallCount").textContent = String(model.wallCount);
+  document.getElementById("wallCount").textContent = wallText;
   document.getElementById("roundInfo").textContent = model.roundInfo;
   document.getElementById("centerRoundInfo").textContent = model.roundInfo;
-  document.getElementById("centerWallCount").textContent = String(model.wallCount);
-  document.getElementById("scoreCoreWall").textContent = String(model.wallCount);
+  document.getElementById("centerWallCount").textContent = wallText;
+  const scoreCoreWall = document.getElementById("scoreCoreWall");
+  scoreCoreWall.textContent = wallText;
+  const scoreWall = scoreCoreWall.closest(".score-wall");
+  if (scoreWall) scoreWall.classList.toggle("is-wall-empty", wallEmpty);
+  document.getElementById("tablePage").classList.toggle("is-wall-empty", wallEmpty);
+  renderGhostPill(model);
 
   const latestMain = `${model.latestEvent.actor} ${model.latestEvent.verb} ${model.latestEvent.tile}`.trim();
   const latestSub = `${model.latestEvent.target}：${model.latestEvent.responseHint}`;
@@ -859,6 +886,11 @@ function renderRiver(model) {
   });
 }
 
+function isGhostHandTile(tile, model) {
+  if (!model || !model.enableGhost || !model.ghostTileLabel) return false;
+  return normalizeTileLabel(tile) === normalizeTileLabel(model.ghostTileLabel);
+}
+
 function renderHand(model) {
   const hand = document.getElementById("handTiles");
   hand.innerHTML = "";
@@ -872,11 +904,13 @@ function renderHand(model) {
     btn.className = "tile";
     btn.dataset.handIndex = String(idx);
     if (idx === model.drawnTileIndex) btn.classList.add("tile--drawn");
+    if (isGhostHandTile(tile, model)) btn.classList.add("tile--ghost");
     if (model.phase === "response_window" && tile === model.responseContext.tile) btn.classList.add("tile--response-match");
     if (appState.selectedTileIndex === idx && model.phase === "response_window") btn.classList.add("tile--response-focus");
     if (appState.selectedTileIndex === idx) btn.classList.add("selected");
     applyTileVisual(btn, tile, { assetClassName: "tile-asset tile-asset--hand" });
-    btn.setAttribute("aria-label", `手牌 ${tile}${appState.selectedTileIndex === idx ? "，已选中" : ""}`);
+    const ghostMark = isGhostHandTile(tile, model) ? "，鬼" : "";
+    btn.setAttribute("aria-label", `手牌 ${tile}${ghostMark}${appState.selectedTileIndex === idx ? "，已选中" : ""}`);
     btn.setAttribute("aria-pressed", appState.selectedTileIndex === idx ? "true" : "false");
     btn.disabled = lockHand;
     btn.addEventListener("click", () => {
@@ -946,11 +980,17 @@ function renderActionBar(model) {
     });
   }
   document.getElementById("availableActionTitle").textContent = scope === "response" ? "可响应：" : scope === "turn" ? "可操作：" : "当前动作：";
+  const robKongLabel = (UiCopy.table && UiCopy.table.robKongLabel) || "抢杠胡";
   document.querySelectorAll("[data-action-id]").forEach((btn) => {
     const actionId = btn.getAttribute("data-action-id");
     const action = actionMap.get(actionId) || { label: btn.textContent, available: false, reasonText: "当前不可用" };
     const actionLabelFallback = { hu: "胡", pass: "过", peng: "碰", gang: "杠", chi: "吃", discard: "出牌", confirm: "确认", cancel: "取消" };
-    btn.textContent = action.label && action.label !== actionId ? action.label : (actionLabelFallback[actionId] || action.label || actionId);
+    let labelText = action.label && action.label !== actionId ? action.label : (actionLabelFallback[actionId] || action.label || actionId);
+    // 抢杠胡：快照/引擎标 isRobbingKong 或 label 已是产品文案；UI 不自算可否抢
+    if (actionId === "hu" && action.available && (model.isRobbingKong || labelText === robKongLabel)) {
+      labelText = robKongLabel;
+    }
+    btn.textContent = labelText;
     btn.classList.remove("action-primary", "action-main-path", "action-available", "action-disabled", "hidden-by-phase");
     btn.removeAttribute("data-primary");
     const phaseScope = (btn.getAttribute("data-phase-scope") || "").split(",");
@@ -999,11 +1039,23 @@ function renderActionBar(model) {
 
   if (scope === "response") {
     const targetTile = model.responseContext.tile || model.latestEvent.tile || "目标牌";
-    actionStageSummary.textContent = `右家打出${targetTile}，可胡。主动作【胡】；次动作【过】。`;
+    if (model.isRobbingKong) {
+      actionStageSummary.textContent = `可抢杠胡（${targetTile}）。主动作【抢杠胡】；次动作【过】。`;
+    } else {
+      actionStageSummary.textContent = `右家打出${targetTile}，可胡。主动作【胡】；次动作【过】。`;
+    }
   } else if (scope === "turn") {
     actionStageSummary.textContent = `出牌阶段：点已抬起的牌即可打出；换牌时先点按抬起，再点一次打出。`;
   } else {
     actionStageSummary.textContent = "当前不可操作：请等待系统推进到可行动阶段。";
+  }
+
+  const conventionNote = document.getElementById("responseConventionNote");
+  if (conventionNote) {
+    conventionNote.textContent =
+      (UiCopy.table && UiCopy.table.responseConventionNote) ||
+      "响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验";
+    conventionNote.classList.toggle("hidden", scope !== "response");
   }
 
   const resultButton = document.getElementById("openResult");
@@ -1319,6 +1371,9 @@ async function defaultGameCreationHandler({ lobby } = {}) {
     tableSnapshot: {
       ...base,
       enableGhost,
+      ghostTileLabel: enableGhost ? base.ghostTileLabel || "发" : null,
+      ghostIndicatorLabel: enableGhost ? base.ghostIndicatorLabel || "中" : null,
+      isRobbingKong: false,
       phase: "player_turn",
       turnHint: "轮到你出牌",
       availableActions: (base.availableActions || []).map((action) => {
