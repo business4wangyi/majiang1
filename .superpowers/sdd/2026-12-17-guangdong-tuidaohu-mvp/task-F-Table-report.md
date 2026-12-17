@@ -2,7 +2,7 @@
 
 **Status:** PASS  
 **Date:** 2026-12-17  
-**Commits:**（提交后回填）
+**Commits:**`fe6f3cd` feat(table): 局内桌心鬼标与抢杠胡响应（F-Table）
 
 ## 1. 验收对照
 
