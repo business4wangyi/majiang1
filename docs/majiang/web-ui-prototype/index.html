@@ -327,16 +327,36 @@
 
     <div id="resultModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="结算结果">
       <div class="modal-content result-modal-panel" tabindex="-1">
+        <!-- 单列信息链：谁赢 → 英雄分 → 牌面 → 番型/四家分 → 会话累计 → 再来主/回大厅次 -->
+        <header class="result-top">
+          <div class="result-top-text">
+            <p id="resultHeadline" class="result-headline">胡牌</p>
+            <p id="resultModeLine" class="result-mode-line">推倒胡 · 鬼牌局</p>
+          </div>
+          <div class="result-top-badges">
+            <span id="resultModeBadge" class="result-mode-badge">鬼牌局</span>
+            <span id="resultGameIndex" class="result-mode-badge result-game-index">第 1 局</span>
+          </div>
+        </header>
         <div id="resultHero" class="result-hero">
           <span id="resultTypeBadge" class="result-type-badge">自摸</span>
-          <p id="resultHeadline" class="result-headline">胡牌</p>
+          <p id="resultHeroScore" class="result-hero-score">+0</p>
           <p id="resultSubline" class="result-subline">赢家：你 · 支付方：其余三家</p>
+          <div id="resultMiddle" class="result-middle">
+            <div id="resultWinningTiles" class="result-winning-tiles" hidden aria-label="胡牌牌面"></div>
+            <p id="resultStatusBar" class="result-status-bar" hidden></p>
+          </div>
         </div>
-        <div id="resultMiddle" class="result-middle">
-          <div id="resultWinningTiles" class="result-winning-tiles" hidden aria-label="胡牌牌面"></div>
-          <p id="resultStatusBar" class="result-status-bar" hidden></p>
+        <section id="resultDetailPanel" class="result-detail-panel" aria-label="番型与本局分">
+          <h2 class="result-panel-title">番型明细</h2>
+          <ul id="resultFanList" class="result-fan-list" aria-label="番型"></ul>
+          <h2 class="result-panel-title">四家本局分</h2>
+          <div id="resultScoreCards" class="result-score-cards" aria-label="四家分数"></div>
+        </section>
+        <div id="resultSessionBar" class="result-session-bar" aria-live="polite">
+          <div id="resultSessionMeta">会话累计（关页清零）· 共 <strong id="resultSessionGames">0</strong> 局</div>
+          <div id="resultSessionTotals">—</div>
         </div>
-        <div id="resultScoreCards" class="result-score-cards" aria-label="四家分数"></div>
         <div id="resultTableWrap" class="sr-only">
           <h2 id="resultTitle">分数变化与角色</h2>
           <p id="resultReason"></p>
@@ -349,7 +369,7 @@
         <div class="modal-actions result-modal-actions">
           <button id="restartBtn" type="button" class="action-btn result-restart">再来一局</button>
           <div class="result-secondary-actions">
-            <button id="backLobbyBtn" type="button" class="action-btn action-secondary">回到大厅</button>
+            <button id="backLobbyBtn" type="button" class="action-btn action-secondary">回大厅</button>
             <button id="openReplay" type="button" class="action-btn action-secondary">查看复盘</button>
             <button id="closeResult" type="button" class="action-btn action-secondary">关闭</button>
           </div>

@@ -67,6 +67,19 @@
     responseConventionNote: "响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验",
   };
 
+  const result = {
+    modeGhost: "鬼牌局",
+    modePlain: "无鬼局",
+    modeLineGhost: "推倒胡 · 鬼牌局",
+    modeLinePlain: "推倒胡 · 无鬼局",
+    sessionHint: "会话累计（关页清零）",
+    restart: "再来一局",
+    backLobby: "回大厅",
+    fanTitle: "番型明细",
+    scoreTitle: "四家本局分",
+    noMaiMa: "无买马",
+  };
+
   return {
     UNWIRED,
     formatLoadError,
@@ -75,5 +88,6 @@
     unwiredLabel,
     lobby,
     table,
+    result,
   };
 });

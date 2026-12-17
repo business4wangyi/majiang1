@@ -5,6 +5,8 @@ const {
   createDefaultSessionScore,
   shouldShowSessionChip,
   formatSessionScoreDisplay,
+  applyResultToSessionScore,
+  formatSessionResultLine,
   createDefaultTableSnapshot,
   createResultSummary,
 } = window.MajiangViewModelAdapter;
@@ -42,8 +44,10 @@ document.body.classList.toggle("acceptance-mode", IS_ACCEPTANCE_MODE);
 
 const appState = {
   lobby: createDefaultLobbyState(),
-  /** 会话累计仅内存；关页清零；有局才显（F-08） */
+  /** 会话累计仅内存；关页清零；有局才显（F-08）；结算写入见 applySessionFromResult */
   sessionScore: createDefaultSessionScore(),
+  /** 防重复写入：同一 gameId 只累加一次 */
+  sessionAppliedGameId: null,
   route: "lobby", // lobby | table
   phase: "lobby_idle", // lobby_idle | creating_game | lobby_error | table_loading | table
   tableSnapshot: createDefaultTableSnapshot(),
@@ -1133,9 +1137,34 @@ function renderDiagnostics(model) {
   );
 }
 
+/** 结算完成后写入会话累计（同 gameId 只写一次；abort 不计） */
+function applySessionFromResult(model) {
+  const summary = model && model.resultSummary;
+  if (!summary) return;
+  const gameId = model.gameId || "unknown";
+  if (appState.sessionAppliedGameId === gameId) return;
+  const rows = Array.isArray(summary.rows) ? summary.rows : [];
+  const selfSeat =
+    (model.seats || []).find((s) => s.id === model.selfSeatId) ||
+    (model.seats || [])[0];
+  const seatName = selfSeat && selfSeat.name;
+  const selfName =
+    (seatName && rows.some((r) => r.player === seatName) && seatName) ||
+    (rows[0] && rows[0].player) ||
+    "玩家1";
+  appState.sessionScore = applyResultToSessionScore(appState.sessionScore, summary, {
+    selfPlayerName: selfName,
+  });
+  if (summary.type !== "abort") {
+    appState.sessionAppliedGameId = gameId;
+  }
+}
+
 function renderResult(model) {
   const summary = model.resultSummary;
   if (!summary) return;
+
+  applySessionFromResult(model);
 
   document.getElementById("resultTitle").textContent = "分数变化与角色";
   document.getElementById("resultReason").textContent = summary.reason || "";
@@ -1143,13 +1172,36 @@ function renderResult(model) {
   const hero = document.getElementById("resultHero");
   const badge = document.getElementById("resultTypeBadge");
   const headline = document.getElementById("resultHeadline");
+  const heroScore = document.getElementById("resultHeroScore");
   const subline = document.getElementById("resultSubline");
+  const modeBadge = document.getElementById("resultModeBadge");
+  const modeLine = document.getElementById("resultModeLine");
+  const gameIndex = document.getElementById("resultGameIndex");
   const tilesEl = document.getElementById("resultWinningTiles");
   const statusEl = document.getElementById("resultStatusBar");
+  const fanList = document.getElementById("resultFanList");
   const cardsEl = document.getElementById("resultScoreCards");
+  const sessionGames = document.getElementById("resultSessionGames");
+  const sessionTotals = document.getElementById("resultSessionTotals");
   const diag = document.getElementById("resultDiag");
 
+  const ghostOn = model.enableGhost === true;
+  if (modeBadge) {
+    modeBadge.textContent = ghostOn ? UiCopy.result.modeGhost : UiCopy.result.modePlain;
+  }
+  if (modeLine) {
+    modeLine.textContent = ghostOn ? UiCopy.result.modeLineGhost : UiCopy.result.modeLinePlain;
+  }
+  if (gameIndex) {
+    const n = Math.max(1, Number(appState.sessionScore.gamesPlayed) || 1);
+    gameIndex.textContent = `第 ${n} 局`;
+  }
+
   hero.classList.remove("is-tsumo", "is-ron", "is-draw", "is-abort");
+  const isRob =
+    summary.isRobbingKong === true ||
+    /抢杠/.test(String(summary.reason || "")) ||
+    /抢杠/.test(String(summary.title || ""));
   const typeClass =
     summary.type === "ron"
       ? "is-ron"
@@ -1161,8 +1213,8 @@ function renderResult(model) {
   hero.classList.add(typeClass);
 
   if (summary.type === "ron") {
-    badge.textContent = "点炮胡";
-    headline.textContent = "胡牌";
+    badge.textContent = isRob ? "抢杠胡" : "点炮胡";
+    headline.textContent = isRob ? "你抢杠胡了" : "胡牌";
   } else if (summary.type === "draw") {
     badge.textContent = "流局";
     headline.textContent = "流局";
@@ -1171,20 +1223,28 @@ function renderResult(model) {
     headline.textContent = "本局中止";
   } else {
     badge.textContent = "自摸";
-    headline.textContent = "胡牌";
+    headline.textContent = "你自摸了";
   }
 
   const winnerRow = summary.rows.find((row) => row.role === "胡牌者") || summary.rows[0];
   const payerRows = summary.rows.filter((row) => String(row.delta).startsWith("-"));
   const payers = payerRows.map((row) => row.player).join("、");
   const discarderRow = summary.rows.find((row) => row.role === "点炮方");
+  if (heroScore) {
+    heroScore.textContent =
+      summary.type === "draw" || summary.type === "abort"
+        ? "0"
+        : String((winnerRow && winnerRow.delta) || "0");
+  }
 
   if (summary.type === "draw") {
     subline.textContent = summary.reason || "无人胡牌";
   } else if (summary.type === "abort") {
     subline.textContent = "本局不计分";
   } else if (summary.type === "ron") {
-    subline.textContent = `赢家：${winnerRow.player} · 放炮：${discarderRow?.player || "未知"}`;
+    subline.textContent = isRob
+      ? `赢家：${winnerRow.player} · 补杠被抢`
+      : `赢家：${winnerRow.player} · 放炮：${discarderRow?.player || "未知"}`;
   } else {
     subline.textContent = `赢家：${winnerRow.player} · 三家共同支付：${payers || "无"}`;
   }
@@ -1217,6 +1277,18 @@ function renderResult(model) {
     }
   }
 
+  // 番型（无买马）
+  if (fanList) {
+    fanList.innerHTML = "";
+    const fans = Array.isArray(summary.fanLines) ? summary.fanLines : [];
+    fanList.classList.toggle("is-empty", fans.length === 0);
+    fans.forEach((fan) => {
+      const li = document.createElement("li");
+      li.innerHTML = `<span>${fan.name || ""}</span><span class="result-fan-mul">${fan.mul || ""}</span>`;
+      fanList.appendChild(li);
+    });
+  }
+
   // 2×2 分卡
   cardsEl.innerHTML = "";
   summary.rows.forEach((row) => {
@@ -1236,6 +1308,9 @@ function renderResult(model) {
       `<p class="result-score-meta">${row.role} · 总分 ${row.total}</p>`;
     cardsEl.appendChild(card);
   });
+
+  if (sessionGames) sessionGames.textContent = String(appState.sessionScore.gamesPlayed || 0);
+  if (sessionTotals) sessionTotals.textContent = formatSessionResultLine(appState.sessionScore);
 
   // sr-only 表：信息完整，不抢戏
   const tbody = document.getElementById("resultTableBody");
@@ -1472,12 +1547,14 @@ async function createGame() {
 
   try {
     // 先在大厅等 API 结果，避免未就绪时渲染默认演示快照导致误操作
+    // 再来一局：沿用 lobby.enableGhost（同模式）；会话累计不在此清零（F-23/F-26）
     const result = await handler({ lobby: appState.lobby });
     if (!result.ok) throw new Error(result.message || "创建失败");
 
     appState.route = "table";
     appState.tableSnapshot = result.tableSnapshot;
     appState.phase = "table";
+    appState.sessionAppliedGameId = null;
     appState.lobby.recentGames = [{ id: appState.tableSnapshot.gameId, result: "进行中" }];
     appState.selectedTileIndex = null;
     appState.inlineError = null;
@@ -1929,6 +2006,7 @@ window.majiangWinningModelExample = {
 window.majiangResultExamples = {
   tsumo: createResultSummary("tsumo"),
   ron: createResultSummary("ron"),
+  rob_kong: createResultSummary("rob_kong"),
   draw: createResultSummary("draw"),
   abort: createResultSummary("abort"),
 };
@@ -2002,6 +2080,7 @@ window.majiangActionHandlerExample = async function majiangActionHandlerExample(
 window.resetMajiangPrototype = function resetMajiangPrototype() {
   appState.lobby = createDefaultLobbyState();
   appState.sessionScore = createDefaultSessionScore();
+  appState.sessionAppliedGameId = null;
   appState.route = "lobby";
   appState.phase = "lobby_idle";
   appState.tableSnapshot = createDefaultTableSnapshot();
