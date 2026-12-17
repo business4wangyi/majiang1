@@ -321,17 +321,8 @@ export class GameEventHandler {
     const huResult = RuleEngine.getHuDetails(currentPlayer, null, { isDrawn: true, isLastTile: this.tileManager.getRemainingTiles() === 0 });
     debugLog(`[调试] ${currentPlayer.name} 摸牌后canHu: ${huResult.canHu}, huType: ${huResult.huType}, desc: ${huResult.description}`);
     if (huResult.canHu) {
-      const winTypeInfo = ScoreCalculator.getWinTypeInfo(huResult.huType);
-      displayManager.printSuccess(`${currentPlayer.name} 自摸胡牌！游戏结束！`);
-      // 显示胡牌信息
-      displayManager.printSuccess(`${currentPlayer.name} 胡牌类型: ${winTypeInfo.name}, 胡牌描述: ${huResult.description}`);
-      // 计算得分
-      const scoreResult = RuleEngine.calculateScore(currentPlayer, huResult.huType, { isSelfDrawn: true });
-      displayManager.printSuccess(`得分: ${scoreResult.score}`);
-      // 设置玩家状态为胡牌
-      currentPlayer.state = PlayerState.WON;
-      // 设置游戏状态为结束
-      this.game.setState(GameState.ENDED);
+      // 统一走 handlePlayerHu：写入 lastWinScore / lastWinBySelfDrawn，避免误标点炮且漏结算
+      this.handlePlayerHu(currentPlayer, null);
     }
     
     return drawnTile;
@@ -503,25 +494,10 @@ export class GameEventHandler {
    * @returns 是否胡牌
    */
   private checkHu(player: Player, tile: Tile | null = null): boolean {
-    // 使用 RuleEngine 的 getHuDetails 方法判断是否可以胡牌
     const result = RuleEngine.getHuDetails(player, tile);
-    
-    // 如果可以胡牌，记录胡牌类型
     if (result.canHu) {
-      const huType = result.huType;
-      const winTypeInfo = ScoreCalculator.getWinTypeInfo(huType);
-      const description = result.description || WinConditions.getHuTypeDescription(huType);
-      displayManager.printSuccess(`${player.name} 胡牌类型: ${winTypeInfo.name}, 胡牌描述: ${description}`);
-      
-      // 计算得分
-      const scoreResult = RuleEngine.calculateScore(player, huType, { isSelfDrawn: tile === null });
-      displayManager.printSuccess(`得分: ${scoreResult.score}`);
-      displayManager.printSuccess(`得分详情: ${JSON.stringify(scoreResult.details)}`);
-      
-      // 设置玩家状态为胡牌
-      player.state = PlayerState.WON;
+      this.handlePlayerHu(player, tile);
     }
-    
     return result.canHu;
   }
 
@@ -751,12 +727,9 @@ export class GameEventHandler {
 
       // 检查是否可以胡牌
       const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true });
-      if (huResult.canHu) { 
+      if (huResult.canHu) {
         displayManager.printSuccess(`${player.name} 暗杠后胡牌！类型：${huResult.description}`);
-        // 设置玩家状态为胡牌
-        player.state = PlayerState.WON;
-        // 设置游戏状态为结束
-        this.game.setState(GameState.ENDED);
+        this.handlePlayerHu(player, null);
         return true;
       }
       
@@ -787,13 +760,7 @@ export class GameEventHandler {
     const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true });
     if (huResult.canHu) {
       displayManager.printSuccess(`${player.name} 杠上开花胡牌！类型：${huResult.description}`);
-      
-      // 设置玩家状态为胡牌
-      player.state = PlayerState.WON;
-      
-      // 设置游戏状态为结束
-      this.game.setState(GameState.ENDED);
-      
+      this.handlePlayerHu(player, null);
       return true;
     } else {
       displayManager.print(`${player.name} 摸了一张牌：${player.type === PlayerType.HUMAN ? drawnTile.toString() : '[暗牌]'}`);
@@ -981,9 +948,7 @@ export class GameEventHandler {
       const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true });
       if (huResult.canHu) {
         displayManager.printSuccess(`${player.name} 补杠后胡牌！类型：${huResult.description}`);
-        // 修正：补杠后胡牌应立即结束游戏
-        player.state = PlayerState.WON;
-        this.game.setState(GameState.ENDED);
+        this.handlePlayerHu(player, null);
         return true;
       }
       
@@ -1055,10 +1020,7 @@ export class GameEventHandler {
     // 检查补到的牌是否可以胡牌
     if (RuleEngine.canHu(player, null, { isDrawn: true })) {
       displayManager.printSuccess(`${player.name} 补花后胡牌！`);
-      // 设置玩家状态为胡牌
-      player.state = PlayerState.WON;
-      // 设置游戏状态为结束
-      this.game.setState(GameState.ENDED);
+      this.handlePlayerHu(player, null);
       return true;
     }
     

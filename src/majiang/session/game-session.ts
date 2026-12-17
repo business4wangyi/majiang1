@@ -253,6 +253,10 @@ export class GameSession {
 
   /** CAP-ENG-SNAP：引擎权威快照，可供 createTableViewModelFromSnapshot */
   getTableSnapshot(options?: BuildTableSnapshotOptions): TableSnapshot {
+    // nextTurn/currentPlayerDraw 自摸后可能已 ENDED 但未走 markWinnerStats；快照出口幂等补结算
+    if (this.game.state === GameState.ENDED) {
+      this.handler.settleEndedRound();
+    }
     const defaults: BuildTableSnapshotOptions = {
       gameId: this.gameId,
       ...(this.mode === 'api' ? { selfSeatId: 'east' as const } : {}),
@@ -503,6 +507,11 @@ export class GameSession {
         }
 
         this.handler.nextTurn();
+        // currentPlayerDraw 可能已自摸终局；勿静默退出 while 而不结算
+        if (this.game.state === GameState.ENDED) {
+          this.markWinnerStats();
+          return;
+        }
       }
     } finally {
       setAutoPlayMode(prevAuto);

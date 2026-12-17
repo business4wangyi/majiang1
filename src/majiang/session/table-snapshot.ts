@@ -214,6 +214,14 @@ function buildResultSummary(
 
   if (winner) {
     const type = resultTypeHint === 'ron' ? 'ron' : 'tsumo';
+    if (type === 'ron') {
+      // Web 结算条用 role===点炮方 显示放炮人；负 delta 即点炮支付方
+      const discarder = rows.find((r) => String(r.delta).startsWith('-'));
+      if (discarder) {
+        discarder.role = '点炮方';
+        discarder.reason = '放炮支付';
+      }
+    }
     return {
       type,
       title: '胡牌',

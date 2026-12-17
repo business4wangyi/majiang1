@@ -1,8 +1,12 @@
 import { expect } from 'chai';
 import sinon from 'sinon';
-import { GameState } from '../../src/majiang/core/game';
-import { PlayerType } from '../../src/majiang/core/player';
+import { Game, GameState } from '../../src/majiang/core/game';
+import { PlayerState, PlayerType } from '../../src/majiang/core/player';
+import { FengValue, Tile, TileType } from '../../src/majiang/core/tile';
+import { TileManager } from '../../src/majiang/core/tile-manager';
+import { RuleEngine } from '../../src/majiang/core/rule-engine';
 import { GameSession } from '../../src/majiang/session/game-session';
+import { GameEventHandler } from '../../src/majiang/ui/game-event-handler';
 import * as input from '../../src/majiang/ui/input';
 import { setAutoPlayMode } from '../../src/majiang/config/runtime-state';
 
@@ -110,5 +114,107 @@ describe('分数结算（API 胡牌后座位分不得全 0）', function () {
     const deltas = (snap.resultSummary?.rows || []).map((r) => String(r.delta));
     expect(deltas.length).to.be.at.least(4);
     expect(deltas.every((d) => d === '0' || d === '+0')).to.equal(true);
+  });
+
+  it('fixture=hu-ready：荣和 resultSummary 须标点炮方（界面放炮人）', async () => {
+    const session = GameSession.create({
+      mode: 'api',
+      gameId: 'score-ron-discarder-role',
+      fixture: 'hu-ready',
+    });
+    session.start();
+    const ended = await session.applyAction({ id: 'hu' });
+    expect(ended.resultSummary!.type).to.equal('ron');
+    const discarder = ended.resultSummary!.rows.find((r) => r.role === '点炮方');
+    expect(discarder, '荣和须有点炮方行，否则 UI 显示放炮：未知').to.exist;
+    expect(String(discarder!.delta).startsWith('-')).to.equal(true);
+  });
+
+  it('自摸经 handlePlayerHu：kind=tsumo；ENDED 后未显式 settle 时 getTableSnapshot 须补结算', () => {
+    const game = new Game();
+    game.setupPlayers(true);
+    const wall = TileManager.getInstance();
+    wall.reset();
+    const handler = new GameEventHandler(game, wall);
+    game.setState(GameState.PLAYING);
+    game.setCurrentPlayerIndex(0);
+
+    const winner = game.getAllPlayers()[0];
+    winner.handTiles = [
+      new Tile(TileType.WAN, 1, 9701),
+      new Tile(TileType.WAN, 1, 9702),
+      new Tile(TileType.WAN, 1, 9703),
+      new Tile(TileType.WAN, 2, 9704),
+      new Tile(TileType.WAN, 3, 9705),
+      new Tile(TileType.WAN, 4, 9706),
+      new Tile(TileType.TIAO, 3, 9707),
+      new Tile(TileType.TIAO, 4, 9708),
+      new Tile(TileType.TIAO, 5, 9709),
+      new Tile(TileType.TONG, 7, 9710),
+      new Tile(TileType.TONG, 8, 9711),
+      new Tile(TileType.TONG, 9, 9712),
+      new Tile(TileType.FENG, FengValue.DONG, 9713),
+      new Tile(TileType.FENG, FengValue.DONG, 9714),
+    ];
+    expect(RuleEngine.canHu(winner, null, { isDrawn: true })).to.equal(true);
+
+    handler.handlePlayerHu(winner, null);
+    expect(game.state).to.equal(GameState.ENDED);
+    expect(winner.state).to.equal(PlayerState.WON);
+    expect(handler.getLastWinKind()).to.equal('tsumo');
+
+    // 模拟 API 在 nextTurn 自摸后漏调 markWinnerStats：只靠快照入口补结算
+    const session = GameSession.create({ mode: 'api', gameId: 'draw-miss-settle' });
+    (session as any).game = game;
+    (session as any).handler = handler;
+    (session as any).started = true;
+
+    const snap = session.getTableSnapshot();
+    expect(snap.phase).to.equal('ended');
+    expect(snap.resultSummary?.type).to.equal('tsumo');
+    const deltas = (snap.resultSummary?.rows || []).map((r) => Number(r.delta));
+    expect(deltas.some((d) => d !== 0), `自摸漏结算应被补上，实际 delta=${JSON.stringify(deltas)}`).to.equal(
+      true
+    );
+  });
+
+  it('currentPlayerDraw 自摸须走 handlePlayerHu（写入 tsumo，避免误标点炮）', () => {
+    const game = new Game();
+    game.setupPlayers(true);
+    const wall = TileManager.getInstance();
+    wall.reset();
+    const handler = new GameEventHandler(game, wall);
+    game.setState(GameState.PLAYING);
+    game.setCurrentPlayerIndex(0);
+
+    const winner = game.getAllPlayers()[0];
+    winner.handTiles = [
+      new Tile(TileType.WAN, 1, 9801),
+      new Tile(TileType.WAN, 1, 9802),
+      new Tile(TileType.WAN, 1, 9803),
+      new Tile(TileType.WAN, 2, 9804),
+      new Tile(TileType.WAN, 3, 9805),
+      new Tile(TileType.WAN, 4, 9806),
+      new Tile(TileType.TIAO, 3, 9807),
+      new Tile(TileType.TIAO, 4, 9808),
+      new Tile(TileType.TIAO, 5, 9809),
+      new Tile(TileType.TONG, 7, 9810),
+      new Tile(TileType.TONG, 8, 9811),
+      new Tile(TileType.TONG, 9, 9812),
+      new Tile(TileType.FENG, FengValue.DONG, 9813),
+    ];
+    const winTile = new Tile(TileType.FENG, FengValue.DONG, 9814);
+    const drawStub = sinon.stub(handler, 'drawTileForPlayer').callsFake((player: any) => {
+      player.handTiles.push(winTile);
+      player.lastDrawnTile = winTile;
+      return winTile;
+    });
+
+    handler.currentPlayerDraw();
+    drawStub.restore();
+
+    expect(game.state).to.equal(GameState.ENDED);
+    expect(winner.state).to.equal(PlayerState.WON);
+    expect(handler.getLastWinKind(), '摸牌自摸不得默认成 ron/点炮').to.equal('tsumo');
   });
 });
