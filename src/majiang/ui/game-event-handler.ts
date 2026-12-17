@@ -136,6 +136,9 @@ export class GameEventHandler {
     
     displayManager.print("开始发牌...");
     this.dealInitialTiles();
+
+    // 发完牌、第一手前：按 enableGhost 翻指示牌定鬼（独立于 flowerTiles）
+    this.game.flipGhostAfterDeal();
     
     // 设置第一个玩家为当前玩家，并设置状态为ACTING
     this.game.setCurrentPlayerIndex(0);

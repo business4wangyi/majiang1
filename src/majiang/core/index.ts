@@ -1,4 +1,5 @@
 export * from '../core/game';
+export * from '../core/ghost';
 export * from '../core/rule-engine';
 export * from '../core/rule-types';
 export * from '../core/tile';

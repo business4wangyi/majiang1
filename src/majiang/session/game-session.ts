@@ -508,7 +508,9 @@ export class GameSession {
 
         this.handler.nextTurn();
         // currentPlayerDraw 可能已自摸终局；勿静默退出 while 而不结算
-        if (this.game.state === GameState.ENDED) {
+        // 读局部变量以打破 while(state===PLAYING) 的收窄，否则 TS2367
+        const stateAfterTurn = this.game.state;
+        if (stateAfterTurn === GameState.ENDED) {
           this.markWinnerStats();
           return;
         }
