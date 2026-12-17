@@ -1,0 +1,36 @@
+{
+  "product": "欢乐麻将全集 · 广东推倒胡",
+  "sampleType": "public-gameplay-recording-frames",
+  "primarySource": {
+    "platform": "bilibili",
+    "bvid": "BV1my4y1E7U6",
+    "url": "https://www.bilibili.com/video/BV1my4y1E7U6/",
+    "capturedAt": "2026-12-17"
+  },
+  "secondarySource": {
+    "platform": "bilibili",
+    "bvid": "BV1tv411W7Af",
+    "url": "https://www.bilibili.com/video/BV1tv411W7Af/",
+    "capturedAt": "2026-12-17"
+  },
+  "orientation": "landscape",
+  "notes": [
+    "主参考：真对局操作流静帧；学架构不拓印立绘/豆子/商城",
+    "一期不做买马：09-horse-* 仅作二期/反例标注",
+    "响应窗按钮条（碰杠胡过并列）本轮未稳定抽到，仍按 GD-CONV 推断"
+  ],
+  "frames": [
+    "01-lobby.jpg",
+    "02-match-start.jpg",
+    "03-ghost-reveal.jpg",
+    "04-table-play.jpg",
+    "05-table-ghost-badge.jpg",
+    "06-action-gang-stamp.jpg",
+    "07-action-peng-stamp.jpg",
+    "08-action-zimo-stamp.jpg",
+    "09-horse-reveal-phase2-ref.jpg",
+    "10-result-win.jpg",
+    "11-result-again-cta.jpg",
+    "12-table-alt-shisanyao.jpg"
+  ]
+}

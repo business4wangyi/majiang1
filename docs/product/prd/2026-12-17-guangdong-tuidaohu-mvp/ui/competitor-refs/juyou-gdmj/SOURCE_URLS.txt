@@ -1,0 +1,3 @@
+ios-shot-01.jpg	https://is1-ssl.mzstatic.com/image/thumb/Purple113/v4/3f/bc/6a/3fbc6ae9-b0bb-fb34-0017-42ac70662e8f/pr_source.png/1290x2796bb.png
+ios-shot-02.jpg	https://is1-ssl.mzstatic.com/image/thumb/Purple113/v4/84/3e/0d/843e0d2f-acff-9d0a-043b-e5b185c26f1d/pr_source.png/1290x2796bb.png
+ios-shot-03.jpg	https://is1-ssl.mzstatic.com/image/thumb/Purple113/v4/47/0a/a5/470aa551-201b-eb5c-8b66-9e65fc08148a/pr_source.png/1290x2796bb.png

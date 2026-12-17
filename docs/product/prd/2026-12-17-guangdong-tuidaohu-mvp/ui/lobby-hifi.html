@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>大厅 · 广东推倒胡 · 竞品级冲顶</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@600;700&family=ZCOOL+QingKe+HuangYou&display=swap" rel="stylesheet" />
+  <script src="./mj-tile-face.js"></script>
+  <style>
+    :root {
+      --ink: #f4fffb;
+      --amber: #ffc24a;
+      --amber-deep: #e08a12;
+      --teal: #0d6a64;
+      --font: "Noto Sans SC", "PingFang SC", sans-serif;
+      --brand: "Noto Serif SC", serif;
+      --cta: "ZCOOL QingKe HuangYou", "Noto Sans SC", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: var(--font);
+      color: var(--ink);
+      min-height: 100%;
+      overflow-x: hidden;
+      background: #061820;
+    }
+
+    /* 庭院沉浸：月洞门 + 石地 + 红柱（无立绘） */
+    .world {
+      position: relative;
+      min-height: 100%;
+      background:
+        radial-gradient(ellipse 50% 40% at 22% 42%, rgba(255,200,140,0.18), transparent 60%),
+        radial-gradient(ellipse 70% 50% at 70% 20%, rgba(255,160,60,0.16), transparent 55%),
+        linear-gradient(165deg, #1a3a48 0%, #0c3d38 42%, #0a2a24 100%);
+    }
+    .world::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 28% 48%, transparent 12%, rgba(6,20,24,0.55) 13% 100%),
+        linear-gradient(90deg, rgba(90,20,18,0.45) 0 3.5%, transparent 10%),
+        linear-gradient(270deg, rgba(90,20,18,0.4) 0 3.5%, transparent 10%);
+      pointer-events: none;
+    }
+    .moon-gate {
+      position: absolute;
+      left: 8%;
+      top: 18%;
+      width: min(280px, 32vw);
+      height: min(320px, 48vh);
+      border-radius: 50% 50% 46% 46%;
+      border: 14px solid rgba(180, 140, 90, 0.35);
+      box-shadow:
+        inset 0 0 40px rgba(0,0,0,0.35),
+        0 0 0 6px rgba(60,40,20,0.4);
+      background:
+        radial-gradient(ellipse at 50% 60%, rgba(40,90,70,0.5), transparent 70%),
+        linear-gradient(180deg, #6a9aaa 0%, #2a5a50 100%);
+      opacity: 0.85;
+      pointer-events: none;
+      filter: blur(0.3px);
+    }
+    .lantern {
+      position: absolute;
+      top: 10%;
+      width: 32px; height: 46px;
+      border-radius: 40% 40% 35% 35%;
+      background: radial-gradient(circle at 40% 30%, #ffb454, #c23b2a 70%);
+      box-shadow: 0 0 32px rgba(255, 140, 60, 0.6);
+      opacity: 0.75;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .lantern.l { left: 6%; }
+    .lantern.r { right: 8%; }
+    .lantern::after {
+      content: "";
+      position: absolute;
+      top: -12px; left: 50%;
+      width: 2px; height: 14px;
+      background: #d4a24a;
+      transform: translateX(-50%);
+    }
+    .floor-glow {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 28%;
+      background: linear-gradient(180deg, transparent, rgba(10,40,36,0.85));
+      pointer-events: none;
+    }
+
+    .stage {
+      position: relative;
+      z-index: 2;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 28px 22px 36px;
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 20px;
+    }
+
+    .brand-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      margin: 0;
+      font-family: var(--brand);
+      font-size: clamp(2.4rem, 6vw, 3.4rem);
+      letter-spacing: 0.08em;
+      text-shadow: 0 4px 24px rgba(0,0,0,0.45);
+      color: #fff8e8;
+    }
+    .tagline {
+      margin: 8px 0 0;
+      font-size: 0.9rem;
+      color: rgba(244,255,251,0.72);
+    }
+    .session {
+      display: none;
+      padding: 10px 16px;
+      border-radius: 14px;
+      background: rgba(0,0,0,0.38);
+      border: 1px solid rgba(255,194,74,0.35);
+      font-size: 0.85rem;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    }
+    .session.show { display: block; }
+    .session strong { color: var(--amber); }
+
+    /* 主构图：左弱预览（无说明文案）+ 右开局主路径 */
+    .main {
+      display: grid;
+      grid-template-columns: 1fr minmax(280px, 420px);
+      gap: 22px;
+      align-items: end;
+    }
+    @media (max-width: 860px) {
+      .main { grid-template-columns: 1fr; }
+      .desk-hero { min-height: 180px; }
+      .moon-gate { opacity: 0.28; }
+    }
+
+    .desk-hero {
+      position: relative;
+      min-height: 260px;
+      border-radius: 28px;
+      background:
+        radial-gradient(ellipse at 50% 40%, #1a9a8e 0%, #0c6a64 45%, #064843 100%);
+      box-shadow:
+        0 0 0 12px #8a5528,
+        0 0 0 18px #3d2412,
+        0 28px 48px rgba(0,0,0,0.45),
+        inset 0 0 60px rgba(0,0,0,0.3);
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .desk-hero::before {
+      content: "广东推倒胡";
+      position: absolute;
+      left: 50%; top: 42%;
+      transform: translate(-50%, -50%);
+      font-family: var(--brand);
+      letter-spacing: 0.35em;
+      color: rgba(255,255,255,0.12);
+      font-size: 1.05rem;
+      white-space: nowrap;
+    }
+    .desk-tiles {
+      position: absolute;
+      left: 50%;
+      bottom: 16%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 4px;
+    }
+    .desk-tiles .mj {
+      width: 36px;
+      height: 48px;
+      display: block;
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,0.4));
+    }
+    .desk-tiles .mj svg { width: 100%; height: 100%; display: block; }
+
+    .modes {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .mode {
+      appearance: none;
+      border: 0;
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+      color: inherit;
+      position: relative;
+      padding: 16px 88px 14px 18px;
+      border-radius: 20px;
+      overflow: hidden;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .mode.primary {
+      background:
+        linear-gradient(135deg, #1a8a7a 0%, #0d5a50 55%, #0a4038 100%);
+      box-shadow:
+        0 12px 28px rgba(0,0,0,0.35),
+        inset 0 1px 0 rgba(255,255,255,0.18);
+      border: 2px solid rgba(255,194,74,0.45);
+    }
+    .mode.secondary {
+      background: rgba(0,0,0,0.32);
+      border: 1px solid rgba(255,255,255,0.14);
+      backdrop-filter: blur(10px);
+      opacity: 0.88;
+    }
+    .mode.selected {
+      transform: translateY(-2px);
+      box-shadow:
+        0 16px 36px rgba(0,0,0,0.4),
+        0 0 0 2px var(--amber),
+        inset 0 1px 0 rgba(255,255,255,0.2);
+    }
+    .mode.secondary.selected {
+      opacity: 1;
+      background: rgba(12,60,54,0.85);
+    }
+    .ribbon {
+      position: absolute;
+      top: 12px; right: -2px;
+      background: linear-gradient(90deg, #ffd76a, #e08a12);
+      color: #3a2200;
+      font-size: 0.72rem;
+      font-weight: 900;
+      padding: 4px 14px 4px 12px;
+      border-radius: 8px 0 0 8px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    }
+    .mode h2 {
+      margin: 0 0 6px;
+      font-size: 1.35rem;
+      font-family: var(--brand);
+    }
+    .mode p { display: none; } /* 规则长文不进第一屏 */
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .chips span {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(0,0,0,0.28);
+      border: 1px solid rgba(255,255,255,0.16);
+    }
+    .mode-deco {
+      position: absolute;
+      right: 16px;
+      bottom: 12px;
+      display: flex;
+      gap: 3px;
+      opacity: 0.9;
+      pointer-events: none;
+    }
+    .mode-deco .mj { width: 26px; height: 34px; display: block; }
+    .mode-deco .mj svg { width: 100%; height: 100%; display: block; }
+
+    .side-fold {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 2px;
+      opacity: 0.92;
+    }
+    details.panel {
+      flex: 1 1 180px;
+      background: rgba(0,0,0,0.28);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 14px;
+      padding: 8px 12px;
+      backdrop-filter: blur(8px);
+      font-size: 0.82rem;
+      color: rgba(244,255,251,0.8);
+    }
+    details.panel summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: #ffe7b0;
+    }
+    details.panel p { margin: 8px 0 4px; line-height: 1.45; }
+    .friend { display: none; } /* 并入「更多」折叠 */
+    .off {
+      display: inline-block;
+      margin-left: 6px;
+      font-size: 0.68rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255,194,74,0.2);
+      color: #ffe7b0;
+      font-weight: 700;
+    }
+
+    .footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      padding: 12px 0 4px;
+      position: sticky;
+      bottom: 0;
+      background: linear-gradient(180deg, transparent, rgba(6, 28, 26, 0.92) 28%);
+      z-index: 2;
+    }
+    .status {
+      min-height: 1.4em;
+      font-size: 0.9rem;
+      color: rgba(232, 242, 238, 0.85);
+      text-shadow: 0 1px 4px #000;
+    }
+    .status.error { color: #ffb4a8; }
+    .status.busy { color: #ffe7b0; }
+    .linkish {
+      display: none; /* 清空会话仅在「更多」内 */
+      background: none;
+      border: 0;
+      color: rgba(232, 242, 238, 0.45);
+      font-size: 0.78rem;
+      text-decoration: underline;
+      cursor: pointer;
+      font-family: inherit;
+      margin-top: 6px;
+    }
+    .more-panel .linkish { display: inline; margin-top: 0; }
+    .cta-wrap { text-align: right; }
+    .cta-sub {
+      font-size: 0.85rem;
+      color: rgba(232, 242, 238, 0.75);
+      margin-bottom: 8px;
+    }
+    .cta {
+      appearance: none;
+      border: 0;
+      cursor: pointer;
+      font-family: var(--cta);
+      font-size: 1.75rem;
+      letter-spacing: 0.08em;
+      padding: 18px 52px;
+      border-radius: 999px;
+      color: #2a1a05;
+      background: linear-gradient(180deg, #ffd76a, var(--amber-deep));
+      box-shadow:
+        0 12px 0 #a86810,
+        0 20px 36px rgba(0,0,0,0.4),
+        inset 0 2px 0 rgba(255,255,255,0.45);
+    }
+    .cta:hover { filter: brightness(1.03); }
+    .cta:active {
+      transform: translateY(4px);
+      box-shadow: 0 6px 0 #a86810, 0 10px 20px rgba(0,0,0,0.3);
+    }
+    .cta:disabled { opacity: 0.55; cursor: wait; }
+    .cta:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+    .demo-bar {
+      position: fixed;
+      left: 12px; bottom: 12px;
+      z-index: 5;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .demo-bar button {
+      font-family: inherit;
+      font-size: 0.72rem;
+      border: 0;
+      border-radius: 8px;
+      padding: 6px 10px;
+      background: rgba(0,0,0,0.55);
+      color: #dff;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="world">
+    <div class="moon-gate" aria-hidden="true"></div>
+    <div class="lantern l" aria-hidden="true"></div>
+    <div class="lantern r" aria-hidden="true"></div>
+    <div class="floor-glow" aria-hidden="true"></div>
+
+    <div class="stage">
+      <header class="brand-row">
+        <div>
+          <h1>广东麻将</h1>
+          <p class="tagline">推倒胡 · 本机人机</p>
+        </div>
+        <div class="session" id="sessionChip">
+          本会话 <strong id="sessionGames">0</strong> 局 · 累计
+          <strong id="sessionScore">0</strong>
+        </div>
+      </header>
+
+      <div class="main">
+        <div class="desk-hero" aria-hidden="true">
+          <div class="desk-tiles">
+            <span class="mj ghost" data-mj="发" data-ghost="1"></span>
+            <span class="mj" data-mj="五万"></span>
+            <span class="mj" data-mj="六万"></span>
+            <span class="mj" data-mj="二筒"></span>
+            <span class="mj" data-mj="八条"></span>
+            <span class="mj" data-mj="红中"></span>
+            <span class="mj" data-mj="白板"></span>
+          </div>
+        </div>
+        <div>
+          <section class="modes" aria-label="开局入口">
+            <button type="button" class="mode primary selected" id="modeGhost" data-ghost="true" aria-pressed="true">
+              <span class="ribbon">主推</span>
+              <h2>推倒胡 · 鬼牌局</h2>
+              <p>开局翻指示牌，下一序数为鬼。鬼可代用，不可被碰杠。</p>
+              <div class="chips">
+                <span>翻鬼</span><span>抢杠胡</span><span>不能吃</span>
+              </div>
+              <div class="mode-deco" aria-hidden="true">
+                <span class="mj ghost" data-mj="发" data-ghost="1"></span>
+                <span class="mj" data-mj="五万"></span>
+                <span class="mj" data-mj="六筒"></span>
+              </div>
+            </button>
+            <button type="button" class="mode secondary" id="modePlain" data-ghost="false" aria-pressed="false">
+              <h2>推倒胡 · 无鬼局</h2>
+              <p>不翻鬼。其余规则相同，积分进同一会话累计池。</p>
+              <div class="chips">
+                <span>无鬼</span><span>抢杠胡</span><span>不能吃</span>
+              </div>
+            </button>
+          </section>
+
+          <div class="side-fold">
+            <details class="panel more-panel">
+              <summary>规则与其它</summary>
+              <p id="ruleLine">鬼牌局：翻指示牌下一序数为鬼；可抢补杠；无花牌。</p>
+              <p>最近对局：还没有对局。</p>
+              <p>好友房 · 未接入（本期仅本机人机）</p>
+              <button type="button" class="linkish" id="clearSession">清空本会话累计 · 未接入</button>
+            </details>
+          </div>
+        </div>
+      </div>
+
+      <footer class="footer">
+        <div>
+          <div class="status" id="status" role="status"></div>
+        </div>
+        <div class="cta-wrap">
+          <div class="cta-sub" id="ctaSub">当前：推倒胡 · 鬼牌局</div>
+          <button type="button" class="cta" id="startBtn">快速开局</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <div class="demo-bar">
+    <button type="button" data-demo="idle">空闲</button>
+    <button type="button" data-demo="busy">开局中</button>
+    <button type="button" data-demo="error">失败</button>
+    <button type="button" data-demo="session">有会话分</button>
+  </div>
+
+  <script>
+    MjTile.hydrate(document);
+
+    const modeGhost = document.getElementById("modeGhost");
+    const modePlain = document.getElementById("modePlain");
+    const ruleLine = document.getElementById("ruleLine");
+    const ctaSub = document.getElementById("ctaSub");
+    const status = document.getElementById("status");
+    const startBtn = document.getElementById("startBtn");
+    const sessionChip = document.getElementById("sessionChip");
+
+    function selectMode(btn) {
+      const ghost = btn.dataset.ghost === "true";
+      [modeGhost, modePlain].forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle("selected", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      ruleLine.textContent = ghost
+        ? "鬼牌局：翻指示牌下一序数为鬼；可抢补杠；无花牌。"
+        : "无鬼局：不翻鬼；可抢补杠；无花牌。积分进同一会话累计。";
+      ctaSub.textContent = ghost ? "当前：推倒胡 · 鬼牌局" : "当前：推倒胡 · 无鬼局";
+      status.textContent = "";
+      status.className = "status";
+      startBtn.disabled = false;
+      startBtn.textContent = "快速开局";
+    }
+    modeGhost.addEventListener("click", () => selectMode(modeGhost));
+    modePlain.addEventListener("click", () => selectMode(modePlain));
+    startBtn.addEventListener("click", () => {
+      status.className = "status busy";
+      status.textContent = "正在开局…";
+      startBtn.disabled = true;
+    });
+    document.querySelectorAll(".demo-bar button").forEach((b) => {
+      b.addEventListener("click", () => {
+        const d = b.dataset.demo;
+        if (d === "idle") {
+          status.textContent = ""; status.className = "status";
+          startBtn.disabled = false; startBtn.textContent = "快速开局";
+          sessionChip.classList.remove("show");
+        }
+        if (d === "busy") {
+          status.className = "status busy"; status.textContent = "正在开局…";
+          startBtn.disabled = true;
+        }
+        if (d === "error") {
+          status.className = "status error";
+          status.textContent = "开局失败：牌山未就绪。可重试。";
+          startBtn.disabled = false; startBtn.textContent = "重试开局";
+        }
+        if (d === "session") {
+          sessionChip.classList.add("show");
+          document.getElementById("sessionGames").textContent = "2";
+          document.getElementById("sessionScore").textContent = "+48";
+        }
+      });
+    });
+  </script>
+</body>
+</html>

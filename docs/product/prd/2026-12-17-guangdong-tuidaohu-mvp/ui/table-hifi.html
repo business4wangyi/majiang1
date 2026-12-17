@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>局内 · 广东推倒胡 · 竞品级冲顶</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet" />
+  <script src="./mj-tile-face.js"></script>
+  <style>
+    :root {
+      --felt: #0c7a72;
+      --felt-deep: #065049;
+      --wood: #8a5528;
+      --wood-dark: #3d2412;
+      --amber: #ffc24a;
+      --ghost: #2f74e0;
+      --font: "Noto Sans SC", "PingFang SC", sans-serif;
+      --stamp: "Ma Shan Zheng", "STKaiti", cursive;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: var(--font);
+      color: #f4fffb;
+      overflow: hidden;
+      background: #041816;
+    }
+
+    /* —— 亭台景深：天空 / 远山 / 石地 / 栏杆 / 柱 —— */
+    .world {
+      position: relative;
+      height: 100%;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 100% 70% at 50% -5%, #8ec8d8 0%, #4a9a8a 32%, #1a5a50 58%, #0a2c28 100%);
+    }
+    .sky-haze {
+      position: absolute;
+      inset: 0 0 45% 0;
+      background:
+        radial-gradient(ellipse 40% 30% at 70% 20%, rgba(255,255,255,0.35), transparent 70%),
+        radial-gradient(ellipse 30% 25% at 25% 30%, rgba(180,220,200,0.25), transparent 70%);
+      pointer-events: none;
+      filter: blur(1px);
+    }
+    .greenery {
+      position: absolute;
+      left: -5%; right: -5%;
+      bottom: 18%;
+      height: 42%;
+      background:
+        radial-gradient(ellipse 18% 40% at 12% 80%, #1a6a3a 0%, transparent 70%),
+        radial-gradient(ellipse 22% 45% at 88% 75%, #145832 0%, transparent 70%),
+        radial-gradient(ellipse 30% 35% at 50% 100%, #0d4a2e 0%, transparent 65%);
+      opacity: 0.85;
+      pointer-events: none;
+      filter: blur(0.6px);
+    }
+    .floor {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 38%;
+      background:
+        repeating-linear-gradient(90deg, #6a7278 0 48px, #5a6268 48px 52px),
+        linear-gradient(180deg, #7a848a 0%, #4a5258 100%);
+      transform: perspective(900px) rotateX(58deg);
+      transform-origin: 50% 0%;
+      opacity: 0.72;
+      pointer-events: none;
+      box-shadow: inset 0 40px 60px rgba(0,0,0,0.35);
+    }
+    .rail {
+      position: absolute;
+      left: 4%; right: 4%;
+      bottom: 8%;
+      height: 11%;
+      z-index: 2;
+      background:
+        linear-gradient(180deg, #c8d0d4 0%, #8a949a 40%, #6a747a 100%);
+      clip-path: polygon(0 42%, 2% 0, 98% 0, 100% 42%, 100% 100%, 0 100%);
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.25);
+      pointer-events: none;
+    }
+    .rail::before {
+      content: "";
+      position: absolute;
+      left: 2%; right: 2%; top: 18%;
+      height: 22%;
+      background: repeating-linear-gradient(90deg,
+        transparent 0 14px,
+        rgba(40,48,52,0.55) 14px 18px,
+        transparent 18px 32px);
+    }
+    .rail::after {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; top: 0;
+      height: 18%;
+      background: linear-gradient(180deg, #e8eef0, #a8b0b4);
+      border-radius: 2px;
+    }
+    .pillar {
+      position: absolute;
+      top: 0; bottom: 10%;
+      width: min(48px, 5vw);
+      z-index: 3;
+      background:
+        linear-gradient(90deg, #4a1410 0%, #c04038 38%, #8a2820 62%, #3a100c 100%);
+      box-shadow: 10px 0 32px rgba(0,0,0,0.4);
+      pointer-events: none;
+    }
+    .pillar.l { left: 2.2%; }
+    .pillar.r { right: 2.2%; }
+    .pillar::before {
+      content: "";
+      position: absolute;
+      top: 6%; left: -10px; right: -10px; height: 36px;
+      background: linear-gradient(180deg, #e8c060, #a87828 55%, #6a4810);
+      border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    }
+    .pillar::after {
+      content: "";
+      position: absolute;
+      bottom: 8%; left: -8px; right: -8px; height: 28px;
+      background: linear-gradient(180deg, #d4a040, #6a4010);
+      border-radius: 4px;
+    }
+    .prop-table {
+      position: absolute;
+      width: 56px; height: 40px;
+      bottom: 22%;
+      z-index: 2;
+      background: radial-gradient(ellipse at 50% 30%, #8a5a30, #3a2010);
+      border-radius: 50%;
+      box-shadow: 0 8px 16px rgba(0,0,0,0.4);
+      opacity: 0.55;
+      pointer-events: none;
+      filter: blur(0.4px);
+    }
+    .prop-table.l { left: 7%; }
+    .prop-table.r { right: 7%; }
+    .prop-table::after {
+      content: "";
+      position: absolute;
+      left: 50%; top: 20%;
+      width: 22px; height: 18px;
+      transform: translateX(-50%);
+      background: #f0f0ea;
+      border-radius: 40% 40% 45% 45%;
+      box-shadow: inset 0 -2px 0 #ccc;
+    }
+
+    .hud {
+      position: absolute;
+      z-index: 30;
+      left: 16px; right: 16px; top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+    .hud > * { pointer-events: auto; }
+    .hud-left {
+      font-size: 0.8rem;
+      color: rgba(255,255,255,0.8);
+      text-shadow: 0 1px 4px #000;
+      background: rgba(0,0,0,0.32);
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.14);
+      backdrop-filter: blur(8px);
+    }
+    .hud-right { display: flex; gap: 8px; }
+    .icon {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(8, 24, 22, 0.55);
+      color: #e8fff8;
+      font-size: 0.95rem;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+
+    /* —— 透视桌 —— */
+    .stage {
+      position: absolute;
+      inset: 5% 3% 0;
+      perspective: 1400px;
+      perspective-origin: 50% 28%;
+      display: grid;
+      place-items: center;
+      z-index: 5;
+    }
+    .table-3d {
+      width: min(1120px, 96vw);
+      height: min(640px, 72vh);
+      transform: rotateX(46deg) scale(1.06);
+      transform-style: preserve-3d;
+      position: relative;
+      filter: drop-shadow(0 48px 40px rgba(0,0,0,0.55));
+    }
+    .felt {
+      position: absolute;
+      inset: 0;
+      border-radius: 40px;
+      background:
+        radial-gradient(ellipse at 50% 40%, #1a9a8e 0%, var(--felt) 40%, var(--felt-deep) 100%);
+      box-shadow:
+        0 0 0 14px var(--wood),
+        0 0 0 20px var(--wood-dark),
+        0 0 0 24px rgba(20,10,0,0.5),
+        inset 0 0 90px rgba(0,0,0,0.32),
+        inset 0 20px 40px rgba(255,255,255,0.06);
+      overflow: hidden;
+    }
+    .felt::before {
+      content: "";
+      position: absolute;
+      inset: 8%;
+      border-radius: 50%;
+      background:
+        repeating-radial-gradient(circle at 50% 50%,
+          transparent 0 16px,
+          rgba(255,255,255,0.035) 16px 17px);
+      opacity: 0.85;
+      pointer-events: none;
+    }
+    /* 玩法名贴毡底，避开桌心与牌河 */
+    .felt-label {
+      position: absolute;
+      left: 50%; bottom: 6%;
+      transform: translateX(-50%);
+      font-family: "Noto Serif SC", serif;
+      letter-spacing: 0.35em;
+      font-size: 0.82rem;
+      color: rgba(255,255,255,0.14);
+      pointer-events: none;
+      white-space: nowrap;
+      text-indent: 0.35em;
+      z-index: 1;
+    }
+
+    /* 牌墙外圈，不侵入桌心避让区 */
+    .wall {
+      position: absolute;
+      display: flex;
+      gap: 1px;
+      transform-style: preserve-3d;
+      z-index: 2;
+    }
+    .wall .stack {
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 1px;
+    }
+    .wall .bk {
+      width: 13px; height: 17px;
+      border-radius: 2px;
+      background:
+        linear-gradient(145deg, #42e090, #1aad5e 50%, #0d6b3a);
+      box-shadow:
+        inset -1px -1px 0 rgba(0,0,0,0.3),
+        0 1px 2px rgba(0,0,0,0.35);
+      border: 0.5px solid rgba(0,0,0,0.15);
+    }
+    .wall.top { top: 5%; left: 50%; transform: translateX(-50%); }
+    .wall.left {
+      left: 4%; top: 48%;
+      transform: translateY(-50%) rotate(90deg);
+    }
+    .wall.right {
+      right: 4%; top: 48%;
+      transform: translateY(-50%) rotate(-90deg);
+    }
+
+    .opp {
+      position: absolute;
+      display: flex;
+      gap: 2px;
+      z-index: 3;
+    }
+    .opp.top { top: 14%; left: 50%; transform: translateX(-50%); }
+    .opp.left {
+      left: 11%; top: 46%;
+      transform: translateY(-50%) rotate(90deg);
+      transform-origin: center;
+    }
+    .opp.right {
+      right: 11%; top: 46%;
+      transform: translateY(-50%) rotate(-90deg);
+      transform-origin: center;
+    }
+    .opp .mj {
+      width: 20px; height: 27px;
+      display: block;
+    }
+    .opp .mj svg { width: 100%; height: 100%; display: block; }
+
+    /*
+     * 桌心契约（对标现网 --river-clear-*）：
+     * 盘独占圆心；剩牌/鬼贴盘下沿；牌河分车道外推，禁止压盘。
+     */
+    .disk {
+      --disk-w: 118px;
+      --disk-h: 118px;
+      --river-gap: 14px;
+      --river-tile: 28px;
+      --clear-y: calc(var(--disk-h) / 2 + var(--river-gap) + var(--river-tile) / 2);
+      --clear-x: calc(var(--disk-w) / 2 + var(--river-gap) + var(--river-tile) / 2 + 8px);
+      position: absolute;
+      left: 50%;
+      top: 42%;
+      transform: translate(-50%, -50%);
+      z-index: 8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .compass {
+      position: relative;
+      width: var(--disk-w);
+      height: var(--disk-h);
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 38% 30%, #2ec4b6, #0a4a45 65%, #052e2a);
+      border: 3px solid rgba(255, 210, 120, 0.4);
+      box-shadow:
+        0 12px 32px rgba(0,0,0,0.5),
+        inset 0 0 28px rgba(0,0,0,0.4),
+        0 0 0 7px rgba(0,0,0,0.18);
+      flex-shrink: 0;
+    }
+    .compass .timer {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: 2.1rem;
+      font-weight: 900;
+      color: #9dffc8;
+      text-shadow: 0 0 14px rgba(80, 255, 180, 0.5);
+    }
+    .compass .w {
+      position: absolute;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: rgba(255,255,255,0.38);
+    }
+    .compass .w.on {
+      color: var(--amber);
+      text-shadow: 0 0 12px rgba(255,194,74,0.75);
+    }
+    .compass .w.e { top: 8px; left: 50%; transform: translateX(-50%); }
+    .compass .w.s { bottom: 8px; left: 50%; transform: translateX(-50%); }
+    .compass .w.ww { left: 9px; top: 50%; transform: translateY(-50%); }
+    .compass .w.n { right: 9px; top: 50%; transform: translateY(-50%); }
+
+    .hub-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(0,0,0,0.52);
+      border: 1px solid rgba(255,255,255,0.18);
+      font-size: 0.72rem;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      white-space: nowrap;
+      pointer-events: auto;
+    }
+    .hub-meta strong { color: #9dffc8; font-weight: 800; }
+    .ghost-ui.hidden { display: none !important; }
+    .hub-meta .mj {
+      width: 22px; height: 29px;
+      display: block;
+    }
+    .hub-meta .mj svg { width: 100%; height: 100%; display: block; }
+
+    .mj {
+      display: inline-block;
+      line-height: 0;
+      flex-shrink: 0;
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,0.35));
+    }
+    .mj svg { width: 100%; height: 100%; display: block; }
+
+    /* 牌河：四车道围贴桌心，相对 .disk 圆心外推 */
+    .river-board {
+      position: absolute;
+      left: 50%;
+      top: 42%;
+      width: 0;
+      height: 0;
+      z-index: 4;
+    }
+    .river-lane {
+      position: absolute;
+      display: flex;
+      gap: 4px;
+    }
+    .river-lane .mj {
+      width: 28px;
+      height: 37px;
+      position: relative;
+    }
+    .river-lane.n {
+      left: 0;
+      top: 0;
+      transform: translate(-50%, calc(-1 * (59px + 14px + 14px) - 100%));
+    }
+    .river-lane.s {
+      left: 0;
+      top: 0;
+      /* 额外让开盘下 hub-meta（剩/鬼）高度 */
+      transform: translate(-50%, calc(59px + 14px + 56px));
+    }
+    .river-lane.w {
+      left: 0;
+      top: 0;
+      flex-direction: column;
+      transform: translate(calc(-1 * (59px + 14px + 28px) - 100%), -50%);
+    }
+    .river-lane.e {
+      left: 0;
+      top: 0;
+      flex-direction: column;
+      transform: translate(calc(59px + 14px + 28px), -50%);
+    }
+    .river-lane .mj.latest::after {
+      content: "";
+      position: absolute;
+      top: -12px; left: 50%;
+      transform: translateX(-50%);
+      border-left: 7px solid transparent;
+      border-right: 7px solid transparent;
+      border-top: 11px solid var(--amber);
+      filter: drop-shadow(0 2px 2px rgba(0,0,0,0.4));
+      z-index: 2;
+    }
+
+    /* 副露贴南侧近手，不进桌心 */
+    .meld {
+      position: absolute;
+      left: 16%;
+      bottom: 10%;
+      display: flex;
+      gap: 3px;
+      z-index: 5;
+    }
+    .meld .mj { width: 28px; height: 37px; }
+
+    /* 座位在 stage 角位，禁止压毡上牌墙/牌河 */
+    .seat {
+      position: absolute;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      filter: drop-shadow(0 6px 12px rgba(0,0,0,0.4));
+      pointer-events: none;
+    }
+    .seat.top { top: 0.5%; left: 50%; transform: translateX(-50%); flex-direction: column; }
+    .seat.left { left: 0.5%; top: 34%; flex-direction: column; align-items: flex-start; }
+    .seat.right { right: 0.5%; top: 34%; flex-direction: column; align-items: flex-end; }
+    .seat.bottom { left: 1%; bottom: 18%; }
+    .avatar {
+      width: 54px; height: 54px;
+      border-radius: 14px;
+      background:
+        radial-gradient(circle at 35% 28%, #6ed4c4, #1e4f4a 72%);
+      border: 2px solid rgba(255, 210, 120, 0.6);
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 1.05rem;
+      position: relative;
+      box-shadow: inset 0 -8px 16px rgba(0,0,0,0.25);
+    }
+    .avatar .zhuang {
+      position: absolute;
+      top: -8px; right: -8px;
+      width: 22px; height: 22px;
+      border-radius: 7px;
+      background: linear-gradient(145deg, #ffe08a, #e0a020);
+      color: #4a2800;
+      font-size: 0.65rem;
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    }
+    .plate {
+      padding: 5px 10px;
+      border-radius: 10px;
+      background: rgba(0,0,0,0.45);
+      border: 1px solid rgba(255,210,120,0.28);
+      font-size: 0.72rem;
+      backdrop-filter: blur(4px);
+      white-space: nowrap;
+    }
+
+    /* 手牌：桌面前景主角 */
+    .hand-plane {
+      position: absolute;
+      left: 50%;
+      bottom: 1.5%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      padding: 8px 16px 12px;
+      max-width: 96vw;
+      overflow-x: auto;
+    }
+    .hand-plane .mj {
+      width: clamp(42px, 5.2vw, 62px);
+      height: auto;
+      aspect-ratio: 100 / 132;
+      cursor: pointer;
+      transition: transform 0.15s ease, filter 0.15s ease;
+      border: 0;
+      padding: 0;
+      background: transparent;
+    }
+    .hand-plane .mj:hover,
+    .hand-plane .mj.raised {
+      transform: translateY(-18px);
+      filter: drop-shadow(0 12px 14px rgba(0,0,0,0.45));
+    }
+    .hand-plane .mj.raised {
+      outline: 2px solid rgba(255, 194, 74, 0.85);
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+
+    /* 响应窗：GD-CONV 暂定（缺真机静帧，圆形主次权重） */
+    .actions {
+      position: absolute;
+      right: 4%;
+      bottom: 16%;
+      z-index: 22;
+      display: none;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 14px;
+      border-radius: 20px;
+      background: rgba(0,0,0,0.28);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+    }
+    .actions.show { display: flex; }
+    .act {
+      width: 72px; height: 72px;
+      border-radius: 50%;
+      border: 3px solid rgba(255,255,255,0.35);
+      font-family: var(--stamp);
+      font-size: 1.85rem;
+      cursor: pointer;
+      color: #fff;
+      box-shadow:
+        0 8px 0 rgba(0,0,0,0.25),
+        0 12px 24px rgba(0,0,0,0.35),
+        inset 0 2px 8px rgba(255,255,255,0.25);
+      text-shadow: 0 2px 0 rgba(0,0,0,0.25);
+    }
+    .act.hu {
+      width: 86px; height: 86px;
+      font-size: 2.35rem;
+      background: radial-gradient(circle at 35% 30%, #ff6a5a, #c01818 70%);
+      border-color: #ffd0a0;
+      order: -1;
+    }
+    .act.peng {
+      background: radial-gradient(circle at 35% 30%, #5ec8ff, #1868c0 70%);
+    }
+    .act.gang {
+      background: radial-gradient(circle at 35% 30%, #7aef9a, #1a8a40 70%);
+    }
+    .act.qiang {
+      width: 96px; height: 96px;
+      font-size: 1.35rem;
+      line-height: 1.15;
+      background: radial-gradient(circle at 35% 30%, #ff8a4a, #c04010 70%);
+      border-color: #ffe0a0;
+    }
+    .act.pass {
+      width: 64px; height: 64px;
+      font-size: 1.5rem;
+      background: radial-gradient(circle at 35% 30%, #a0a8b0, #4a5258 70%);
+      opacity: 0.92;
+      order: 9;
+    }
+    .resp-note {
+      position: absolute;
+      right: 4%;
+      bottom: 12%;
+      z-index: 21;
+      font-size: 0.65rem;
+      color: rgba(255,255,255,0.45);
+      max-width: 220px;
+      text-align: right;
+      pointer-events: none;
+      display: none;
+    }
+    .resp-note.show { display: block; }
+
+    .stamp {
+      position: absolute;
+      left: 34%;
+      top: 34%;
+      transform: translate(-50%, -50%) rotate(-12deg);
+      font-family: var(--stamp);
+      font-size: clamp(4.5rem, 12vw, 7.5rem);
+      color: #ffd24a;
+      text-shadow:
+        0 0 4px #a86a00,
+        8px 10px 0 rgba(0,0,0,0.3),
+        0 0 48px rgba(255, 180, 40, 0.55);
+      z-index: 18;
+      pointer-events: none;
+      display: none;
+      animation: stamp-in 0.32s ease-out;
+    }
+    .stamp.show { display: block; }
+    @keyframes stamp-in {
+      from { opacity: 0; transform: translate(-50%, -50%) rotate(-12deg) scale(1.5); }
+      to { opacity: 1; transform: translate(-50%, -50%) rotate(-12deg) scale(1); }
+    }
+
+    .demo-bar {
+      position: fixed;
+      left: 10px; bottom: 10px;
+      z-index: 40;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-width: 70vw;
+    }
+    .demo-bar button {
+      font-family: inherit;
+      font-size: 0.7rem;
+      border: 0;
+      border-radius: 8px;
+      padding: 5px 9px;
+      background: rgba(0,0,0,0.62);
+      color: #dff;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="world" id="scene">
+    <div class="sky-haze" aria-hidden="true"></div>
+    <div class="greenery" aria-hidden="true"></div>
+    <div class="floor" aria-hidden="true"></div>
+    <div class="pillar l" aria-hidden="true"></div>
+    <div class="pillar r" aria-hidden="true"></div>
+    <div class="prop-table l" aria-hidden="true"></div>
+    <div class="prop-table r" aria-hidden="true"></div>
+    <div class="rail" aria-hidden="true"></div>
+
+    <div class="hud">
+      <div class="hud-left">本机人机 · 第 2 局 · 会话累计 +24</div>
+      <div class="hud-right">
+        <button type="button" class="icon" title="牌谱">记</button>
+        <button type="button" class="icon" title="菜单">≡</button>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="seat top">
+        <div class="avatar">北<span class="zhuang">庄</span></div>
+        <div class="plate"><strong>北家</strong> · 人机</div>
+      </div>
+      <div class="seat left">
+        <div class="avatar">西</div>
+        <div class="plate"><strong>西家</strong> · 人机</div>
+      </div>
+      <div class="seat right">
+        <div class="avatar">东</div>
+        <div class="plate"><strong>东家</strong> · 人机</div>
+      </div>
+      <div class="seat bottom">
+        <div class="avatar">南</div>
+        <div class="plate"><strong>你</strong> · 南家</div>
+      </div>
+
+      <div class="table-3d">
+        <div class="felt">
+          <div class="felt-label">广东推倒胡</div>
+
+          <div class="wall top" id="wallTop"></div>
+          <div class="wall left" id="wallLeft"></div>
+          <div class="wall right" id="wallRight"></div>
+
+          <div class="opp top" id="oppTop"></div>
+          <div class="opp left" id="oppLeft"></div>
+          <div class="opp right" id="oppRight"></div>
+
+          <div class="disk" aria-label="桌心">
+            <div class="compass">
+              <span class="w e">东</span>
+              <span class="w s on">南</span>
+              <span class="w ww">西</span>
+              <span class="w n">北</span>
+              <div class="timer">12</div>
+            </div>
+            <div class="hub-meta">
+              <span>剩 <strong>71</strong></span>
+              <span class="ghost-ui" id="ghostPill">
+                鬼
+                <span class="mj ghost" data-mj="发" data-ghost="1"></span>
+              </span>
+            </div>
+          </div>
+
+          <div class="river-board" aria-label="弃牌">
+            <div class="river-lane n">
+              <span class="mj" data-mj="三万"></span>
+              <span class="mj" data-mj="五筒"></span>
+              <span class="mj" data-mj="二条"></span>
+            </div>
+            <div class="river-lane e">
+              <span class="mj" data-mj="八万"></span>
+              <span class="mj" data-mj="白板"></span>
+              <span class="mj" data-mj="九筒"></span>
+            </div>
+            <div class="river-lane w">
+              <span class="mj" data-mj="东"></span>
+              <span class="mj" data-mj="四条"></span>
+              <span class="mj" data-mj="七万"></span>
+            </div>
+            <div class="river-lane s">
+              <span class="mj" data-mj="六筒"></span>
+              <span class="mj latest" data-mj="红中"></span>
+              <span class="mj" data-mj="一条"></span>
+            </div>
+          </div>
+
+          <div class="meld" aria-label="副露">
+            <span class="mj" data-mj="三条"></span>
+            <span class="mj" data-mj="三条"></span>
+            <span class="mj" data-mj="三条"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stamp" id="stamp">碰</div>
+
+    <div class="actions" id="actions" aria-label="响应窗">
+      <button type="button" class="act hu">胡</button>
+      <button type="button" class="act peng">碰</button>
+      <button type="button" class="act pass">过</button>
+    </div>
+    <div class="actions" id="actionsQiang" aria-label="抢杠胡" style="display:none;">
+      <button type="button" class="act qiang">抢杠胡</button>
+      <button type="button" class="act pass">过</button>
+    </div>
+    <p class="resp-note" id="respNote">响应条按 GD-CONV 暂定排布 · 缺真机静帧</p>
+
+    <div class="hand-plane" id="hand" aria-label="手牌">
+      <button type="button" class="mj ghost" data-mj="发" data-ghost="1"></button>
+      <button type="button" class="mj" data-mj="四万"></button>
+      <button type="button" class="mj" data-mj="五万"></button>
+      <button type="button" class="mj" data-mj="五万"></button>
+      <button type="button" class="mj" data-mj="六万"></button>
+      <button type="button" class="mj" data-mj="九万"></button>
+      <button type="button" class="mj" data-mj="九万"></button>
+      <button type="button" class="mj" data-mj="三条"></button>
+      <button type="button" class="mj" data-mj="四条"></button>
+      <button type="button" class="mj" data-mj="二筒"></button>
+      <button type="button" class="mj" data-mj="二筒"></button>
+      <button type="button" class="mj" data-mj="四筒"></button>
+      <button type="button" class="mj raised" data-mj="八条"></button>
+    </div>
+  </div>
+
+  <div class="demo-bar" aria-label="稿面状态演示">
+    <button type="button" data-demo="play">摸打</button>
+    <button type="button" data-demo="respond">响应窗</button>
+    <button type="button" data-demo="qiang">抢杠胡</button>
+    <button type="button" data-demo="stamp">印章碰</button>
+    <button type="button" data-demo="noghost">无鬼局</button>
+    <button type="button" data-demo="ghost">鬼牌局</button>
+  </div>
+
+  <script>
+    function fillWall(el, n) {
+      el.innerHTML = "";
+      for (let i = 0; i < n; i++) {
+        const s = document.createElement("div");
+        s.className = "stack";
+        s.innerHTML = '<span class="bk"></span><span class="bk"></span>';
+        el.appendChild(s);
+      }
+    }
+    function fillOpp(el, n) {
+      el.innerHTML = "";
+      for (let i = 0; i < n; i++) {
+        const t = document.createElement("span");
+        t.className = "mj";
+        t.setAttribute("data-mj", "back");
+        el.appendChild(t);
+      }
+    }
+    fillWall(document.getElementById("wallTop"), 12);
+    fillWall(document.getElementById("wallLeft"), 10);
+    fillWall(document.getElementById("wallRight"), 10);
+    fillOpp(document.getElementById("oppTop"), 11);
+    fillOpp(document.getElementById("oppLeft"), 10);
+    fillOpp(document.getElementById("oppRight"), 9);
+
+    MjTile.hydrate(document);
+
+    const actions = document.getElementById("actions");
+    const actionsQiang = document.getElementById("actionsQiang");
+    const stamp = document.getElementById("stamp");
+    const ghostPill = document.getElementById("ghostPill");
+    const respNote = document.getElementById("respNote");
+
+    function hideResp() {
+      actions.classList.remove("show");
+      actionsQiang.style.display = "none";
+      respNote.classList.remove("show");
+    }
+
+    document.querySelectorAll(".demo-bar button").forEach((b) => {
+      b.addEventListener("click", () => {
+        const d = b.dataset.demo;
+        hideResp();
+        stamp.classList.remove("show");
+        if (d === "respond") {
+          actions.classList.add("show");
+          respNote.classList.add("show");
+        }
+        if (d === "qiang") {
+          actionsQiang.style.display = "flex";
+          actionsQiang.classList.add("show");
+          respNote.classList.add("show");
+        }
+        if (d === "stamp") {
+          stamp.textContent = "碰";
+          stamp.classList.add("show");
+        }
+        if (d === "noghost") ghostPill.classList.add("hidden");
+        if (d === "ghost") ghostPill.classList.remove("hidden");
+      });
+    });
+
+    document.getElementById("hand").addEventListener("click", (e) => {
+      const t = e.target.closest(".mj");
+      if (!t || !t.closest("#hand")) return;
+      document.querySelectorAll(".hand-plane .mj").forEach((x) => x.classList.remove("raised"));
+      t.classList.add("raised");
+    });
+  </script>
+</body>
+</html>

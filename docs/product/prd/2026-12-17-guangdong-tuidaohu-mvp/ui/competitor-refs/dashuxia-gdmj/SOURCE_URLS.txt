@@ -1,0 +1,3 @@
+ios-shot-01.jpg	https://is1-ssl.mzstatic.com/image/thumb/PurpleSource116/v4/aa/30/a3/aa30a33c-f2a6-81d3-03c6-d8f5b21e4f20/d11f0369-2866-4005-ae08-dc49f952f889_-h-1-1.png/1290x2796bb.png
+ios-shot-02.jpg	https://is1-ssl.mzstatic.com/image/thumb/PurpleSource126/v4/a6/01/e3/a601e323-87bb-41ed-02c8-d12023ce7512/3598ae1d-8146-40fc-85cd-cf285b48a086_-h-1-2.png/1290x2796bb.png
+ios-shot-03.jpg	https://is1-ssl.mzstatic.com/image/thumb/PurpleSource126/v4/c3/e9/f7/c3e9f7e3-2fdf-24d8-2f2f-465ec613bee1/d440591c-2182-4db2-bd9e-79328a514ea7_-h-1-3.png/1290x2796bb.png

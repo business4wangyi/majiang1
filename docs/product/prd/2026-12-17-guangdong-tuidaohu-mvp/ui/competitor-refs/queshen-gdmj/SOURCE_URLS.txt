@@ -1,0 +1,8 @@
+ios-shot-01.jpg	https://is1-ssl.mzstatic.com/image/thumb/PurpleSource112/v4/e0/81/d6/e081d652-14e2-e14a-ab8e-e0067e63e894/7862bc99-e88f-4cf1-93cc-419907943771_1.png/1290x2796bb.png
+ios-shot-02.jpg	https://is1-ssl.mzstatic.com/image/thumb/PurpleSource112/v4/7e/1e/32/7e1e32c5-fed6-ded4-d1ed-d07f8b37713b/8a587cc5-31c8-4674-9893-0a6e27b533c5_2.png/1290x2796bb.png
+ios-shot-03.jpg	https://is1-ssl.mzstatic.com/image/thumb/PurpleSource112/v4/bf/07/db/bf07dbb8-b7b6-2f19-a03c-10e6e3d88dbf/1a8c6070-9e7f-4e0a-8723-af745d8596a2_3.png/1290x2796bb.png
+ios-shot-04.jpg	https://is1-ssl.mzstatic.com/image/thumb/PurpleSource112/v4/20/5a/05/205a0555-3e60-58fe-8c2b-36406a747629/e352f586-c083-4245-b667-c8d8f2b4639f_4.png/1290x2796bb.png
+ipad-shot-01.jpg	https://is1-ssl.mzstatic.com/image/thumb/PurpleSource112/v4/94/2a/fa/942afac1-f75a-ee2c-dafb-951c6923e2dd/6a2789e8-a25a-4242-babb-a3c23b493494_1.jpg/2048x1536bb.jpg
+ipad-shot-02.jpg	https://is1-ssl.mzstatic.com/image/thumb/PurpleSource112/v4/26/b1/a8/26b1a84c-33b3-d0e6-35bc-2a8c6b153eb8/1fa46019-f83a-4a67-8292-09c2d3dc9319_2.jpg/2048x1536bb.jpg
+ipad-shot-03.jpg	https://is1-ssl.mzstatic.com/image/thumb/PurpleSource112/v4/bb/aa/05/bbaa0576-1c76-44be-7f88-33b8d5c98c2e/a0004cdc-7146-4f04-ac5c-9edb88526382_3.jpg/2048x1536bb.jpg
+ipad-shot-04.jpg	https://is1-ssl.mzstatic.com/image/thumb/PurpleSource122/v4/5e/ad/82/5ead823a-b8ec-6da9-1976-f97c123cf64c/ce55e687-b4ab-4228-89ce-376b4c58d1f9_4.jpg/2048x1536bb.jpg

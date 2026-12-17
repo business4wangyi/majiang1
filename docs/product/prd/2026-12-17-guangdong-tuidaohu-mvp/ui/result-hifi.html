@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>结算 · 广东推倒胡 · 结构收敛</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@600;700&family=ZCOOL+QingKe+HuangYou&display=swap" rel="stylesheet" />
+  <script src="./mj-tile-face.js"></script>
+  <style>
+    :root {
+      --ink: #1a221f;
+      --amber: #ffc24a;
+      --font: "Noto Sans SC", "PingFang SC", sans-serif;
+      --brand: "Noto Serif SC", serif;
+      --cta: "ZCOOL QingKe HuangYou", "Noto Sans SC", sans-serif;
+      --stamp: "Ma Shan Zheng", "STKaiti", cursive;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: var(--font);
+      color: var(--ink);
+      min-height: 100%;
+      background:
+        radial-gradient(ellipse 55% 50% at 18% 45%, rgba(255, 200, 80, 0.5), transparent 62%),
+        radial-gradient(ellipse 45% 40% at 88% 70%, rgba(20, 130, 120, 0.35), transparent 55%),
+        linear-gradient(150deg, #0a2824 0%, #123f38 48%, #1a352c 100%);
+      overflow-x: hidden;
+    }
+    /* 虚化桌面景深 */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 40% 30% at 75% 55%, #0c7a72 0%, transparent 70%);
+      opacity: 0.35;
+      filter: blur(18px);
+      pointer-events: none;
+    }
+    .spark {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(circle, rgba(255,230,160,0.9) 0 1.5px, transparent 2px),
+        radial-gradient(circle, rgba(255,255,255,0.7) 0 1px, transparent 2px);
+      background-size: 120px 160px, 90px 130px;
+      background-position: 10% 20%, 70% 40%;
+      opacity: 0.35;
+      animation: drift 12s linear infinite;
+    }
+    @keyframes drift {
+      from { background-position: 10% 20%, 70% 40%; }
+      to { background-position: 18% 8%, 62% 28%; }
+    }
+
+    .stage {
+      position: relative;
+      z-index: 1;
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 20px 22px 88px;
+      min-height: 100%;
+      display: grid;
+      gap: 12px;
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .top h1 {
+      margin: 0;
+      font-family: var(--brand);
+      font-size: clamp(2.2rem, 5vw, 3rem);
+      color: #fff8e8;
+      text-shadow: 0 4px 24px rgba(0,0,0,0.4), 0 0 40px rgba(255, 180, 60, 0.28);
+    }
+    .top p {
+      margin: 8px 0 0;
+      color: rgba(255,248,232,0.78);
+      font-size: 0.95rem;
+    }
+    .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: rgba(0,0,0,0.38);
+      color: #ffe7b0;
+      border: 1px solid rgba(255,194,74,0.4);
+      backdrop-filter: blur(6px);
+    }
+
+    /* 单主路径：标题 → 英雄分 → 明细 → 再来（学 10 信息链，无立绘双卡抢视线） */
+    .hero {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .celebrate {
+      position: relative;
+      border-radius: 28px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 40% 28%, #ffe08a, #e08a12 42%, #8a4010 78%, #3a2010);
+      box-shadow:
+        0 20px 48px rgba(0,0,0,0.4),
+        inset 0 1px 0 rgba(255,255,255,0.35);
+      display: grid;
+      place-items: center;
+      padding: 16px 18px 14px;
+      color: #2a1a05;
+    }
+    .celebrate .inner { text-align: center; position: relative; z-index: 1; }
+    .win-mark {
+      font-family: var(--stamp);
+      font-size: clamp(3rem, 8vw, 4.5rem);
+      color: #fff8e0;
+      text-shadow:
+        0 0 4px #a86000,
+        6px 8px 0 rgba(0,0,0,0.25),
+        0 0 40px rgba(255,200,80,0.5);
+      transform: rotate(-8deg);
+      margin-bottom: 8px;
+    }
+    .score {
+      font-family: var(--cta);
+      font-size: clamp(3rem, 9vw, 4.6rem);
+      letter-spacing: 0.04em;
+      color: #fff8e0;
+      text-shadow: 0 6px 0 #8a4a10, 0 12px 24px rgba(0,0,0,0.35);
+      line-height: 1;
+    }
+    .sub {
+      margin-top: 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: rgba(42,26,5,0.85);
+    }
+    .fan-tiles {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: nowrap;
+      justify-content: center;
+      gap: 3px;
+      max-width: 100%;
+      overflow-x: auto;
+      margin-left: auto;
+      margin-right: auto;
+      padding-bottom: 4px;
+    }
+    .fan-tiles .mj {
+      width: 30px;
+      height: 40px;
+      display: block;
+      filter: drop-shadow(0 3px 4px rgba(0,0,0,0.35));
+    }
+    .fan-tiles .mj svg { width: 100%; height: 100%; display: block; }
+
+    .panel {
+      border-radius: 24px;
+      padding: 20px 22px;
+      background:
+        linear-gradient(165deg, rgba(255,252,245,0.96), rgba(245,236,220,0.92));
+      box-shadow:
+        0 20px 48px rgba(0,0,0,0.35),
+        inset 0 1px 0 rgba(255,255,255,0.8);
+      border: 1px solid rgba(255,210,140,0.45);
+    }
+    .panel h2 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      font-family: var(--brand);
+      color: #3a2a18;
+    }
+    .fan-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 6px;
+    }
+    .fan-list li {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.55);
+      font-size: 0.9rem;
+      color: #3a2a18;
+    }
+    .fan-list .mul { font-weight: 800; color: #c04010; }
+    .note { display: none; } /* 一期说明不进主视线 */
+    .players {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    @media (max-width: 720px) {
+      .players { grid-template-columns: 1fr 1fr; }
+    }
+    .p-card {
+      position: relative;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.65);
+      border: 1px solid rgba(180,160,120,0.35);
+    }
+    .p-card.win {
+      background: linear-gradient(135deg, #fff4d0, #ffe0a0);
+      border-color: rgba(200,140,40,0.5);
+    }
+    .p-card.lose { opacity: 0.92; }
+    .who { font-size: 0.82rem; color: #3a2a18; }
+    .delta {
+      margin-top: 4px;
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: #1a221f;
+    }
+    .p-card.lose .delta { color: #8a3030; }
+    .p-card.win .delta { color: #a05000; }
+    .tag {
+      position: absolute;
+      top: 8px; right: 8px;
+      font-size: 0.68rem;
+      font-weight: 900;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #e08a12;
+      color: #fff;
+    }
+
+    .session {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: 16px;
+      background: rgba(0,0,0,0.32);
+      color: rgba(255,248,232,0.85);
+      font-size: 0.88rem;
+      border: 1px solid rgba(255,255,255,0.12);
+      backdrop-filter: blur(8px);
+    }
+    .session strong { color: var(--amber); }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+      position: sticky;
+      bottom: 10px;
+      z-index: 4;
+      padding: 10px 0 4px;
+      background: linear-gradient(180deg, transparent, rgba(8, 32, 28, 0.92) 35%);
+    }
+    .btn {
+      appearance: none;
+      border: 0;
+      cursor: pointer;
+      border-radius: 999px;
+      padding: 14px 30px;
+    }
+    .btn.primary {
+      font-family: var(--cta);
+      font-size: 1.35rem;
+      letter-spacing: 0.06em;
+      color: #2a1a05;
+      background: linear-gradient(180deg, #ffd76a, #e08a12);
+      box-shadow: 0 10px 0 #a86810, 0 16px 28px rgba(0,0,0,0.3), inset 0 2px 0 rgba(255,255,255,0.4);
+    }
+    .btn.secondary {
+      font-family: var(--font);
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: #eef7f4;
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.28);
+      padding: 12px 22px;
+    }
+    .btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    .cta-hint { display: none; }
+
+    body.draw .celebrate {
+      background: radial-gradient(circle at 40% 30%, #d8e0e4, #8a969c 60%, #4a5558);
+    }
+    body.draw .celebrate .score {
+      color: #eef2f4;
+      text-shadow: 0 4px 0 #445, 0 12px 24px rgba(0,0,0,0.35);
+    }
+    body.draw .win-mark {
+      color: #e8eef0;
+      text-shadow: 0 0 4px #445, 6px 8px 0 rgba(0,0,0,0.25);
+    }
+
+    .demo-bar {
+      position: fixed;
+      left: 10px; bottom: 64px;
+      z-index: 3;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .demo-bar button {
+      font-family: inherit;
+      font-size: 0.7rem;
+      border: 0;
+      border-radius: 8px;
+      padding: 5px 9px;
+      background: rgba(0,0,0,0.55);
+      color: #dff;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="spark" aria-hidden="true"></div>
+  <div class="stage">
+    <header class="top">
+      <div>
+        <h1 id="resultTitle">你自摸了</h1>
+        <p id="resultSub">推倒胡 · 鬼牌局</p>
+      </div>
+      <div class="badges">
+        <span class="badge" id="modeBadge">鬼牌局</span>
+        <span class="badge">第 2 局</span>
+      </div>
+    </header>
+
+    <div class="hero">
+      <div class="celebrate" id="scoreHero">
+        <div class="inner">
+          <div class="win-mark" id="winMark">胜利</div>
+          <div class="score" id="heroScore">+24</div>
+          <div class="sub" id="heroSub">自摸 · 鸡胡</div>
+          <div class="fan-tiles" aria-label="胡牌牌面">
+            <span class="mj ghost" data-mj="发" data-ghost="1"></span>
+            <span class="mj" data-mj="四万"></span>
+            <span class="mj" data-mj="五万"></span>
+            <span class="mj" data-mj="六万"></span>
+            <span class="mj" data-mj="七万"></span>
+            <span class="mj" data-mj="八万"></span>
+            <span class="mj" data-mj="九万"></span>
+            <span class="mj" data-mj="二筒"></span>
+            <span class="mj" data-mj="二筒"></span>
+            <span class="mj" data-mj="二筒"></span>
+            <span class="mj" data-mj="三条"></span>
+            <span class="mj" data-mj="四条"></span>
+            <span class="mj" data-mj="五条"></span>
+            <span class="mj" data-mj="白板"></span>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>番型明细</h2>
+        <ul class="fan-list">
+          <li><span>自摸</span><span class="mul">×2</span></li>
+          <li><span>鸡胡</span><span class="mul">×1</span></li>
+        </ul>
+        <h2 style="margin-top:14px;">四家本局分</h2>
+        <div class="players">
+          <div class="p-card win">
+            <div class="who"><strong>你 · 南</strong>自摸</div>
+            <div class="delta">+24</div>
+            <span class="tag">胜</span>
+          </div>
+          <div class="p-card lose">
+            <div class="who"><strong>东家</strong>人机</div>
+            <div class="delta">−8</div>
+          </div>
+          <div class="p-card lose">
+            <div class="who"><strong>北家</strong>人机 · 庄</div>
+            <div class="delta">−8</div>
+          </div>
+          <div class="p-card lose">
+            <div class="who"><strong>西家</strong>人机</div>
+            <div class="delta">−8</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="session">
+      <div>会话累计（关页清零）· 共 <strong>2</strong> 局</div>
+      <div>你 <strong>+48</strong> · 东 <strong>−16</strong> · 北 <strong>−16</strong> · 西 <strong>−16</strong></div>
+    </div>
+
+    <div class="cta-row">
+      <button type="button" class="btn secondary">回大厅</button>
+      <button type="button" class="btn primary">再来一局</button>
+    </div>
+  </div>
+
+  <div class="demo-bar">
+    <button type="button" data-demo="zimo">自摸</button>
+    <button type="button" data-demo="qiang">抢杠胡</button>
+    <button type="button" data-demo="draw">流局</button>
+    <button type="button" data-demo="noghost">无鬼局角标</button>
+  </div>
+
+  <script>
+    MjTile.hydrate(document);
+
+    const title = document.getElementById("resultTitle");
+    const sub = document.getElementById("resultSub");
+    const badge = document.getElementById("modeBadge");
+    const heroScore = document.getElementById("heroScore");
+    const heroSub = document.getElementById("heroSub");
+    const winMark = document.getElementById("winMark");
+    document.querySelectorAll(".demo-bar button").forEach((b) => {
+      b.addEventListener("click", () => {
+        const d = b.dataset.demo;
+        document.body.classList.remove("draw");
+        if (d === "zimo") {
+          title.textContent = "你自摸了";
+          winMark.textContent = "胜利";
+          sub.textContent = "推倒胡 · 鬼牌局";
+          badge.textContent = "鬼牌局";
+          heroScore.textContent = "+24";
+          heroSub.textContent = "自摸 · 鸡胡";
+        }
+        if (d === "qiang") {
+          title.textContent = "你抢杠胡了";
+          winMark.textContent = "抢杠胡";
+          sub.textContent = "补杠被抢";
+          heroScore.textContent = "+36";
+          heroSub.textContent = "抢杠胡";
+        }
+        if (d === "draw") {
+          document.body.classList.add("draw");
+          title.textContent = "流局";
+          winMark.textContent = "荒庄";
+          sub.textContent = "牌山摸完";
+          heroScore.textContent = "0";
+          heroSub.textContent = "流局";
+        }
+        if (d === "noghost") {
+          badge.textContent = "无鬼局";
+          sub.textContent = "推倒胡 · 无鬼局";
+        }
+      });
+    });
+  </script>
+</body>
+</html>
