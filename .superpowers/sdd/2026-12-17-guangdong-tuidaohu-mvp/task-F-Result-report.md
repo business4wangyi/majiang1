@@ -2,7 +2,7 @@
 
 **Status:** PASS  
 **Date:** 2026-12-17  
-**Commits:**（提交后回填）
+**Commits:** `472b120` feat(result): 结算单列信息链与会话累计再来（F-Result）
 
 ## 1. 验收对照
 
