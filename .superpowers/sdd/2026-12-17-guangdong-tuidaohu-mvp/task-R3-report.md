@@ -56,17 +56,13 @@ DONE
 
 ```
 $ npm run test:unit
-3371 passing (580ms)
-```
-
-```
-$ node scripts/test/run-mocha-cjs.js tests/majiang/robbing-kong-semantics.test.ts
   R-03 抢杠胡语义
-    ✔ 仅补杠（加杠）可抢…
-    ✔ 暗杠不可抢…
-    ✔ 抢成按点炮类…
+    ✔ 仅补杠（加杠）可抢：declarer 有碰+手牌第四张时可抢
+    ✔ 暗杠不可抢：declarer 手牌四张暗杠预备时不可抢
+    ✔ 抢成按点炮类：非自摸；补杠不成立（碰仍在）
     ✔ handleBuGang 抢成：补杠不落地、牌权移交、点炮类
     ✔ 产品/UI 主文案统一「抢杠胡」
-    ✔ 补杠检测对杠家仍返回补杠类型…
-  6 passing
+    ✔ 补杠检测对杠家仍返回补杠类型，不因可被抢而改成抢杠类型
+  …
+  3371 passing (580ms)
 ```
