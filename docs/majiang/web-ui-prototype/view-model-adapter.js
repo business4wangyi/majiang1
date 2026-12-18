@@ -202,6 +202,44 @@
       .join(" · ");
   }
 
+  /** F-06：由结算 model 生成最近对局条目；seats / timeline 为拷贝，供 F-28 回看 */
+  function buildRecentGameEntry(model, gameIndex, selfName) {
+    const summary = (model && model.resultSummary) || {};
+    const rows = Array.isArray(summary.rows) ? summary.rows : [];
+    const selfRow = rows.find((r) => r.player === selfName) || rows[0] || {};
+    const winnerRow = rows.find((r) => r.role === "胡牌者");
+    let outcomeText = "流局";
+    if (winnerRow) {
+      if (winnerRow === selfRow) outcomeText = summary.type === "ron" ? "你胡牌" : "你自摸";
+      else if (selfRow.role === "点炮方") outcomeText = "你点炮";
+      else outcomeText = `${winnerRow.player}胡牌`;
+    }
+    return {
+      gameId: model.gameId,
+      gameIndex,
+      enableGhost: Boolean(model.enableGhost),
+      outcomeText,
+      selfDelta: parseScoreDelta(selfRow.delta),
+      seats: (model.seats || []).map((s) => ({ id: s.id, name: s.name })),
+      selfSeatId: model.selfSeatId || "south",
+      timeline: ((model.replay && model.replay.timeline) || []).slice(),
+    };
+  }
+
+  /** 最新在上；同 gameId 去重；最多 max 局（仅内存） */
+  function pushRecentGame(list, entry, max) {
+    return [entry]
+      .concat((list || []).filter((g) => g.gameId !== entry.gameId))
+      .slice(0, max || 5);
+  }
+
+  /** 复盘桌面座位行：「东家 100 分 · 手牌 13 张 · 打出 东风」 */
+  function formatReplaySeatLine(seatSummary, seatName) {
+    const s = seatSummary || {};
+    const line = `${seatName} ${Number(s.score) || 0} 分 · 手牌 ${Number(s.handCount) || 0} 张`;
+    return s.latestAction && s.latestAction !== "等待" ? `${line} · ${s.latestAction}` : line;
+  }
+
   function createDefaultTableSnapshot() {
     return {
       gameId: "demo-round-001",
@@ -352,6 +390,9 @@
     parseScoreDelta,
     applyResultToSessionScore,
     formatSessionResultLine,
+    buildRecentGameEntry,
+    pushRecentGame,
+    formatReplaySeatLine,
     createDefaultTableSnapshot,
     createResultSummary,
   };

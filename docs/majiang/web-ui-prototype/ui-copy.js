@@ -53,6 +53,11 @@
     friendsUnwiredFeatureId: "F-07",
     clearSessionUnwiredFeatureId: "F-09",
     clearSessionUnwired: "清空本会话累计 · 未接入",
+    clearSession: "清空本会话累计",
+    clearConfirm: "确认清空累计分和最近对局？",
+    clearYes: "清空",
+    clearNo: "取消",
+    clearDone: "已清空本会话累计",
   };
 
   const table = {
@@ -80,6 +85,12 @@
     noMaiMa: "无买马",
   };
 
+  const replay = {
+    titleCurrent: "复盘 · 本局",
+    empty: "本局没有可复盘的记录",
+    noBoard: "该步无牌面记录",
+  };
+
   return {
     UNWIRED,
     formatLoadError,
@@ -89,5 +100,6 @@
     lobby,
     table,
     result,
+    replay,
   };
 });
