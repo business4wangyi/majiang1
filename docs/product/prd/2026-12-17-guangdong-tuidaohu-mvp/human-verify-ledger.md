@@ -21,6 +21,9 @@
 | 2026-12-17 | feat/guangdong-tuidaohu-mvp F-Gate | lobby→table→result | F-02 F-11 F-20～F-25 | HV-DOMAIN | MJ-MAN-01 | 待人验 | 鬼牌局主路径整局：大厅主 CTA 开局 → 翻鬼+本局鬼可见 → 摸打至结算；不宣称自动化代验 | | |
 | 2026-12-17 | feat/guangdong-tuidaohu-mvp F-Gate | lobby→table→result | F-03 F-12 F-24 | HV-DOMAIN | MJ-MAN-01 | 待人验 | 无鬼局主路径整局：次入口开局 → 无翻鬼/无本局鬼 → 结算可辨非鬼；不宣称自动化代验 | | |
 | 2026-12-17 | feat/guangdong-tuidaohu-mvp F-Gate | result(+lobby) | F-08 F-25 F-26 | HV-DATA | MJ-MAN-07 | 待人验 | 同会话连续 ≥2 局（再来同模式）：局序与四家会话累计加总正确；关页后累计丢弃；Agent 未核销 | | |
+| 2026-12-18 | feat 最近对局/清空/复盘 | replay | F-27 F-28 | HV-UI | | 待人验 | 复盘弹窗三区布局对照 `ui/replay-hifi.html`；窄屏（≤ 760px）堆叠不裁切；截图 `docs/majiang/acceptance/2026-12-18-recent-clear-replay/` | | |
+| 2026-12-18 | feat 最近对局/清空/复盘 | lobby→replay | F-09 F-27 F-28 | HV-UX | | 待人验 | ←/→ 步进、Esc 关闭后焦点回到打开按钮；清空确认焦点落「取消」 | | |
+| 2026-12-18 | feat 最近对局/清空/复盘 | lobby(+result) | F-06 F-09 F-27 F-28 | HV-DATA | MJ-MAN-07 | 待人验 | 真接口连打 ≥2 局：最近对局条数/局序/本局分与结算一致；复盘每步本家手牌与当时一致、他家不露牌；清空后再开局从第 1 局计 | | |
 
 ### 字段口径
 
