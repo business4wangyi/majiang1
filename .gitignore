@@ -224,3 +224,6 @@ node_modules
 
 # agent-auto-loop 运行时状态
 output/
+
+# CodeGraph 本地代码索引与运行时状态（数据库、pid、socket、日志）
+.codegraph/
