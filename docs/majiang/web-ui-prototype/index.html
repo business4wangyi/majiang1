@@ -405,7 +405,7 @@
         <div class="replay-body">
           <ol id="replayTimeline" class="replay-timeline" aria-label="牌谱"></ol>
           <div class="replay-board-wrap">
-            <div id="replayBoard" class="replay-board" aria-live="polite"></div>
+            <div id="replayBoard" class="replay-board"></div>
             <div class="replay-self-hand">
               <h3>你的手牌（当时）</h3>
               <div id="replaySelfHand" class="replay-hand"></div>
@@ -414,8 +414,8 @@
         </div>
         <footer class="replay-foot">
           <div>
-            <div id="replayProgress" class="replay-progress"></div>
-            <div class="replay-hint">键盘 ← → 也可切换</div>
+            <div id="replayProgress" class="replay-progress" aria-live="polite"></div>
+            <div id="replayHint" class="replay-hint">键盘 ← → 也可切换</div>
           </div>
           <div class="replay-steppers">
             <button id="replayPrev" type="button" class="action-btn action-secondary">上一步</button>

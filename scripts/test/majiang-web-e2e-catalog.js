@@ -46,6 +46,13 @@ const CASES = [
     runner: 'chiMultiSelect',
     fixture: 'chi-multi-ready',
   },
+  {
+    id: 'E19',
+    title: '复盘与最近对局',
+    tier: 'smoke',
+    runner: 'replayAndRecent',
+    fixture: 'hu-ready',
+  },
 ];
 
 function getE2eCases() {

@@ -1055,6 +1055,124 @@ async function runScoreSettlementE2e() {
   return withApiServer(async (base) => assertHuReadyScoreViaUi(base));
 }
 
+/** E19：结算→打开复盘→键盘步进→Esc 关闭回焦→大厅最近对局与清空累计 */
+async function assertReplayAndRecentViaUi(base) {
+  return withBrowser(async (page) => {
+    await page.goto(`${base}/index.html?fixture=hu-ready`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 60000,
+    });
+    await page.waitForFunction(() => window.__majiangApiBridgeInstalled === true, null, {
+      timeout: 10000,
+    });
+    await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().includes('/games') &&
+          r.request().method() === 'POST' &&
+          r.status() === 201,
+        { timeout: 60000 }
+      ),
+      page.click('#startGameBtn'),
+    ]);
+    await page.waitForFunction(() => {
+      const api = window.__majiangE2e;
+      if (!api) return false;
+      const ids = api.getAvailableActionIds();
+      return api.getPhase() === 'response_window' && ids.includes('hu') && !ids.includes('confirm');
+    }, null, { timeout: 30000 });
+
+    await Promise.all([
+      page.waitForResponse(
+        (r) => r.url().includes('/actions') && r.request().method() === 'POST',
+        { timeout: 60000 }
+      ),
+      page.evaluate(async () => {
+        await window.__majiangE2e.submit('hu');
+      }),
+    ]);
+
+    await page.waitForFunction(() => {
+      const api = window.__majiangE2e;
+      const modal = document.getElementById('resultModal');
+      return api && !api.isSubmitting() && api.getPhase() === 'ended' && modal && !modal.classList.contains('hidden');
+    }, null, { timeout: 30000 });
+
+    await page.click('#openReplay');
+    await page.waitForFunction(() => {
+      const modal = document.getElementById('replayModal');
+      return modal && !modal.classList.contains('hidden');
+    }, null, { timeout: 10000 });
+
+    const before = await page.evaluate(() => ({
+      progress: (document.getElementById('replayProgress')?.textContent || '').trim(),
+      seats: document.querySelectorAll('#replayBoard .replay-seat').length,
+      otherHands: document.querySelectorAll('#replayBoard .replay-hand').length,
+      nextDisabled: Boolean(document.getElementById('replayNext')?.disabled),
+    }));
+    const m = before.progress.match(/^第 1 \/ (\d+) 步$/);
+    if (!m) throw new Error(`E19 expected replayProgress /第 1 \\/ \\d+ 步/, got ${before.progress}`);
+    const total = Number(m[1]);
+    if (before.seats !== 4) throw new Error(`E19 expected 4 .replay-seat, got ${before.seats}`);
+    if (before.otherHands !== 0) throw new Error(`E19 unexpected other-seat hand area in #replayBoard`);
+
+    await page.keyboard.press('ArrowRight');
+    const afterStep = await page.evaluate(() => ({
+      progress: (document.getElementById('replayProgress')?.textContent || '').trim(),
+      nextDisabled: Boolean(document.getElementById('replayNext')?.disabled),
+    }));
+    if (total > 1) {
+      if (afterStep.progress === before.progress) {
+        throw new Error(`E19 ArrowRight did not advance progress: ${afterStep.progress}`);
+      }
+    } else if (!afterStep.nextDisabled) {
+      throw new Error('E19 expected #replayNext disabled when timeline has 1 step');
+    }
+
+    await page.keyboard.press('Escape');
+    const afterEsc = await page.evaluate(() => ({
+      replayHidden: document.getElementById('replayModal')?.classList.contains('hidden'),
+      activeId: document.activeElement ? document.activeElement.id : '',
+    }));
+    if (!afterEsc.replayHidden) throw new Error('E19 Escape did not close #replayModal');
+    if (afterEsc.activeId !== 'openReplay') {
+      throw new Error(`E19 Escape focus expected #openReplay, got #${afterEsc.activeId}`);
+    }
+
+    await page.click('#backLobbyBtn');
+    await page.waitForFunction(() => {
+      const lobby = document.getElementById('lobbyPage');
+      return lobby && !lobby.classList.contains('hidden');
+    }, null, { timeout: 10000 });
+
+    const recentCount = await page.evaluate(
+      () => document.querySelectorAll('#recentGamesList .recent-item').length
+    );
+    if (recentCount < 1) throw new Error(`E19 expected >=1 .recent-item, got ${recentCount}`);
+
+    await page.click('details.more-panel > summary');
+    await page.click('#clearSessionBtn');
+    const confirmFocusId = await page.evaluate(() =>
+      document.activeElement ? document.activeElement.id : ''
+    );
+    if (confirmFocusId !== 'clearSessionNo') {
+      throw new Error(`E19 expected focus #clearSessionNo, got #${confirmFocusId}`);
+    }
+
+    await page.click('#clearSessionYes');
+    const afterClear = await page.evaluate(() => ({
+      items: document.querySelectorAll('#recentGamesList .recent-item').length,
+      listHidden: Boolean(document.getElementById('recentGamesList')?.classList.contains('hidden')),
+      clearDisabled: Boolean(document.getElementById('clearSessionBtn')?.disabled),
+    }));
+    if (afterClear.items !== 0 || !afterClear.listHidden || !afterClear.clearDisabled) {
+      throw new Error(`E19 clear failed: ${JSON.stringify(afterClear)}`);
+    }
+
+    return { fixture: 'hu-ready', totalSteps: total, recentCleared: true };
+  });
+}
+
 async function main() {
   const wallStart = Date.now();
   const suite = resolveSuite();
@@ -1112,6 +1230,7 @@ async function main() {
       throw new Error('runner abortTrue not implemented');
     },
     chiMultiSelect: () => withApiServer((base) => assertChiMultiSelectViaUi(base)),
+    replayAndRecent: () => withApiServer((base) => assertReplayAndRecentViaUi(base)),
   };
 
   let failed = 0;

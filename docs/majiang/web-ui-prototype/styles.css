@@ -3822,6 +3822,11 @@ td {
   gap: 8px;
 }
 
+.replay-steppers .action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .replay-hint {
   font-size: 0.78rem;
   color: rgba(26, 34, 31, 0.5);

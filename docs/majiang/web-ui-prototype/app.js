@@ -1259,10 +1259,11 @@ function applySessionFromResult(model) {
     (seatName && rows.some((r) => r.player === seatName) && seatName) ||
     (rows[0] && rows[0].player) ||
     "玩家1";
+  const prevGames = appState.sessionScore.gamesPlayed;
   appState.sessionScore = applyResultToSessionScore(appState.sessionScore, summary, {
     selfPlayerName: selfName,
   });
-  if (summary.type !== "abort") {
+  if (summary.type !== "abort" && appState.sessionScore.gamesPlayed > prevGames) {
     appState.sessionAppliedGameId = gameId;
     appState.lobby.recentGames = pushRecentGame(
       appState.lobby.recentGames,
@@ -1479,8 +1480,18 @@ function openReplayView(view, opener) {
 function stepReplay(delta) {
   const view = appState.replayView;
   if (!view || !view.timeline.length) return;
+  const active = document.activeElement;
+  const list = document.getElementById("replayTimeline");
+  const prevBtn = document.getElementById("replayPrev");
+  const nextBtn = document.getElementById("replayNext");
+  const wasInTimeline = Boolean(list && active && list.contains(active));
+  const wasOnStepper = active === prevBtn || active === nextBtn;
   view.index = Math.min(view.timeline.length - 1, Math.max(0, view.index + delta));
   renderReplay();
+  if (wasInTimeline || (wasOnStepper && active.disabled)) {
+    const cur = list && list.querySelector('[aria-current="step"]');
+    if (cur) cur.focus();
+  }
 }
 
 function replayTile(label) {
@@ -1490,6 +1501,8 @@ function replayTile(label) {
   return el;
 }
 
+const SEAT_FALLBACK_NAME = { east: "东家", south: "南家", west: "西家", north: "北家" };
+
 function renderReplayBoard(entry, view, boardEl, handEl) {
   const board = entry.board;
   if (!board) {
@@ -1498,7 +1511,9 @@ function renderReplayBoard(entry, view, boardEl, handEl) {
   }
   ["south", "west", "north", "east"].forEach((visualId) => {
     const seatId = seatIdAtVisual(visualId, view.selfSeatId);
-    const seat = (view.seats || []).find((s) => s.id === seatId) || { name: seatId };
+    const seat = (view.seats || []).find((s) => s.id === seatId) || {
+      name: SEAT_FALLBACK_NAME[seatId] || seatId,
+    };
     const summary = (entry.seatSummary || {})[seatId] || {};
     const seatEl = document.createElement("div");
     seatEl.className = "replay-seat";
@@ -1509,7 +1524,7 @@ function renderReplayBoard(entry, view, boardEl, handEl) {
     line.textContent = formatReplaySeatLine(summary, seat.name);
     const melds = document.createElement("div");
     melds.className = "replay-melds";
-    (board.meldGroups[seatId] || []).forEach((group) => {
+    ((board.meldGroups || {})[seatId] || []).forEach((group) => {
       const g = document.createElement("span");
       g.className = "replay-meld";
       group.forEach((t) => g.appendChild(replayTile(t)));
@@ -1518,7 +1533,7 @@ function renderReplayBoard(entry, view, boardEl, handEl) {
     const river = document.createElement("div");
     river.className = "replay-river";
     river.setAttribute("aria-label", `${seat.name} 弃牌`);
-    (board.discardRiver[seatId] || []).forEach((t) => river.appendChild(replayTile(t)));
+    ((board.discardRiver || {})[seatId] || []).forEach((t) => river.appendChild(replayTile(t)));
     seatEl.append(line, melds, river);
     boardEl.appendChild(seatEl);
   });
@@ -1535,12 +1550,14 @@ function renderReplay() {
   const list = document.getElementById("replayTimeline");
   const boardEl = document.getElementById("replayBoard");
   const handEl = document.getElementById("replaySelfHand");
+  const hintEl = document.getElementById("replayHint");
   const timeline = view.timeline || [];
   const total = timeline.length;
   document.getElementById("replayTitle").textContent = view.title;
   document.getElementById("replayMeta").textContent = view.meta;
   document.getElementById("replayPrev").disabled = view.index <= 0;
   document.getElementById("replayNext").disabled = view.index >= total - 1;
+  if (hintEl) hintEl.classList.toggle("hidden", !total);
   list.innerHTML = "";
   boardEl.innerHTML = "";
   handEl.innerHTML = "";
@@ -1717,17 +1734,32 @@ async function defaultActionHandler({ actionId, payload, model }) {
   const ts = nowTag();
 
   const addEvent = (text, marker, scoreDelta, seatSummary) => {
-    next.eventTimeline.unshift({ id: `e-${Date.now()}`, ts, text, marker, scoreDelta, seatSummary });
+    const selfId = next.selfSeatId || "south";
+    const fullSummary = Object.fromEntries(
+      (next.seats || []).map((s) => {
+        const extra = (seatSummary && seatSummary[s.id]) || null;
+        return [
+          s.id,
+          {
+            ...(extra || {}),
+            score: extra && extra.score !== undefined ? extra.score : (s.score || 0),
+            handCount: s.id === selfId ? (next.selfHand || []).length : (s.handCount || 0),
+            latestAction: extra ? (extra.latestAction || text) : "等待",
+          },
+        ];
+      })
+    );
+    next.eventTimeline.unshift({ id: `e-${Date.now()}`, ts, text, marker, scoreDelta, seatSummary: fullSummary });
     next.replay.timeline.push({
       id: `r-${Date.now()}`,
       ts,
       text,
       marker,
-      seatSummary: seatSummary || {},
+      seatSummary: fullSummary,
       board: {
         wallCount: next.wallCount,
         discardRiver: structuredClone(next.discardRiver),
-        meldGroups: Object.fromEntries((next.seats || []).map((s) => [s.id, s.meldGroups || []])),
+        meldGroups: Object.fromEntries((next.seats || []).map((s) => [s.id, structuredClone(s.meldGroups || [])])),
         selfHand: next.selfHand.slice(),
       },
     });
@@ -2091,7 +2123,6 @@ function bindEvents() {
   });
 
   const handleKeyboardShortcut = (event) => {
-    if (event.defaultPrevented) return;
     const model = getCurrentViewModel();
     if (event.key === "Escape") {
       const closed =
@@ -2101,6 +2132,14 @@ function bindEvents() {
       if (closed) {
         event.preventDefault();
         rerender();
+        return;
+      }
+      if (appState.clearConfirmOpen) {
+        appState.clearConfirmOpen = false;
+        event.preventDefault();
+        rerender();
+        const clearBtn = document.getElementById("clearSessionBtn");
+        if (clearBtn) clearBtn.focus();
         return;
       }
       if (appState.selectedTileIndex !== null) {
@@ -2177,8 +2216,6 @@ function bindEvents() {
     }
   };
 
-  // Bind on both document and window (capture phase) to reduce focus-dependent misses in modal/overlay contexts.
-  document.addEventListener("keydown", handleKeyboardShortcut, true);
   window.addEventListener("keydown", handleKeyboardShortcut, true);
 }
 

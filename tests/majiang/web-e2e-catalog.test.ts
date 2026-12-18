@@ -3,18 +3,18 @@ import { expect } from 'chai';
 const catalog = require('../../scripts/test/majiang-web-e2e-catalog');
 
 describe('majiang-web-e2e-catalog', () => {
-  it('E01–E18 齐全且 id 唯一', () => {
+  it('E01–E19 齐全且 id 唯一', () => {
     const cases = catalog.getE2eCases();
     expect(cases.map((c: { id: string }) => c.id)).to.deep.equal(
-      Array.from({ length: 18 }, (_, i) => `E${String(i + 1).padStart(2, '0')}`)
+      Array.from({ length: 19 }, (_, i) => `E${String(i + 1).padStart(2, '0')}`)
     );
   });
 
-  it('smoke 恰为 E01–E08；full 含全部', () => {
+  it('smoke 恰为 E01–E08 + E19；full 含全部', () => {
     const smoke = catalog.casesForSuite('smoke').map((c: { id: string }) => c.id);
     const full = catalog.casesForSuite('full').map((c: { id: string }) => c.id);
-    expect(smoke).to.deep.equal(['E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08']);
-    expect(full).to.have.length(18);
+    expect(smoke).to.deep.equal(['E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08', 'E19']);
+    expect(full).to.have.length(19);
   });
 
   it('每条有 runner；E16/E18 已装夹具不 defer；E17 诚实 defer', () => {
