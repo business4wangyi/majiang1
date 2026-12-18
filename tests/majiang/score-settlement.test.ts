@@ -185,17 +185,18 @@ describe('分数结算（API 胡牌后座位分不得全 0）', function () {
     );
   });
 
-  it('currentPlayerDraw 自摸须走 handlePlayerHu（写入 tsumo，避免误标点炮）', () => {
+  it('人类 currentPlayerDraw 可胡时不自动结算，须留胡按钮', () => {
     const game = new Game();
-    game.setupPlayers(true);
+    game.setupPlayers(false); // false=东家人类；true 全是 AI
     const wall = TileManager.getInstance();
     wall.reset();
     const handler = new GameEventHandler(game, wall);
     game.setState(GameState.PLAYING);
     game.setCurrentPlayerIndex(0);
 
-    const winner = game.getAllPlayers()[0];
-    winner.handTiles = [
+    const human = game.getAllPlayers()[0];
+    expect(human.type).to.equal(PlayerType.HUMAN);
+    human.handTiles = [
       new Tile(TileType.WAN, 1, 9801),
       new Tile(TileType.WAN, 1, 9802),
       new Tile(TileType.WAN, 1, 9803),
@@ -220,8 +221,85 @@ describe('分数结算（API 胡牌后座位分不得全 0）', function () {
     handler.currentPlayerDraw();
     drawStub.restore();
 
+    expect(game.state).to.equal(GameState.PLAYING);
+    expect(human.state).to.not.equal(PlayerState.WON);
+    expect(RuleEngine.canHu(human, null, { isDrawn: true })).to.equal(true);
+  });
+
+  it('AI currentPlayerDraw 自摸须走 handlePlayerHu（写入 tsumo）', () => {
+    const game = new Game();
+    game.setupPlayers(true);
+    const wall = TileManager.getInstance();
+    wall.reset();
+    const handler = new GameEventHandler(game, wall);
+    game.setState(GameState.PLAYING);
+    game.setCurrentPlayerIndex(1);
+
+    const ai = game.getAllPlayers()[1];
+    expect(ai.type).to.equal(PlayerType.AI);
+    ai.handTiles = [
+      new Tile(TileType.WAN, 1, 9901),
+      new Tile(TileType.WAN, 1, 9902),
+      new Tile(TileType.WAN, 1, 9903),
+      new Tile(TileType.WAN, 2, 9904),
+      new Tile(TileType.WAN, 3, 9905),
+      new Tile(TileType.WAN, 4, 9906),
+      new Tile(TileType.TIAO, 3, 9907),
+      new Tile(TileType.TIAO, 4, 9908),
+      new Tile(TileType.TIAO, 5, 9909),
+      new Tile(TileType.TONG, 7, 9910),
+      new Tile(TileType.TONG, 8, 9911),
+      new Tile(TileType.TONG, 9, 9912),
+      new Tile(TileType.FENG, FengValue.DONG, 9913),
+    ];
+    const winTile = new Tile(TileType.FENG, FengValue.DONG, 9914);
+    const drawStub = sinon.stub(handler, 'drawTileForPlayer').callsFake((player: any) => {
+      player.handTiles.push(winTile);
+      player.lastDrawnTile = winTile;
+      return winTile;
+    });
+
+    handler.currentPlayerDraw();
+    drawStub.restore();
+
     expect(game.state).to.equal(GameState.ENDED);
-    expect(winner.state).to.equal(PlayerState.WON);
+    expect(ai.state).to.equal(PlayerState.WON);
     expect(handler.getLastWinKind(), '摸牌自摸不得默认成 ron/点炮').to.equal('tsumo');
+  });
+
+  it('鸡胡点炮单位分 2；自摸结算赢家 +6；番名用鸡胡非长描述', () => {
+    const game = new Game();
+    game.setupPlayers(false);
+    const wall = TileManager.getInstance();
+    wall.reset();
+    const handler = new GameEventHandler(game, wall);
+    game.setState(GameState.PLAYING);
+    game.setCurrentPlayerIndex(0);
+
+    const winner = game.getAllPlayers()[0];
+    winner.handTiles = [
+      new Tile(TileType.WAN, 1, 9701),
+      new Tile(TileType.WAN, 1, 9702),
+      new Tile(TileType.WAN, 1, 9703),
+      new Tile(TileType.WAN, 2, 9704),
+      new Tile(TileType.WAN, 3, 9705),
+      new Tile(TileType.WAN, 4, 9706),
+      new Tile(TileType.TIAO, 3, 9707),
+      new Tile(TileType.TIAO, 4, 9708),
+      new Tile(TileType.TIAO, 5, 9709),
+      new Tile(TileType.TONG, 7, 9710),
+      new Tile(TileType.TONG, 8, 9711),
+      new Tile(TileType.TONG, 9, 9712),
+      new Tile(TileType.FENG, FengValue.DONG, 9713),
+      new Tile(TileType.FENG, FengValue.DONG, 9714),
+    ];
+    handler.handlePlayerHu(winner, null);
+    handler.settleEndedRound();
+
+    const fans = handler.getLastWinPresentation()?.fanLines || [];
+    expect(fans.some((f) => f.name === '鸡胡')).to.equal(true);
+    expect(fans.some((f) => String(f.name).includes('四组顺子'))).to.equal(false);
+    expect(fans.some((f) => f.name === '自摸' && f.mul === '×3')).to.equal(true);
+    expect(winner.lastRoundDelta).to.equal(6);
   });
 });

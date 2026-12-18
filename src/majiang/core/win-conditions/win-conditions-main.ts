@@ -492,42 +492,40 @@ export class WinConditions {
       };
     }
 
-    // 计算基础分数
+    // 计算基础分数（番名用 getName，不用生僻 description）
     const baseScore = detector.getScore();
+    const fanName = detector.getName();
 
-    // 计算额外分数（例如自摸、杠上开花等）
+    // 额外番：自摸不加进单位分（结算时三家各付 = ×3）；其余仍累加
     const additionalScores: Array<{name: string, score: number}> = [];
-    // 自摸加分
     if (gameState.isDrawn) {
-      additionalScores.push({ name: '自摸', score: 2 });
+      // 仅展示用：mul 在 settle 写成 ×3；score 0 避免与三家支付双重计算
+      additionalScores.push({ name: '自摸', score: 0 });
     }
-    // 杠上开花加分
     if (gameState.isAfterKong) {
       additionalScores.push({ name: '杠上开花', score: 4 });
     }
-    // 抢杠胡加分
     if (gameState.isRobbingKong) {
       additionalScores.push({ name: '抢杠胡', score: 4 });
     }
-    // 海底捞月或妙手回春加分
     if (gameState.isLastTile) {
       const bonusName = gameState.isDrawn ? '妙手回春' : '海底捞月';
       additionalScores.push({ name: bonusName, score: 4 });
     }
-    // 天胡/地胡加番
     if (player.tianHuFlag) {
       additionalScores.push({ name: '天胡', score: 8 });
     }
     if (player.diHuFlag) {
       additionalScores.push({ name: '地胡', score: 4 });
     }
-    // 计算总分
     const totalScore = baseScore + additionalScores.reduce((sum, item) => sum + item.score, 0);
+    const description =
+      fanName + (player.tianHuFlag ? ' [天胡]' : '') + (player.diHuFlag ? ' [地胡]' : '');
 
     debugLog && debugLog('[calculateScore] 计算结果 ' + JSON.stringify({
       huType: huResult.huType,
       score: totalScore,
-      description: (huResult.description || detector.getDescription()) + (player.tianHuFlag ? ' [天胡]' : '') + (player.diHuFlag ? ' [地胡]' : ''),
+      description,
       scoreDetails: {
         baseScore,
         additionalScores
@@ -536,7 +534,7 @@ export class WinConditions {
     return {
       huType: huResult.huType,
       score: totalScore,
-      description: (huResult.description || detector.getDescription()) + (player.tianHuFlag ? ' [天胡]' : '') + (player.diHuFlag ? ' [地胡]' : ''),
+      description,
       scoreDetails: {
         baseScore,
         additionalScores

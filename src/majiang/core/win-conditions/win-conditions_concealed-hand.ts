@@ -11,7 +11,8 @@ export class ConcealedHandDetector extends BaseWinConditionDetector {
   protected name = '门前清';
   protected description = '和牌时没有吃、碰、明杠，所有牌都是自己摸的';
   protected scoreValue = 2;
-  protected huType = HuType.PING_HU;
+  /** 须用 CONCEALED_HAND；误标 PING_HU 会导致结算按「门前清」盖住鸡胡番名 */
+  protected huType = HuType.CONCEALED_HAND;
   
   /**
    * 检测是否为门前清

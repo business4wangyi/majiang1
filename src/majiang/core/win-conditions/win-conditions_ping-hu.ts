@@ -8,9 +8,11 @@ import { BaseWinConditionDetector, WinConditionRegistry } from './win-condition-
  * 平胡检测器
  */
 export class PingHuDetector extends BaseWinConditionDetector {
-  public readonly name = '平胡';
+  /** 广东推倒胡常用「鸡胡」；HuType 仍为 PING_HU */
+  public readonly name = '鸡胡';
   public readonly description = '由四组顺子或刻子和一个对子组成的和牌';
-  public readonly scoreValue = 1;
+  /** 点炮底分 2；自摸由三家各付（结算 ×3），不计入手牌单位分 */
+  public readonly scoreValue = 2;
   public readonly huType = HuType.PING_HU;
   public isBaseWin = true;
 

@@ -606,8 +606,8 @@ describe('RuleEngine', () => {
       const baseScore = scoreResult.details.find(d => d.factor === '基本分');
       expect(baseScore).to.exist;
       
-      // 检查自摸是否计入基本分
-      expect(baseScore!.value).to.equal(2); // 平胡自摸基本分为2
+      // 鸡胡底分 2；自摸不进单位分（结算三家各付）
+      expect(baseScore!.value).to.equal(2);
       
       // 检查番数计算
       const fanMultiplier = scoreResult.details.find(d => d.factor.includes('番数'));

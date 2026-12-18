@@ -19,7 +19,8 @@ export class ScoreCalculator {
     // 根据不同和牌类型赋予基本分数
     switch (huType) {
       case HuType.PING_HU:
-        baseScore = 1;
+        // 广东推倒胡鸡胡：点炮底分 2；自摸靠三家支付，不在此再 ×2
+        baseScore = 2;
         break;
       case HuType.PENG_PENG_HU:
         baseScore = 2;
@@ -178,12 +179,8 @@ export class ScoreCalculator {
         baseScore = 1;
     }
     
-    // 自摸加分
-    if (isSelfDrawn) {
-      baseScore *= 2;
-    }
-    
-    // 庄家加分
+    // 自摸不加单位分：广东推倒胡自摸 = 底分 × 三家支付（结算层）
+    void isSelfDrawn;
     if (isDealer) {
       baseScore += 1;
     }
@@ -279,9 +276,9 @@ export class ScoreCalculator {
     switch (huType) {
       case HuType.PING_HU:
         return {
-          name: "平胡",
-          description: "平胡",
-          baseScore: 1
+          name: "鸡胡",
+          description: "鸡胡",
+          baseScore: 2
         };
       case HuType.PENG_PENG_HU:
         return {

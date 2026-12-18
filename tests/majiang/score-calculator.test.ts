@@ -8,7 +8,7 @@ describe('ScoreCalculator', () => {
   describe('calculateBaseScore', () => {
     it('应该根据和牌类型正确计算基本分数 - 基本牌型', () => {
       // 测试基本牌型
-      expect(ScoreCalculator.calculateBaseScore(HuType.PING_HU, false, false)).to.equal(1);
+      expect(ScoreCalculator.calculateBaseScore(HuType.PING_HU, false, false)).to.equal(2);
       expect(ScoreCalculator.calculateBaseScore(HuType.PENG_PENG_HU, false, false)).to.equal(2);
       expect(ScoreCalculator.calculateBaseScore(HuType.QING_YI_SE, false, false)).to.equal(6);
       expect(ScoreCalculator.calculateBaseScore(HuType.SEVEN_PAIRS, false, false)).to.equal(4);
@@ -90,10 +90,9 @@ describe('ScoreCalculator', () => {
       expect(ScoreCalculator.calculateBaseScore(999 as HuType, false, false)).to.equal(1);
     });
     
-    it('自摸应该翻倍基本分', () => {
-      // 测试不同牌型的自摸翻倍效果
+    it('自摸不改变单位分（三家支付在结算层 ×3）', () => {
       const testCases = [
-        { huType: HuType.PING_HU, baseScore: 1 },
+        { huType: HuType.PING_HU, baseScore: 2 },
         { huType: HuType.QING_YI_SE, baseScore: 6 },
         { huType: HuType.BIG_FOUR_WINDS, baseScore: 13 },
         { huType: HuType.PURE_STRAIGHT, baseScore: 5 }
@@ -101,14 +100,13 @@ describe('ScoreCalculator', () => {
       
       testCases.forEach(({ huType, baseScore }) => {
         expect(ScoreCalculator.calculateBaseScore(huType, false, false)).to.equal(baseScore);
-        expect(ScoreCalculator.calculateBaseScore(huType, true, false)).to.equal(baseScore * 2);
+        expect(ScoreCalculator.calculateBaseScore(huType, true, false)).to.equal(baseScore);
       });
     });
     
     it('庄家应该获得额外1分', () => {
-      // 测试不同牌型的庄家加分效果
       const testCases = [
-        { huType: HuType.PING_HU, baseScore: 1 },
+        { huType: HuType.PING_HU, baseScore: 2 },
         { huType: HuType.QING_YI_SE, baseScore: 6 },
         { huType: HuType.THREE_KONGS, baseScore: 9 }
       ];
@@ -119,15 +117,14 @@ describe('ScoreCalculator', () => {
       });
     });
     
-    it('自摸和庄家组合应该正确计算', () => {
-      // 测试不同牌型的自摸+庄家组合效果
+    it('自摸和庄家组合：单位分仅加庄，不加自摸倍', () => {
       const testCases = [
-        { huType: HuType.PING_HU, baseScore: 1, expected: 1 * 2 + 1 },
-        { huType: HuType.QING_YI_SE, baseScore: 6, expected: 6 * 2 + 1 },
-        { huType: HuType.OUTSIDE_HAND, baseScore: 4, expected: 4 * 2 + 1 }
+        { huType: HuType.PING_HU, expected: 2 + 1 },
+        { huType: HuType.QING_YI_SE, expected: 6 + 1 },
+        { huType: HuType.OUTSIDE_HAND, expected: 4 + 1 }
       ];
       
-      testCases.forEach(({ huType, baseScore, expected }) => {
+      testCases.forEach(({ huType, expected }) => {
         expect(ScoreCalculator.calculateBaseScore(huType, true, true)).to.equal(expected);
       });
     });
@@ -143,9 +140,9 @@ describe('ScoreCalculator', () => {
     it('应该正确计算基本分（无额外番数）', () => {
       const result = ScoreCalculator.calculateScore(player, HuType.PING_HU);
       
-      expect(result.score).to.equal(1); // 只有基本分
+      expect(result.score).to.equal(2); // 鸡胡底分
       expect(result.details).to.be.an('array');
-      expect(result.details.find(d => d.factor === '基本分')?.value).to.equal(1);
+      expect(result.details.find(d => d.factor === '基本分')?.value).to.equal(2);
       expect(result.details.length).to.equal(1); // 只有基本分项
     });
     
@@ -155,7 +152,7 @@ describe('ScoreCalculator', () => {
         isDealer: true
       });
       
-      expect(result.score).to.equal(3); // 平胡(1) + 自摸(x2) + 庄家(+1) = 3
+      expect(result.score).to.equal(3); // 鸡胡(2) + 庄家(+1)；自摸不进单位分
       expect(result.details).to.be.an('array');
       expect(result.details.find(d => d.factor === '基本分')?.value).to.equal(3);
     });
@@ -166,7 +163,7 @@ describe('ScoreCalculator', () => {
         isLastTile: true
       });
       
-      expect(lastTileResult.score).to.equal(2); // 基本分1 * 2^1 = 2 (一个番)
+      expect(lastTileResult.score).to.equal(4); // 基本分2 * 2^1 = 4 (一个番)
       expect(lastTileResult.details.some(d => d.factor === '海底捞月')).to.be.true;
       expect(lastTileResult.details.some(d => d.factor === `番数(1番)`)).to.be.true;
       
@@ -175,7 +172,7 @@ describe('ScoreCalculator', () => {
         isKongFlower: true
       });
       
-      expect(kongFlowerResult.score).to.equal(2); // 基本分1 * 2^1 = 2 (一个番)
+      expect(kongFlowerResult.score).to.equal(4); // 基本分2 * 2^1 = 4 (一个番)
       expect(kongFlowerResult.details.some(d => d.factor === '杠上开花')).to.be.true;
       
       // 测试抢杠胡
@@ -183,7 +180,7 @@ describe('ScoreCalculator', () => {
         isRobbingKong: true
       });
       
-      expect(robbingKongResult.score).to.equal(2); // 基本分1 * 2^1 = 2 (一个番)
+      expect(robbingKongResult.score).to.equal(4); // 基本分2 * 2^1 = 4 (一个番)
       expect(robbingKongResult.details.some(d => d.factor === '抢杠胡')).to.be.true;
     });
     
@@ -196,8 +193,8 @@ describe('ScoreCalculator', () => {
         isRobbingKong: true
       });
       
-      // 基本分1 + 三种特殊情况各加1番，所以是1 * 2^3 = 8
-      expect(result.score).to.equal(8);
+      // 基本分2 * 2^3 = 16（三种特殊各 1 番）
+      expect(result.score).to.equal(16);
       expect(result.details.some(d => d.factor === '海底捞月')).to.be.true;
       expect(result.details.some(d => d.factor === '杠上开花')).to.be.true;
       expect(result.details.some(d => d.factor === '抢杠胡')).to.be.true;
@@ -211,8 +208,8 @@ describe('ScoreCalculator', () => {
       
       const result = ScoreCalculator.calculateScore(player, HuType.PING_HU);
       
-      // 基本平胡分1 * 2^1 = 2 (因为有1个杠，1番)
-      expect(result.score).to.equal(2);
+      // 鸡胡底分2 * 2^1 = 4（1 个杠）
+      expect(result.score).to.equal(4);
       expect(result.details.some(d => d.factor === '杠(1个)')).to.be.true;
       expect(result.details.some(d => d.factor === `番数(1番)`)).to.be.true;
     });
@@ -226,8 +223,8 @@ describe('ScoreCalculator', () => {
       
       const result = ScoreCalculator.calculateScore(player, HuType.PING_HU);
       
-      // 基本平胡分1 * 2^3 = 8 (因为有3个杠，3番)
-      expect(result.score).to.equal(8);
+      // 鸡胡底分2 * 2^3 = 16（3 个杠）
+      expect(result.score).to.equal(16);
       expect(result.details.some(d => d.factor === '杠(3个)')).to.be.true;
       expect(result.details.some(d => d.factor === `番数(3番)`)).to.be.true;
     });
@@ -243,8 +240,8 @@ describe('ScoreCalculator', () => {
         isKongFlower: true
       });
       
-      // 基本平胡分1 * 2^4 = 16 (因为有2个杠和2个特殊情况，共4番)
-      expect(result.score).to.equal(16);
+      // 鸡胡底分2 * 2^4 = 32（2 杠 + 2 特殊，共 4 番）
+      expect(result.score).to.equal(32);
       expect(result.details.some(d => d.factor === '杠(2个)')).to.be.true;
       expect(result.details.some(d => d.factor === '海底捞月')).to.be.true;
       expect(result.details.some(d => d.factor === '杠上开花')).to.be.true;
@@ -263,7 +260,7 @@ describe('ScoreCalculator', () => {
   describe('getWinTypeInfo', () => {
     it('应该返回正确的和牌类型信息 - 基本牌型', () => {
       const types = [
-        { type: HuType.PING_HU, name: '平胡', baseScore: 1 },
+        { type: HuType.PING_HU, name: '鸡胡', baseScore: 2 },
         { type: HuType.PENG_PENG_HU, name: '碰碰胡', baseScore: 2 },
         { type: HuType.QING_YI_SE, name: '清一色', baseScore: 6 },
         { type: HuType.SEVEN_PAIRS, name: '七对子', baseScore: 4 },
@@ -329,10 +326,10 @@ describe('ScoreCalculator', () => {
       const result = ScoreCalculator.calculateFullScore(player, HuType.PING_HU);
       
       expect(result.huType).to.equal(HuType.PING_HU);
-      expect(result.score).to.equal(1);
-      expect(result.description).to.equal('平胡');
+      expect(result.score).to.equal(2);
+      expect(result.description).to.equal('鸡胡');
       expect(result.scoreDetails).to.be.an('object');
-      expect(result.scoreDetails.baseScore).to.equal(1);
+      expect(result.scoreDetails.baseScore).to.equal(2);
       expect(result.scoreDetails.additionalScores).to.be.an('array');
       expect(result.scoreDetails.additionalScores.length).to.equal(0); // 无额外加分项
     });
@@ -352,9 +349,8 @@ describe('ScoreCalculator', () => {
         isDealer: true
       });
       
-      expect(result.score).to.equal(3); // 平胡(1) + 自摸(x2) + 庄家(+1) = 3
-      // 注意：自摸和庄家是计入基本分的，不在additionalScores中
-      expect(result.scoreDetails.baseScore).to.equal(1); // 仍然是平胡的基本分
+      expect(result.score).to.equal(3); // 鸡胡(2) + 庄家(+1)；自摸不进单位分
+      expect(result.scoreDetails.baseScore).to.equal(2); // 鸡胡底分
     });
     
     it('应该包含特殊情况得分信息', () => {
@@ -363,7 +359,7 @@ describe('ScoreCalculator', () => {
         isKongFlower: true
       });
       
-      expect(result.score).to.equal(4); // 平胡(1) * 2^2 = 4 (2个特殊情况)
+      expect(result.score).to.equal(8); // 鸡胡(2) * 2^2 = 8 (2个特殊情况)
       expect(result.scoreDetails.additionalScores.length).to.equal(3);
       expect(result.scoreDetails.additionalScores.map(s => s.name)).to.include.members(['海底捞月', '杠上开花']);
     });
@@ -376,7 +372,7 @@ describe('ScoreCalculator', () => {
       
       const result = ScoreCalculator.calculateFullScore(player, HuType.PING_HU);
       
-      expect(result.score).to.equal(4); // 平胡(1) * 2^2 = 4 (2个杠)
+      expect(result.score).to.equal(8); // 鸡胡(2) * 2^2 = 8 (2个杠)
       expect(result.scoreDetails.additionalScores.length).to.equal(2);
       expect(result.scoreDetails.additionalScores[0].name).to.equal('杠(2个)');
     });
@@ -394,8 +390,7 @@ describe('ScoreCalculator', () => {
         isRobbingKong: true
       });
       
-      // 清一色(6) * 自摸(x2) + 庄家(+1) = 13 (基本分)
-      // 13 * 2^5 = 416 (5番：1杠、海底捞月、杠上开花、抢杠胡)
+      // 清一色(6)+庄(+1)=7 单位分；自摸不进单位分；再乘番数
       expect(result.score).to.be.greaterThan(0);
       
       // 检查额外得分因素是否都包含了

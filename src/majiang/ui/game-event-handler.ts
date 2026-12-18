@@ -327,13 +327,11 @@ export class GameEventHandler {
       incrementCount: true
     });
     
-    // 摸牌后，检查当前玩家是否可以自摸胡牌
+    // 摸牌后：AI 可自摸则立即胡；人类只留「胡」按钮，由玩家决定是否胡
     debugLog(`玩家 ${currentPlayer.name} 摸到了 ${drawnTile.toString()}`);
-    // 新增调试：每次摸牌后输出canHu判定
     const huResult = RuleEngine.getHuDetails(currentPlayer, null, { isDrawn: true, isLastTile: this.tileManager.getRemainingTiles() === 0 }, { ghost: this.game.ghostTile });
     debugLog(`[调试] ${currentPlayer.name} 摸牌后canHu: ${huResult.canHu}, huType: ${huResult.huType}, desc: ${huResult.description}`);
-    if (huResult.canHu) {
-      // 统一走 handlePlayerHu：写入 lastWinScore / lastWinBySelfDrawn，避免误标点炮且漏结算
+    if (huResult.canHu && currentPlayer.type === PlayerType.AI) {
       this.handlePlayerHu(currentPlayer, null);
     }
     
@@ -738,9 +736,9 @@ export class GameEventHandler {
       // 暗杠成功后，应该摸牌
       this.drawTileForPlayer(player, { notify: true });
 
-      // 检查是否可以胡牌
+      // 检查是否可以胡牌（人类不自动胡，露出胡按钮）
       const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true }, { ghost: this.game.ghostTile });
-      if (huResult.canHu) {
+      if (huResult.canHu && player.type === PlayerType.AI) {
         displayManager.printSuccess(`${player.name} 暗杠后胡牌！类型：${huResult.description}`);
         this.handlePlayerHu(player, null);
         return true;
@@ -769,9 +767,9 @@ export class GameEventHandler {
     // 摸一张牌
     const drawnTile = this.drawTileForPlayer(player, { notify: true });
     
-    // 检查是否可以胡牌，并指定游戏状态为杠上开花
+    // 检查是否可以胡牌（人类不自动胡）
     const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true }, { ghost: this.game.ghostTile });
-    if (huResult.canHu) {
+    if (huResult.canHu && player.type === PlayerType.AI) {
       displayManager.printSuccess(`${player.name} 杠上开花胡牌！类型：${huResult.description}`);
       this.handlePlayerHu(player, null);
       return true;
@@ -992,7 +990,7 @@ export class GameEventHandler {
       { isDrawn: true, isAfterKong: true },
       { ghost: this.game.ghostTile }
     );
-    if (huResult.canHu) {
+    if (huResult.canHu && player.type === PlayerType.AI) {
       displayManager.printSuccess(`${player.name} 补杠后胡牌！类型：${huResult.description}`);
       this.handlePlayerHu(player, null);
       return true;
@@ -1066,8 +1064,11 @@ export class GameEventHandler {
     // 摸一张新牌
     this.drawTileForPlayer(player, { notify: true });
     
-    // 检查补到的牌是否可以胡牌
-    if (RuleEngine.canHu(player, null, { isDrawn: true }, { ghost: this.game.ghostTile })) {
+    // 检查补到的牌是否可以胡牌（人类不自动胡）
+    if (
+      player.type === PlayerType.AI &&
+      RuleEngine.canHu(player, null, { isDrawn: true }, { ghost: this.game.ghostTile })
+    ) {
       displayManager.printSuccess(`${player.name} 补花后胡牌！`);
       this.handlePlayerHu(player, null);
       return true;
@@ -1192,11 +1193,18 @@ export class GameEventHandler {
           ? player.lastDrawnTile.toString()
           : null;
       this.lastWinIsRobbingKong = Boolean(gameState.isRobbingKong);
-      // 胡时明细先写入；settleEndedRound 再用 WinConditions 权威结果覆盖
-      this.lastWinFanLines = (scoreResult.details || []).map((d) => ({
-        name: String(d.factor || ''),
-        mul: `×${d.value}`,
-      }));
+      // 胡时先写番名行；settleEndedRound 再用 WinConditions 权威结果覆盖
+      const fanLines: Array<{ name: string; mul: string }> = [
+        { name: winTypeInfo.name, mul: `×${winTypeInfo.baseScore}` },
+      ];
+      if (!tile) {
+        fanLines.push({ name: '自摸', mul: '×3' });
+      }
+      for (const d of scoreResult.details || []) {
+        if (d.factor === '基本分' || String(d.factor).startsWith('番数')) continue;
+        fanLines.push({ name: String(d.factor || ''), mul: `×${d.value}` });
+      }
+      this.lastWinFanLines = fanLines;
       displayManager.printSuccess(`得分: ${scoreResult.score}`);
       player.state = PlayerState.WON;
       this.game.setState(GameState.ENDED);
@@ -1544,7 +1552,7 @@ export class GameEventHandler {
         if (!(winnerScore > 0) && this.lastWinScore > 0) {
           winnerScore = this.lastWinScore;
         }
-        // 权威番型行：供 TableResultSummary.fanLines 透传（会话层映射，UI 不重算）
+        // 权威番型行：番名（鸡胡/碰碰胡…）+ 倍率；自摸展示 ×3（三家各付），不叠进单位分
         const fanLines: Array<{ name: string; mul: string }> = [];
         if (winScoreDetail.description) {
           fanLines.push({
@@ -1553,6 +1561,11 @@ export class GameEventHandler {
           });
         }
         for (const add of winScoreDetail.scoreDetails.additionalScores || []) {
+          if (add.name === '自摸') {
+            fanLines.push({ name: '自摸', mul: '×3' });
+            continue;
+          }
+          if (!(add.score > 0)) continue;
           fanLines.push({ name: add.name, mul: `×${add.score}` });
         }
         if (fanLines.length > 0) {
