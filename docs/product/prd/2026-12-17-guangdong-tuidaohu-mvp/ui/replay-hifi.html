@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>复盘 · 广东推倒胡 · F-27 / F-28</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet" />
+  <script src="./mj-tile-face.js"></script>
+  <style>
+    /*
+     * 复盘稿（F-27 / F-28）
+     * 主题：牌谱。左列是一局的「谱」，右侧是该手落子后的桌面。
+     * 标志：关键节点（开局 / 首次响应 / 胡 / 荒庄）盖朱印；胡与荒庄在桌心再落一枚大印。
+     * 色：桌毡 #0e3a33 · 深底 #0a2824 · 谱纸 #fbf4e6 · 墨 #1a221f · 琥珀 #ffc24a · 朱 #b8322a
+     */
+    :root {
+      --felt: #0e3a33;
+      --deep: #0a2824;
+      --paper: #fbf4e6;
+      --ink: #1a221f;
+      --amber: #ffc24a;
+      --seal: #b8322a;
+      --font: "Noto Sans SC", "PingFang SC", sans-serif;
+      --brand: "Noto Serif SC", serif;
+      --stamp: "Ma Shan Zheng", "STKaiti", cursive;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: var(--font);
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse 60% 50% at 20% 30%, rgba(255, 194, 74, 0.18), transparent 60%),
+        linear-gradient(150deg, #0a2824 0%, #123f38 50%, #1a352c 100%);
+      display: grid;
+      place-items: center;
+      padding: 16px;
+    }
+
+    .replay {
+      width: min(1040px, 100%);
+      max-height: calc(100vh - 32px);
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      border-radius: 24px;
+      overflow: hidden;
+      background: var(--paper);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    }
+
+    .replay-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      background: var(--deep);
+      color: #fff8e8;
+    }
+    .replay-head h2 { margin: 0; font-family: var(--brand); font-size: 1.25rem; }
+    .replay-head .meta { font-size: 0.85rem; color: rgba(255, 248, 232, 0.72); margin-top: 2px; }
+    .icon-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff8e8;
+      border-radius: 999px;
+      padding: 8px 16px;
+      font: 700 0.9rem var(--font);
+      cursor: pointer;
+    }
+
+    .replay-body {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      min-height: 0;
+    }
+
+    /* 左：牌谱 */
+    .score-sheet {
+      list-style: none;
+      margin: 0;
+      padding: 10px 0;
+      overflow-y: auto;
+      border-right: 1px solid rgba(26, 34, 31, 0.12);
+      background:
+        repeating-linear-gradient(180deg, transparent 0 43px, rgba(26, 34, 31, 0.06) 43px 44px);
+    }
+    .score-sheet li { margin: 0; }
+    .step {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 2.2em 1fr auto;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 14px;
+      border: 0;
+      background: none;
+      text-align: left;
+      font: 500 0.9rem var(--font);
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .step .no { font-variant-numeric: tabular-nums; color: rgba(26, 34, 31, 0.45); font-size: 0.8rem; }
+    .step .when { display: block; font-size: 0.72rem; color: rgba(26, 34, 31, 0.5); font-variant-numeric: tabular-nums; }
+    .step[aria-current="step"] {
+      background: rgba(255, 194, 74, 0.32);
+      box-shadow: inset 4px 0 0 #e08a12;
+      font-weight: 700;
+    }
+    .step:focus-visible { outline: 3px solid #e08a12; outline-offset: -3px; }
+    .seal {
+      font-family: var(--stamp);
+      font-size: 1rem;
+      line-height: 1;
+      color: var(--seal);
+      border: 2px solid var(--seal);
+      border-radius: 4px;
+      padding: 3px 4px 1px;
+      transform: rotate(-6deg);
+    }
+
+    /* 右：该手之后的桌面 */
+    .board-wrap {
+      display: grid;
+      grid-template-rows: 1fr auto;
+      gap: 12px;
+      padding: 16px;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .board {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+      grid-template-rows: auto minmax(110px, 1fr) auto;
+      grid-template-areas:
+        ".    top    ."
+        "left center right"
+        ".    bottom .";
+      gap: 8px;
+      padding: 14px;
+      border-radius: 18px;
+      background: radial-gradient(ellipse at center, #17544a, var(--felt) 70%);
+      box-shadow: inset 0 0 0 6px #6b4424, inset 0 0 0 8px #3a2410;
+      color: #eef7f4;
+    }
+    .seat { display: grid; gap: 4px; align-content: start; font-size: 0.8rem; }
+    .seat[data-pos="top"] { grid-area: top; }
+    .seat[data-pos="left"] { grid-area: left; }
+    .seat[data-pos="right"] { grid-area: right; }
+    .seat[data-pos="bottom"] { grid-area: bottom; }
+    .seat-name { display: flex; justify-content: space-between; gap: 6px; }
+    .seat-name strong { color: #fff8e8; }
+    .seat-name .pts { font-variant-numeric: tabular-nums; color: var(--amber); font-weight: 700; }
+    .seat-act { color: rgba(238, 247, 244, 0.7); }
+    .seat.is-actor .seat-act { color: var(--amber); font-weight: 700; }
+    .river, .melds, .hand { display: flex; flex-wrap: wrap; gap: 2px; }
+    .melds { gap: 6px; }
+    .meld { display: flex; gap: 1px; }
+    .mj { display: block; width: 20px; height: 27px; }
+    .mj svg { width: 100%; height: 100%; display: block; }
+    .hand .mj { width: 30px; height: 40px; }
+    .center {
+      grid-area: center;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.22);
+      padding: 10px;
+    }
+    .center .count { font-size: 0.82rem; color: rgba(238, 247, 244, 0.75); }
+    .center .now { font-family: var(--brand); font-size: 1.05rem; margin-top: 4px; }
+    .big-seal {
+      font-family: var(--stamp);
+      font-size: 2.6rem;
+      color: var(--seal);
+      background: rgba(251, 244, 230, 0.92);
+      border: 3px solid var(--seal);
+      border-radius: 8px;
+      padding: 2px 12px 0;
+      transform: rotate(-8deg);
+      margin-top: 6px;
+    }
+    .big-seal[hidden] { display: none; }
+
+    .self-hand { display: grid; gap: 6px; }
+    .self-hand h3 { margin: 0; font: 700 0.85rem var(--font); color: rgba(26, 34, 31, 0.7); }
+
+    .replay-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      border-top: 1px solid rgba(26, 34, 31, 0.12);
+    }
+    .progress { font-variant-numeric: tabular-nums; font-size: 0.9rem; color: rgba(26, 34, 31, 0.7); }
+    .steppers { display: flex; gap: 8px; }
+    .step-btn {
+      appearance: none;
+      border: 0;
+      border-radius: 999px;
+      padding: 10px 20px;
+      font: 700 0.95rem var(--font);
+      cursor: pointer;
+      background: var(--deep);
+      color: #fff8e8;
+    }
+    .step-btn:disabled { opacity: 0.35; cursor: default; }
+    .step-btn:focus-visible, .icon-btn:focus-visible { outline: 3px solid #e08a12; outline-offset: 2px; }
+    .hint { font-size: 0.78rem; color: rgba(26, 34, 31, 0.5); }
+
+    @media (max-width: 760px) {
+      .replay-body { grid-template-columns: 1fr; }
+      .score-sheet { max-height: 190px; border-right: 0; border-bottom: 1px solid rgba(26, 34, 31, 0.12); }
+      .board { grid-template-columns: 1fr 1fr; grid-template-areas: "top top" "left right" "center center" "bottom bottom"; }
+      .hint { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+    .demo-bar { position: fixed; left: 10px; bottom: 10px; display: flex; gap: 6px; }
+    .demo-bar button { font: 0.7rem var(--font); border: 0; border-radius: 8px; padding: 5px 9px; background: rgba(0,0,0,0.55); color: #dff; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <section class="replay" role="dialog" aria-modal="true" aria-labelledby="replayTitle">
+    <header class="replay-head">
+      <div>
+        <h2 id="replayTitle">复盘 · 第 2 局</h2>
+        <div class="meta" id="replayMeta">推倒胡 · 鬼牌局 · 你自摸 +24</div>
+      </div>
+      <button type="button" class="icon-btn">关闭复盘</button>
+    </header>
+
+    <div class="replay-body">
+      <ol class="score-sheet" id="sheet" aria-label="牌谱"></ol>
+      <div class="board-wrap">
+        <div class="board" id="board" aria-live="polite"></div>
+        <div class="self-hand">
+          <h3>你的手牌（当时）</h3>
+          <div class="hand" id="selfHand"></div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="replay-foot">
+      <div>
+        <div class="progress" id="progress">第 1 / 8 步</div>
+        <div class="hint">键盘 ← → 也可切换</div>
+      </div>
+      <div class="steppers">
+        <button type="button" class="step-btn" id="prevBtn">上一步</button>
+        <button type="button" class="step-btn" id="nextBtn">下一步</button>
+      </div>
+    </footer>
+  </section>
+
+  <div class="demo-bar">
+    <button type="button" data-demo="hu">胡牌局</button>
+    <button type="button" data-demo="draw">流局</button>
+  </div>
+
+  <script>
+    // 稿面演示数据；真页数据来自 Session snapshot.replay.timeline（含 board）
+    const SEATS = [
+      { id: "south", pos: "bottom", name: "你 · 南" },
+      { id: "west", pos: "right", name: "西家" },
+      { id: "north", pos: "top", name: "北家 · 庄" },
+      { id: "east", pos: "left", name: "东家" },
+    ];
+    const SEAL = { start: "开", first_response: "应", hu: "胡", draw: "荒" };
+    const base = (patch) => Object.assign({
+      scores: { south: 100, west: 100, north: 100, east: 100 },
+      counts: { south: 13, west: 13, north: 13, east: 13 },
+      rivers: { south: [], west: [], north: [], east: [] },
+      melds: { south: [], west: [], north: [], east: [] },
+      actor: "",
+      act: "",
+      hand: ["二万", "三万", "五万", "六万", "七万", "二筒", "二筒", "五筒", "三条", "四条", "八条", "东风", "白板"],
+      wall: 83,
+    }, patch);
+    const HU_STEPS = [
+      { ts: "14:02:11", text: "开局发牌", marker: "start", b: base({ counts: { south: 14, west: 13, north: 13, east: 13 }, hand: ["二万", "三万", "五万", "六万", "七万", "二筒", "二筒", "五筒", "三条", "四条", "八条", "东风", "白板", "九万"] }) },
+      { ts: "14:02:18", text: "你 打出 东风", b: base({ actor: "south", act: "打出 东风", rivers: { south: ["东风"], west: [], north: [], east: [] }, hand: ["二万", "三万", "五万", "六万", "七万", "二筒", "二筒", "五筒", "三条", "四条", "八条", "白板", "九万"] }) },
+      { ts: "14:02:24", text: "西家 打出 二筒", marker: "first_response", b: base({ actor: "west", act: "打出 二筒", wall: 82, rivers: { south: ["东风"], west: ["二筒"], north: [], east: [] } }) },
+      { ts: "14:02:27", text: "你 碰 二筒", b: base({ actor: "south", act: "碰", wall: 82, counts: { south: 11, west: 13, north: 13, east: 13 }, rivers: { south: ["东风"], west: [], north: [], east: [] }, melds: { south: [["二筒", "二筒", "二筒"]], west: [], north: [], east: [] }, hand: ["二万", "三万", "五万", "六万", "七万", "五筒", "三条", "四条", "八条", "白板", "九万"] }) },
+      { ts: "14:02:31", text: "你 打出 白板", b: base({ actor: "south", act: "打出 白板", wall: 82, counts: { south: 10, west: 13, north: 13, east: 13 }, rivers: { south: ["东风", "白板"], west: [], north: [], east: [] }, melds: { south: [["二筒", "二筒", "二筒"]], west: [], north: [], east: [] }, hand: ["二万", "三万", "五万", "六万", "七万", "五筒", "三条", "四条", "八条", "九万"] }) },
+      { ts: "14:03:02", text: "北家 打出 八万", b: base({ actor: "north", act: "打出 八万", wall: 79, counts: { south: 10, west: 13, north: 13, east: 13 }, rivers: { south: ["东风", "白板"], west: ["北风"], north: ["八万"], east: ["九筒"] }, melds: { south: [["二筒", "二筒", "二筒"]], west: [], north: [], east: [] }, hand: ["二万", "三万", "四万", "五万", "六万", "七万", "五筒", "三条", "四条", "五条"] }) },
+      { ts: "14:03:40", text: "东家 打出 三条", b: base({ actor: "east", act: "打出 三条", wall: 75, counts: { south: 10, west: 13, north: 13, east: 13 }, rivers: { south: ["东风", "白板", "五筒"], west: ["北风", "一万"], north: ["八万", "西风"], east: ["九筒", "三条"] }, melds: { south: [["二筒", "二筒", "二筒"]], west: [], north: [], east: [] }, hand: ["二万", "三万", "四万", "五万", "六万", "七万", "三条", "四条", "五条", "发"] }) },
+      { ts: "14:03:52", text: "你 自摸胡", marker: "hu", b: base({ actor: "south", act: "自摸胡", wall: 74, scores: { south: 124, west: 92, north: 92, east: 92 }, counts: { south: 11, west: 13, north: 13, east: 13 }, rivers: { south: ["东风", "白板", "五筒"], west: ["北风", "一万"], north: ["八万", "西风"], east: ["九筒", "三条"] }, melds: { south: [["二筒", "二筒", "二筒"]], west: [], north: [], east: [] }, hand: ["二万", "三万", "四万", "五万", "六万", "七万", "三条", "四条", "五条", "发", "发"] }) },
+    ];
+    const DRAW_STEPS = HU_STEPS.slice(0, 6).concat([
+      { ts: "14:09:13", text: "流局", marker: "draw", b: base({ wall: 0, rivers: { south: ["东风", "白板", "五筒", "九万"], west: ["北风", "一万", "七条"], north: ["八万", "西风", "南风"], east: ["九筒", "三条", "一条"] }, melds: { south: [["二筒", "二筒", "二筒"]], west: [], north: [], east: [] }, counts: { south: 10, west: 13, north: 13, east: 13 } }) },
+    ]);
+
+    let steps = HU_STEPS;
+    let cur = 0;
+    const tile = (t) => `<span class="mj" data-mj="${t}"></span>`;
+
+    function renderSheet() {
+      document.getElementById("sheet").innerHTML = steps.map((s, i) => `
+        <li><button type="button" class="step" data-i="${i}" ${i === cur ? 'aria-current="step"' : ""}>
+          <span class="no">${i + 1}</span>
+          <span>${s.text}<span class="when">${s.ts}</span></span>
+          ${SEAL[s.marker] ? `<span class="seal" aria-label="关键节点">${SEAL[s.marker]}</span>` : "<span></span>"}
+        </button></li>`).join("");
+    }
+
+    function renderBoard() {
+      const s = steps[cur];
+      const b = s.b;
+      const seats = SEATS.map((seat) => `
+        <div class="seat ${b.actor === seat.id ? "is-actor" : ""}" data-pos="${seat.pos}">
+          <div class="seat-name"><strong>${seat.name}</strong><span class="pts">${b.scores[seat.id]} 分</span></div>
+          <div class="seat-act">${b.actor === seat.id ? b.act : `手牌 ${b.counts[seat.id]} 张`}</div>
+          <div class="melds">${b.melds[seat.id].map((m) => `<span class="meld">${m.map(tile).join("")}</span>`).join("")}</div>
+          <div class="river" aria-label="${seat.name} 弃牌">${b.rivers[seat.id].map(tile).join("")}</div>
+        </div>`).join("");
+      const seal = s.marker === "hu" ? "胡" : s.marker === "draw" ? "荒庄" : "";
+      document.getElementById("board").innerHTML = `${seats}
+        <div class="center">
+          <div>
+            <div class="count">牌山剩 ${b.wall} 张</div>
+            <div class="now">${s.text}</div>
+            <div class="big-seal" ${seal ? "" : "hidden"}>${seal}</div>
+          </div>
+        </div>`;
+      document.getElementById("selfHand").innerHTML = b.hand.map(tile).join("");
+      document.getElementById("progress").textContent = `第 ${cur + 1} / ${steps.length} 步`;
+      document.getElementById("prevBtn").disabled = cur === 0;
+      document.getElementById("nextBtn").disabled = cur === steps.length - 1;
+      MjTile.hydrate(document);
+    }
+
+    function go(i) {
+      cur = Math.max(0, Math.min(steps.length - 1, i));
+      renderSheet();
+      renderBoard();
+      const btn = document.querySelector(`.step[data-i="${cur}"]`);
+      if (btn) btn.scrollIntoView({ block: "nearest" });
+    }
+
+    document.getElementById("sheet").addEventListener("click", (e) => {
+      const btn = e.target.closest(".step");
+      if (btn) go(Number(btn.dataset.i));
+    });
+    document.getElementById("prevBtn").addEventListener("click", () => go(cur - 1));
+    document.getElementById("nextBtn").addEventListener("click", () => go(cur + 1));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft") go(cur - 1);
+      if (e.key === "ArrowRight") go(cur + 1);
+    });
+    document.querySelectorAll(".demo-bar button").forEach((b) => b.addEventListener("click", () => {
+      const draw = b.dataset.demo === "draw";
+      steps = draw ? DRAW_STEPS : HU_STEPS;
+      document.getElementById("replayMeta").textContent = draw ? "推倒胡 · 鬼牌局 · 流局 0" : "推倒胡 · 鬼牌局 · 你自摸 +24";
+      go(0);
+    }));
+    go(0);
+  </script>
+</body>
+</html>

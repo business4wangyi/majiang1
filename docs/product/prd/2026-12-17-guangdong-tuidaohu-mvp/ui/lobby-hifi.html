@@ -346,6 +346,34 @@
       margin-top: 6px;
     }
     .more-panel .linkish { display: inline; margin-top: 0; }
+    .more-panel [hidden] { display: none; }
+    .more-panel .linkish:disabled { opacity: 0.45; cursor: default; text-decoration: none; }
+    .more-panel .linkish.danger { color: #ffb4a8; font-weight: 700; }
+    .clear-confirm { font-size: 0.78rem; color: rgba(232, 242, 238, 0.8); }
+    .clear-confirm .linkish { margin-left: 8px; }
+    .recent { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 4px; }
+    .recent-item {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 10px;
+      align-items: center;
+      min-height: 40px;
+      padding: 6px 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.22);
+      color: rgba(232, 242, 238, 0.9);
+      font: 0.85rem inherit;
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .recent-item:hover { border-color: rgba(255, 194, 74, 0.6); }
+    .recent-item:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+    .recent-item strong { font-variant-numeric: tabular-nums; }
+    .recent-item strong.up { color: #ffc24a; }
+    .recent-item strong.down { color: #ffb4a8; }
     .cta-wrap { text-align: right; }
     .cta-sub {
       font-size: 0.85rem;
@@ -455,9 +483,22 @@
             <details class="panel more-panel">
               <summary>规则与其它</summary>
               <p id="ruleLine">鬼牌局：翻指示牌下一序数为鬼；可抢补杠；无花牌。</p>
-              <p>最近对局：还没有对局。</p>
-              <p>好友房 · 未接入（本期仅本机人机）</p>
-              <button type="button" class="linkish" id="clearSession">清空本会话累计 · 未接入</button>
+              <p id="recentEmpty">还没有最近对局，开始一局后会在这里显示</p>
+              <!-- F-06 / F-28：本会话内存，最多 5 局，最新在上；点开看该局复盘 -->
+              <ol class="recent" id="recentList" hidden aria-label="最近对局">
+                <li><button type="button" class="recent-item"><span>第 2 局 · 鬼牌局</span><span>你自摸</span><strong class="up">+24</strong></button></li>
+                <li><button type="button" class="recent-item"><span>第 1 局 · 无鬼局</span><span>流局</span><strong>0</strong></button></li>
+              </ol>
+              <p>好友房 · 未接入（F-07）</p>
+              <!-- F-09：二次确认后清空累计分、局序、最近对局；无数据时置灰 -->
+              <div class="clear-row" id="clearRow">
+                <button type="button" class="linkish" id="clearSession" disabled>清空本会话累计</button>
+                <span class="clear-confirm" id="clearConfirm" hidden>
+                  确认清空累计分和最近对局？
+                  <button type="button" class="linkish danger" id="clearYes">清空</button>
+                  <button type="button" class="linkish" id="clearNo">取消</button>
+                </span>
+              </div>
             </details>
           </div>
         </div>
@@ -479,7 +520,7 @@
     <button type="button" data-demo="idle">空闲</button>
     <button type="button" data-demo="busy">开局中</button>
     <button type="button" data-demo="error">失败</button>
-    <button type="button" data-demo="session">有会话分</button>
+    <button type="button" data-demo="session">有会话分 + 最近对局</button>
   </div>
 
   <script>
@@ -536,10 +577,36 @@
         if (d === "session") {
           sessionChip.classList.add("show");
           document.getElementById("sessionGames").textContent = "2";
-          document.getElementById("sessionScore").textContent = "+48";
+          document.getElementById("sessionScore").textContent = "+24";
+          setHasData(true);
         }
       });
     });
+
+    const clearBtn = document.getElementById("clearSession");
+    const clearConfirm = document.getElementById("clearConfirm");
+    function setHasData(has) {
+      document.getElementById("recentEmpty").hidden = has;
+      document.getElementById("recentList").hidden = !has;
+      clearBtn.disabled = !has;
+      clearBtn.hidden = false;
+      clearConfirm.hidden = true;
+      if (!has) sessionChip.classList.remove("show");
+    }
+    clearBtn.addEventListener("click", () => {
+      clearBtn.hidden = true;
+      clearConfirm.hidden = false;
+      document.getElementById("clearNo").focus();
+    });
+    document.getElementById("clearNo").addEventListener("click", () => setHasData(true));
+    document.getElementById("clearYes").addEventListener("click", () => {
+      setHasData(false);
+      status.className = "status";
+      status.textContent = "已清空本会话累计";
+    });
+    document.querySelectorAll(".recent-item").forEach((b) => b.addEventListener("click", () => {
+      window.open("./replay-hifi.html", "_blank");
+    }));
   </script>
 </body>
 </html>
