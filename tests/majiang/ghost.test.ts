@@ -46,6 +46,7 @@ describe('Game enableGhost 翻鬼合同', () => {
       (i) => new Player(i, `P${i}`, PlayerType.AI)
     );
     const game = new Game(players);
+    game.reset();
     game.setEnableGhost(enableGhost);
     return game;
   }
