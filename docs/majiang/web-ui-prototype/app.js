@@ -905,8 +905,13 @@ function fillMeldList(meldList, meldGroups) {
     node.className = "meld-zone";
     tiles.forEach((tile) => {
       const t = document.createElement("span");
-      t.className = "tile-mini";
-      applyTileVisual(t, tile, { assetClassName: "tile-asset tile-asset--mini" });
+      if (tile === "BACK") {
+        t.className = "tile-mini tile-back";
+        t.setAttribute("aria-label", "暗杠牌背");
+      } else {
+        t.className = "tile-mini";
+        applyTileVisual(t, tile, { assetClassName: "tile-asset tile-asset--mini" });
+      }
       node.appendChild(t);
     });
     meldList.appendChild(node);
@@ -1420,10 +1425,16 @@ function renderResult(model) {
     if (isAbort) card.classList.add("is-abort");
     const delta = String(row.delta || "0");
     const deltaClass = delta.startsWith("-") ? "is-neg" : delta.startsWith("+") ? "is-pos" : "is-zero";
-    card.innerHTML =
-      `<p class="result-score-delta ${deltaClass}">${delta}</p>` +
-      `<p class="result-score-name">${row.player}</p>` +
-      `<p class="result-score-meta">${row.role} · 总分 ${row.total}</p>`;
+    const deltaEl = document.createElement("p");
+    deltaEl.className = `result-score-delta ${deltaClass}`;
+    deltaEl.textContent = delta;
+    const nameEl = document.createElement("p");
+    nameEl.className = "result-score-name";
+    nameEl.textContent = String(row.player ?? "");
+    const metaEl = document.createElement("p");
+    metaEl.className = "result-score-meta";
+    metaEl.textContent = `${row.role ?? ""} · 总分 ${row.total ?? ""}`;
+    card.append(deltaEl, nameEl, metaEl);
     cardsEl.appendChild(card);
   });
 
@@ -1435,8 +1446,11 @@ function renderResult(model) {
   tbody.innerHTML = "";
   summary.rows.forEach((row) => {
     const tr = document.createElement("tr");
-    tr.innerHTML =
-      `<td>${row.player}</td><td>${row.delta}</td><td>${row.total}</td><td>${row.role}</td><td>${row.reason}</td>`;
+    [row.player, row.delta, row.total, row.role, row.reason].forEach((val) => {
+      const td = document.createElement("td");
+      td.textContent = String(val ?? "");
+      tr.appendChild(td);
+    });
     tbody.appendChild(tr);
   });
 
@@ -1496,6 +1510,11 @@ function stepReplay(delta) {
 
 function replayTile(label) {
   const el = document.createElement("span");
+  if (label === "BACK") {
+    el.className = "tile replay-tile tile-back";
+    el.setAttribute("aria-label", "暗杠牌背");
+    return el;
+  }
   el.className = "tile replay-tile";
   applyTileVisual(el, label);
   return el;

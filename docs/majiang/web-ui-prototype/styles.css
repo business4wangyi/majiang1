@@ -2322,7 +2322,8 @@ body {
 }
 
 /* 副露牌是 flex 居中项，高度随内容收缩；百分比高度落不到图集，牌面会塌成空白 */
-.meld-zone .tile-mini.has-tile-atlas {
+.meld-zone .tile-mini.has-tile-atlas,
+.meld-zone .tile-mini.tile-back {
   width: 32px;
   height: 44px;
 }
@@ -3754,7 +3755,8 @@ td {
   gap: 1px;
 }
 
-.tile.replay-tile {
+.tile.replay-tile,
+.tile.replay-tile.tile-back {
   width: 20px;
   height: 27px;
   min-height: 0;

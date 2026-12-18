@@ -6,6 +6,10 @@ import { GameState } from '../../src/majiang/core/game';
 import { PlayerAction } from '../../src/majiang/core/rule-types';
 import { Tile, TileType } from '../../src/majiang/core/tile';
 import { GameSession } from '../../src/majiang/session/game-session';
+import {
+  buildReplayBoard,
+  CONCEALED_TILE_LABEL,
+} from '../../src/majiang/session/table-snapshot';
 import * as input from '../../src/majiang/ui/input';
 import { setAutoPlayMode } from '../../src/majiang/config/runtime-state';
 
@@ -211,5 +215,48 @@ describe('TableSnapshot (CAP-ENG-SNAP / MJ-ACC-SNAP-01)', function () {
     expect(vm.isRobbingKong).to.equal(true);
     const vmHu = vm.availableActions.find((a) => a.id === 'hu' && a.available);
     expect(vmHu!.label).to.equal('抢杠胡');
+  });
+
+  it('他家暗杠在牌桌和复盘均隐藏为牌背，己方暗杠与他家明杠保持明文', () => {
+    const session = GameSession.create({ mode: 'api' });
+    session.start();
+    const players = session.game.getAllPlayers();
+    const selfPlayer = players[0]; // east（人类玩家）
+    const otherConcealedPlayer = players[1]; // south（他家）
+    const otherOpenPlayer = players[2]; // west（他家）
+
+    const concealedSelfTiles = [1, 2, 3, 4].map((n) => new Tile(TileType.TIAO, 1, 9200 + n));
+    const concealedOtherTiles = [1, 2, 3, 4].map((n) => new Tile(TileType.WAN, 9, 9100 + n));
+    const openOtherTiles = [1, 2, 3, 4].map((n) => new Tile(TileType.TONG, 5, 9300 + n));
+
+    selfPlayer.revealedSets.push({ type: 'GANG', tiles: concealedSelfTiles, source: 'an' });
+    otherConcealedPlayer.revealedSets.push({ type: 'GANG', tiles: concealedOtherTiles, source: 'an' });
+    otherOpenPlayer.revealedSets.push({ type: 'GANG', tiles: openOtherTiles, source: 'ming' });
+
+    const snap = session.getTableSnapshot();
+    const eastSeat = snap.seats.find((s) => s.id === 'east')!;
+    const southSeat = snap.seats.find((s) => s.id === 'south')!;
+    const westSeat = snap.seats.find((s) => s.id === 'west')!;
+
+    expect(eastSeat.meldGroups).to.deep.equal([
+      concealedSelfTiles.map((t) => t.toString()),
+    ]);
+    expect(southSeat.meldGroups).to.deep.equal([
+      [CONCEALED_TILE_LABEL, CONCEALED_TILE_LABEL, CONCEALED_TILE_LABEL, CONCEALED_TILE_LABEL],
+    ]);
+    expect(westSeat.meldGroups).to.deep.equal([
+      openOtherTiles.map((t) => t.toString()),
+    ]);
+
+    const replayBoard = buildReplayBoard(session.game, snap.selfSeatId);
+    expect(replayBoard.meldGroups.east).to.deep.equal([
+      concealedSelfTiles.map((t) => t.toString()),
+    ]);
+    expect(replayBoard.meldGroups.south).to.deep.equal([
+      [CONCEALED_TILE_LABEL, CONCEALED_TILE_LABEL, CONCEALED_TILE_LABEL, CONCEALED_TILE_LABEL],
+    ]);
+    expect(replayBoard.meldGroups.west).to.deep.equal([
+      openOtherTiles.map((t) => t.toString()),
+    ]);
   });
 });

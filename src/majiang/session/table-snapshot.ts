@@ -246,18 +246,31 @@ function mapEngineActions(game: Game, phase: TablePhase): TableActionView[] {
   return actions;
 }
 
-function buildSeats(players: Player[]): TableSeatView[] {
-  return players.slice(0, 4).map((player, index) => ({
-    id: seatIdAt(index),
-    name: player.name,
-    windLabel: WIND_LABELS[index] || '',
-    score: Number.isFinite(player.score) ? player.score : 0,
-    handCount: player.handTiles.length,
-    meldGroups: (player.revealedSets || []).map((set) =>
-      (set.tiles || []).map((t) => t.toString())
-    ),
-    latestAction: '等待中',
-  }));
+export const CONCEALED_TILE_LABEL = 'BACK';
+
+function buildSeats(
+  players: Player[],
+  selfSeatId: 'east' | 'south' | 'west' | 'north'
+): TableSeatView[] {
+  return players.slice(0, 4).map((player, index) => {
+    const id = seatIdAt(index);
+    const hideConcealedKong = id !== selfSeatId;
+    return {
+      id,
+      name: player.name,
+      windLabel: WIND_LABELS[index] || '',
+      score: Number.isFinite(player.score) ? player.score : 0,
+      handCount: player.handTiles.length,
+      meldGroups: (player.revealedSets || []).map((set) => {
+        const tiles = set.tiles || [];
+        if (hideConcealedKong && set.type === 'GANG' && set.source === 'an') {
+          return tiles.map(() => CONCEALED_TILE_LABEL);
+        }
+        return tiles.map((t) => t.toString());
+      }),
+      latestAction: '等待中',
+    };
+  });
 }
 
 /** 复盘节点用的四家摘要（分数/手牌数/最近动作）；不含整副手牌明文 */
@@ -301,7 +314,7 @@ function buildDiscardRiver(
 export function buildReplayBoard(game: Game, selfSeatId: ReplaySeatId): TableReplayBoard {
   const players = game.getAllPlayers();
   const meldGroups: Record<ReplaySeatId, string[][]> = { east: [], south: [], west: [], north: [] };
-  buildSeats(players).forEach((seat) => {
+  buildSeats(players, selfSeatId).forEach((seat) => {
     meldGroups[seat.id as ReplaySeatId] = seat.meldGroups;
   });
   const self = players[SEAT_IDS.indexOf(selfSeatId)];
@@ -396,7 +409,7 @@ export function buildTableSnapshotFromGame(
   const selfSeatId = options.selfSeatId ?? 'south';
   const phase = mapGameStateToPhase(game.state);
   const players = game.getAllPlayers();
-  const seats = buildSeats(players);
+  const seats = buildSeats(players, selfSeatId);
   const selfIndex = SEAT_IDS.indexOf(selfSeatId);
   const selfPlayer = players[selfIndex] || players[0];
   const current = game.getCurrentPlayer();
