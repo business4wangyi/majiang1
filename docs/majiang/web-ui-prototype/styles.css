@@ -2555,8 +2555,7 @@ body {
 }
 
 #eventTimeline,
-#scoreDeltaTimeline,
-.replay-timeline {
+#scoreDeltaTimeline {
   margin: 0;
   padding-left: 16px;
   display: grid;
@@ -3582,24 +3581,257 @@ td {
   padding: 8px;
 }
 
-.replay-layout {
+/* 复盘（F-27 / F-28）：左牌谱、右当时桌面 + 本家手牌；源自 ui/replay-hifi.html */
+#replayModal .replay-panel {
+  width: min(1100px, 100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-rows: auto 1fr auto;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: #fbf4e6;
+  color: #1a221f;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+.replay-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  background: #0a2824;
+  color: #fff8e8;
+}
+
+.replay-head h2 {
+  margin: 0;
+  font-family: "Songti SC", "Noto Serif SC", serif;
+  font-size: 1.25rem;
+}
+
+.replay-meta {
+  font-size: 0.85rem;
+  color: rgba(255, 248, 232, 0.72);
+  margin-top: 2px;
+}
+
+.replay-body {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  min-height: 0;
+}
+
+.replay-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 10px 0;
+  overflow-y: auto;
+  border-right: 1px solid rgba(26, 34, 31, 0.12);
+  background: repeating-linear-gradient(180deg, transparent 0 43px, rgba(26, 34, 31, 0.06) 43px 44px);
 }
 
 .replay-timeline li {
+  margin: 0;
+}
+
+.replay-step {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 2.2em 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #1a221f;
   cursor: pointer;
 }
 
-.replay-timeline li.key {
-  color: #fce6b1;
+.replay-no {
+  font-variant-numeric: tabular-nums;
+  color: rgba(26, 34, 31, 0.45);
+  font-size: 0.8rem;
 }
 
-.replay-detail {
+.replay-when {
+  display: block;
+  font-size: 0.72rem;
+  color: rgba(26, 34, 31, 0.5);
+  font-variant-numeric: tabular-nums;
+}
+
+.replay-step[aria-current="step"] {
+  background: rgba(255, 194, 74, 0.32);
+  box-shadow: inset 4px 0 0 #e08a12;
+  font-weight: 700;
+}
+
+.replay-step:focus-visible {
+  outline: 3px solid #e08a12;
+  outline-offset: -3px;
+}
+
+.replay-seal {
+  font-family: "STKaiti", "Kaiti SC", cursive;
+  font-size: 1rem;
+  line-height: 1;
+  color: #b8322a;
+  border: 2px solid #b8322a;
+  border-radius: 4px;
+  padding: 3px 4px 1px;
+  transform: rotate(-6deg);
+}
+
+.replay-board-wrap {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 12px;
+  padding: 16px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.replay-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(110px, 1fr) auto;
+  grid-template-areas:
+    ".    top    ."
+    "left center right"
+    ".    bottom .";
+  gap: 8px;
+  padding: 14px;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at center, #17544a, #0e3a33 70%);
+  box-shadow: inset 0 0 0 6px #6b4424, inset 0 0 0 8px #3a2410;
+  color: #eef7f4;
+}
+
+.replay-seat {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  font-size: 0.8rem;
+}
+
+.replay-seat[data-pos="north"] { grid-area: top; }
+.replay-seat[data-pos="west"] { grid-area: left; }
+.replay-seat[data-pos="east"] { grid-area: right; }
+.replay-seat[data-pos="south"] { grid-area: bottom; }
+
+.replay-seat-line {
+  color: rgba(238, 247, 244, 0.7);
+}
+
+.replay-seat.is-actor .replay-seat-line {
+  color: #ffc24a;
+  font-weight: 700;
+}
+
+.replay-river,
+.replay-melds,
+.replay-hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.replay-melds {
+  gap: 6px;
+}
+
+.replay-meld {
+  display: flex;
+  gap: 1px;
+}
+
+.tile.replay-tile {
+  width: 20px;
+  height: 27px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 3px;
+  box-shadow: none;
+  cursor: default;
+}
+
+.tile.replay-tile .tile-asset,
+.tile.replay-tile .tile-atlas,
+.tile.replay-tile .tile-sprite {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.replay-hand .tile.replay-tile {
+  width: 30px;
+  height: 40px;
+}
+
+.replay-center {
+  grid-area: center;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.22);
+  padding: 10px;
+  font-size: 0.82rem;
+  color: rgba(238, 247, 244, 0.75);
+}
+
+.replay-self-hand {
+  display: grid;
+  gap: 6px;
+}
+
+.replay-self-hand h3 {
   margin: 0;
-  max-height: 280px;
-  overflow: auto;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: rgba(26, 34, 31, 0.7);
+}
+
+.replay-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  border-top: 1px solid rgba(26, 34, 31, 0.12);
+}
+
+.replay-progress {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+  color: rgba(26, 34, 31, 0.7);
+}
+
+.replay-steppers {
+  display: flex;
+  gap: 8px;
+}
+
+.replay-hint {
+  font-size: 0.78rem;
+  color: rgba(26, 34, 31, 0.5);
+}
+
+@media (max-width: 760px) {
+  .replay-body { grid-template-columns: 1fr; }
+  .replay-timeline { max-height: 190px; border-right: 0; border-bottom: 1px solid rgba(26, 34, 31, 0.12); }
+  .replay-board { grid-template-columns: 1fr 1fr; grid-template-areas: "top top" "left right" "center center" "bottom bottom"; }
+  .replay-hint { display: none; }
 }
 
 .action-explain-drawer {
@@ -4157,10 +4389,6 @@ td {
   }
 
   #resultModal .result-modal-actions {
-    grid-template-columns: 1fr;
-  }
-
-  .replay-layout {
     grid-template-columns: 1fr;
   }
 }

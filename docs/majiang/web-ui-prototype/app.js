@@ -1455,29 +1455,135 @@ function replayViewFromRecent(g) {
   };
 }
 
+const REPLAY_SEAL = { start: "开", first_response: "应", hu: "胡", draw: "荒" };
+
+function replayViewFromModel(model) {
+  return {
+    timeline: (model.replay && model.replay.timeline) || [],
+    seats: (model.seats || []).map((s) => ({ id: s.id, name: s.name })),
+    selfSeatId: model.selfSeatId || "south",
+    title: UiCopy.replay.titleCurrent,
+    meta: model.enableGhost ? UiCopy.result.modeLineGhost : UiCopy.result.modeLinePlain,
+    index: 0,
+  };
+}
+
 function openReplayView(view, opener) {
   appState.replayView = view;
   appState.lastFocusedElement = opener || document.activeElement;
   document.getElementById("replayModal").classList.remove("hidden");
+  renderReplay();
+  document.querySelector("#replayModal .modal-content").focus();
 }
 
-function renderReplay(model) {
-  const list = document.getElementById("replayTimeline");
-  const detail = document.getElementById("replayStateDetail");
-  list.innerHTML = "";
-  const timeline = (model.replay && model.replay.timeline) || [];
-  timeline.forEach((entry, idx) => {
-    const li = document.createElement("li");
-    li.textContent = `${entry.ts} ${entry.text}`;
-    if (entry.marker) li.classList.add("key");
-    li.addEventListener("click", () => {
-      detail.textContent = JSON.stringify(entry.seatSummary, null, 2);
+function stepReplay(delta) {
+  const view = appState.replayView;
+  if (!view || !view.timeline.length) return;
+  view.index = Math.min(view.timeline.length - 1, Math.max(0, view.index + delta));
+  renderReplay();
+}
+
+function replayTile(label) {
+  const el = document.createElement("span");
+  el.className = "tile replay-tile";
+  applyTileVisual(el, label);
+  return el;
+}
+
+function renderReplayBoard(entry, view, boardEl, handEl) {
+  const board = entry.board;
+  if (!board) {
+    boardEl.textContent = UiCopy.replay.noBoard;
+    return;
+  }
+  ["south", "west", "north", "east"].forEach((visualId) => {
+    const seatId = seatIdAtVisual(visualId, view.selfSeatId);
+    const seat = (view.seats || []).find((s) => s.id === seatId) || { name: seatId };
+    const summary = (entry.seatSummary || {})[seatId] || {};
+    const seatEl = document.createElement("div");
+    seatEl.className = "replay-seat";
+    seatEl.dataset.pos = visualId;
+    if (summary.latestAction && summary.latestAction !== "等待") seatEl.classList.add("is-actor");
+    const line = document.createElement("div");
+    line.className = "replay-seat-line";
+    line.textContent = formatReplaySeatLine(summary, seat.name);
+    const melds = document.createElement("div");
+    melds.className = "replay-melds";
+    (board.meldGroups[seatId] || []).forEach((group) => {
+      const g = document.createElement("span");
+      g.className = "replay-meld";
+      group.forEach((t) => g.appendChild(replayTile(t)));
+      melds.appendChild(g);
     });
-    if (idx === 0) {
-      detail.textContent = JSON.stringify(entry.seatSummary, null, 2);
+    const river = document.createElement("div");
+    river.className = "replay-river";
+    river.setAttribute("aria-label", `${seat.name} 弃牌`);
+    (board.discardRiver[seatId] || []).forEach((t) => river.appendChild(replayTile(t)));
+    seatEl.append(line, melds, river);
+    boardEl.appendChild(seatEl);
+  });
+  const center = document.createElement("div");
+  center.className = "replay-center";
+  center.textContent = `牌山剩 ${board.wallCount} 张`;
+  boardEl.appendChild(center);
+  (board.selfHand || []).forEach((t) => handEl.appendChild(replayTile(t)));
+}
+
+function renderReplay() {
+  const view = appState.replayView;
+  if (!view) return;
+  const list = document.getElementById("replayTimeline");
+  const boardEl = document.getElementById("replayBoard");
+  const handEl = document.getElementById("replaySelfHand");
+  const timeline = view.timeline || [];
+  const total = timeline.length;
+  document.getElementById("replayTitle").textContent = view.title;
+  document.getElementById("replayMeta").textContent = view.meta;
+  document.getElementById("replayPrev").disabled = view.index <= 0;
+  document.getElementById("replayNext").disabled = view.index >= total - 1;
+  list.innerHTML = "";
+  boardEl.innerHTML = "";
+  handEl.innerHTML = "";
+  if (!total) {
+    document.getElementById("replayProgress").textContent = UiCopy.replay.empty;
+    return;
+  }
+  document.getElementById("replayProgress").textContent = `第 ${view.index + 1} / ${total} 步`;
+  timeline.forEach((entry, i) => {
+    const li = document.createElement("li");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "replay-step";
+    if (i === view.index) btn.setAttribute("aria-current", "step");
+    const no = document.createElement("span");
+    no.className = "replay-no";
+    no.textContent = String(i + 1);
+    const text = document.createElement("span");
+    text.textContent = entry.text;
+    const when = document.createElement("span");
+    when.className = "replay-when";
+    when.textContent = entry.ts;
+    text.appendChild(when);
+    btn.append(no, text);
+    const seal = REPLAY_SEAL[entry.marker];
+    if (seal) {
+      const s = document.createElement("span");
+      s.className = "replay-seal";
+      s.setAttribute("aria-label", "关键节点");
+      s.textContent = seal;
+      btn.appendChild(s);
     }
+    btn.addEventListener("click", () => {
+      view.index = i;
+      renderReplay();
+      list.querySelector('[aria-current="step"]').focus();
+    });
+    li.appendChild(btn);
     list.appendChild(li);
   });
+  const current = list.querySelector('[aria-current="step"]');
+  if (current && current.scrollIntoView) current.scrollIntoView({ block: "nearest" });
+  renderReplayBoard(timeline[view.index], view, boardEl, handEl);
 }
 
 function renderResponseBeam(model) {
@@ -1512,7 +1618,6 @@ function rerender() {
   renderTimeline(model);
   renderDiagnostics(model);
   renderResult(model);
-  renderReplay(model);
   renderResponseBeam(model);
   renderResponseCallout(model);
   const secondary = document.getElementById("secondaryContext");
@@ -1613,7 +1718,19 @@ async function defaultActionHandler({ actionId, payload, model }) {
 
   const addEvent = (text, marker, scoreDelta, seatSummary) => {
     next.eventTimeline.unshift({ id: `e-${Date.now()}`, ts, text, marker, scoreDelta, seatSummary });
-    next.replay.timeline.unshift({ id: `r-${Date.now()}`, ts, text, marker, seatSummary: seatSummary || {} });
+    next.replay.timeline.push({
+      id: `r-${Date.now()}`,
+      ts,
+      text,
+      marker,
+      seatSummary: seatSummary || {},
+      board: {
+        wallCount: next.wallCount,
+        discardRiver: structuredClone(next.discardRiver),
+        meldGroups: Object.fromEntries((next.seats || []).map((s) => [s.id, s.meldGroups || []])),
+        selfHand: next.selfHand.slice(),
+      },
+    });
   };
 
   if (actionId === "auto_host") {
@@ -1936,13 +2053,15 @@ function bindEvents() {
     closeOverlay("resultModal", "openResult");
     rerender();
   });
-  document.getElementById("openReplay").addEventListener("click", () => {
-    appState.lastFocusedElement = document.activeElement;
-    replayModal.classList.remove("hidden");
-    rerender();
+  document.getElementById("openReplay").addEventListener("click", (event) => {
+    const model = getCurrentViewModel();
+    const entry = appState.lobby.recentGames.find((g) => g.gameId === model.gameId);
+    openReplayView(entry ? replayViewFromRecent(entry) : replayViewFromModel(model), event.currentTarget);
   });
+  document.getElementById("replayPrev").addEventListener("click", () => stepReplay(-1));
+  document.getElementById("replayNext").addEventListener("click", () => stepReplay(1));
   document.getElementById("closeReplay").addEventListener("click", () => {
-    closeOverlay("replayModal", "openReplay");
+    closeOverlay("replayModal");
     rerender();
   });
 
@@ -1966,17 +2085,18 @@ function bindEvents() {
   });
   replayModal.addEventListener("click", (event) => {
     if (event.target === replayModal) {
-      closeOverlay("replayModal", "openReplay");
+      closeOverlay("replayModal");
       rerender();
     }
   });
 
   const handleKeyboardShortcut = (event) => {
+    if (event.defaultPrevented) return;
     const model = getCurrentViewModel();
     if (event.key === "Escape") {
       const closed =
         closeOverlay("actionExplainDrawer", "openActionExplainDrawerBtn") ||
-        closeOverlay("replayModal", "openReplay") ||
+        closeOverlay("replayModal") ||
         closeOverlay("resultModal", "openResult");
       if (closed) {
         event.preventDefault();
@@ -1997,6 +2117,12 @@ function bindEvents() {
         event.preventDefault();
         rerender();
       }
+      return;
+    }
+    const replayOpen = !document.getElementById("replayModal").classList.contains("hidden");
+    if (replayOpen && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      stepReplay(event.key === "ArrowLeft" ? -1 : 1);
+      event.preventDefault();
       return;
     }
 

@@ -170,3 +170,40 @@ describe('F-06/F-09 大厅最近对局与清空 DOM 契约', () => {
     expect(appJs).to.not.match(/localStorage|sessionStorage/);
   });
 });
+
+describe('F-27/F-28 复盘弹窗 DOM 契约', () => {
+  const protoRoot = path.resolve(__dirname, '../../docs/majiang/web-ui-prototype');
+  const html = fs.readFileSync(path.join(protoRoot, 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+
+  function replayBlock() {
+    const m = html.match(/<div id=["']replayModal["'][\s\S]*?<\/footer>/);
+    expect(m, '须能截取 replayModal 段').to.exist;
+    return m![0];
+  }
+
+  it('三区：牌谱 / 当时桌面 / 本家手牌，加步进条', () => {
+    const block = replayBlock();
+    expect(block).to.match(/aria-labelledby=["']replayTitle["']/);
+    ['replayTitle', 'replayMeta', 'replayTimeline', 'replayBoard', 'replaySelfHand',
+      'replayProgress', 'replayPrev', 'replayNext', 'closeReplay'].forEach((id) => {
+      expect(block, id).to.match(new RegExp(`id=["']${id}["']`));
+    });
+    expect(block).to.match(/<ol[^>]*id=["']replayTimeline["'][^>]*aria-label=["']牌谱["']/);
+    expect(block, '旧 JSON 详情区须移除').to.not.match(/replayStateDetail/);
+  });
+
+  it('步进、←/→、默认第 1 步；他家不渲染手牌；无 board 有兜底', () => {
+    expect(appJs).to.match(/function stepReplay\(/);
+    expect(appJs).to.match(/replayModal[\s\S]{0,200}ArrowLeft|ArrowLeft[\s\S]{0,200}stepReplay/);
+    expect(appJs).to.match(/aria-current["'],\s*["']step["']/);
+    expect(appJs).to.match(/UiCopy\.replay\.noBoard/);
+    expect(appJs).to.match(/UiCopy\.replay\.empty/);
+    expect(appJs).to.match(/formatReplaySeatLine\(/);
+  });
+
+  it('mock 复盘为正序 push，且带 board', () => {
+    expect(appJs).to.match(/next\.replay\.timeline\.push\(/);
+    expect(appJs).to.not.match(/next\.replay\.timeline\.unshift\(/);
+  });
+});

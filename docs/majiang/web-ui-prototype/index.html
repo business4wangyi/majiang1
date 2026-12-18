@@ -393,16 +393,35 @@
       </div>
     </div>
 
-    <div id="replayModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="复盘时间线">
-      <div class="modal-content" tabindex="-1">
-        <h2>复盘时间线（只读）</h2>
-        <div class="replay-layout">
-          <ul id="replayTimeline" class="replay-timeline"></ul>
-          <pre id="replayStateDetail" class="replay-detail">点击左侧事件查看当时四家状态摘要</pre>
-        </div>
-        <div class="modal-actions">
+    <div id="replayModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="replayTitle">
+      <div class="modal-content replay-panel" tabindex="-1">
+        <header class="replay-head">
+          <div>
+            <h2 id="replayTitle">复盘</h2>
+            <div id="replayMeta" class="replay-meta"></div>
+          </div>
           <button id="closeReplay" type="button" class="action-btn action-secondary">关闭复盘</button>
+        </header>
+        <div class="replay-body">
+          <ol id="replayTimeline" class="replay-timeline" aria-label="牌谱"></ol>
+          <div class="replay-board-wrap">
+            <div id="replayBoard" class="replay-board" aria-live="polite"></div>
+            <div class="replay-self-hand">
+              <h3>你的手牌（当时）</h3>
+              <div id="replaySelfHand" class="replay-hand"></div>
+            </div>
+          </div>
         </div>
+        <footer class="replay-foot">
+          <div>
+            <div id="replayProgress" class="replay-progress"></div>
+            <div class="replay-hint">键盘 ← → 也可切换</div>
+          </div>
+          <div class="replay-steppers">
+            <button id="replayPrev" type="button" class="action-btn action-secondary">上一步</button>
+            <button id="replayNext" type="button" class="action-btn action-secondary">下一步</button>
+          </div>
+        </footer>
       </div>
     </div>
 

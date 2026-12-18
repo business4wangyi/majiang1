@@ -207,11 +207,15 @@ async function runAcceptance() {
 
       const openReplay = byId("openReplay");
       if (openReplay) openReplay.click();
-      const keyNode = document.querySelector("#replayTimeline .replay-item.key-node");
-      if (keyNode) keyNode.click();
-      const replayDetail = byId("replayStateDetail")?.textContent || "";
-      out.checks.replayFourSeats = /"north"|北家/.test(replayDetail) && /"west"|西家/.test(replayDetail) && /"east"|东家/.test(replayDetail) && /"south"|南家/.test(replayDetail);
-      out.details.replayDetail = replayDetail.slice(0, 160);
+      const progressBefore = byId("replayProgress")?.textContent || "";
+      fire("ArrowRight");
+      await wait(50);
+      const progressAfter = byId("replayProgress")?.textContent || "";
+      out.checks.replayRendered = /第 \d+ \/ \d+ 步|没有可复盘/.test(progressBefore);
+      out.checks.replayArrowSteps =
+        /没有可复盘/.test(progressBefore) || byId("replayNext").disabled || progressAfter !== progressBefore;
+      out.details.replayProgress = `${progressBefore} → ${progressAfter}`;
+      out.details.replaySeats = document.querySelectorAll("#replayBoard .replay-seat").length;
 
       const hasReducedMotion = Array.from(document.styleSheets).some((sheet) => {
         try {
@@ -267,7 +271,7 @@ async function runAcceptance() {
     await page.waitForTimeout(250);
     await page.locator("#openReplay").click().catch(() => {});
     await page.waitForTimeout(250);
-    await page.locator("#replayTimeline .replay-item.key-node").click().catch(() => {});
+    await page.locator("#replayTimeline .replay-step").first().click().catch(() => {});
     await page.waitForTimeout(250);
     await page.keyboard.press("Escape");
     await page.waitForTimeout(300);
