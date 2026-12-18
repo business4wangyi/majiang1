@@ -51,8 +51,6 @@
     ruleGhost: "鬼牌局：翻指示牌下一序数为鬼；可抢补杠；无花牌。",
     rulePlain: "无鬼局：不翻鬼；可抢补杠；无花牌。积分进同一会话累计。",
     friendsUnwiredFeatureId: "F-07",
-    clearSessionUnwiredFeatureId: "F-09",
-    clearSessionUnwired: "清空本会话累计 · 未接入",
     clearSession: "清空本会话累计",
     clearConfirm: "确认清空累计分和最近对局？",
     clearYes: "清空",

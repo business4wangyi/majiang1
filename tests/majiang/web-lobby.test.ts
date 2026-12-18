@@ -68,7 +68,7 @@ describe('CAP-WEB-LOBBY / F-Lobby 双入口与会话条', () => {
     expect(css).to.match(/\.lobby-mode-blurb\s*\{[^}]*display:\s*none/);
   });
 
-  it('会话累计有局才显；好友房/清空为未接入且不与主 CTA 同级', () => {
+  it('会话累计有局才显；好友房未接入；清空真接通且不与主 CTA 同级', () => {
     const adapter = loadAdapter();
     expect(adapter.shouldShowSessionChip({ gamesPlayed: 0 })).to.equal(false);
     expect(adapter.shouldShowSessionChip({ gamesPlayed: 2 })).to.equal(true);
@@ -85,7 +85,11 @@ describe('CAP-WEB-LOBBY / F-Lobby 双入口与会话条', () => {
     expect(html).to.match(/id=["']lobbyFriendsPlaceholder["'][^>]*data-feature-id=["']F-07["']/);
     expect(html).to.match(/id=["']clearSessionBtn["'][^>]*data-feature-id=["']F-09["']/);
     expect(html).to.match(/好友房：[\s\S]*未接入/);
-    expect(html).to.match(/清空本会话累计\s*·\s*未接入/);
+    expect(html, '清空不再标未接入').to.not.match(/清空本会话累计\s*·\s*未接入/);
+    expect(html).to.match(/id=["']clearSessionBtn["'][^>]*disabled/);
+    expect(html).to.match(/id=["']clearSessionConfirm["'][^>]*class=["'][^"']*\bhidden\b/);
+    expect(html).to.match(/id=["']clearSessionYes["']/);
+    expect(html).to.match(/id=["']clearSessionNo["']/);
     // 好友房/清空落在折叠「规则与其它」，不与主 CTA 同级
     expect(html).to.match(
       /<details[^>]*class=["'][^"']*\bmore-panel\b[\s\S]*id=["']lobbyFriendsPlaceholder["']/
@@ -94,7 +98,7 @@ describe('CAP-WEB-LOBBY / F-Lobby 双入口与会话条', () => {
       /<details[^>]*class=["'][^"']*\bmore-panel\b[\s\S]*id=["']clearSessionBtn["']/
     );
     expect(uiCopyJs).to.match(/friendsUnwiredFeatureId:\s*["']F-07["']/);
-    expect(uiCopyJs).to.match(/clearSessionUnwiredFeatureId:\s*["']F-09["']/);
+    expect(uiCopyJs).to.match(/clearConfirm:\s*["']确认清空累计分和最近对局？["']/);
   });
 
   it('诊断默认折叠；第一屏不被说明书长文占满', () => {

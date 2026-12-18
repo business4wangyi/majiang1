@@ -373,6 +373,33 @@ body {
   margin: 4px 0 8px;
 }
 
+.recent-games { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 4px; }
+.recent-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.18);
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  text-align: left;
+  cursor: pointer;
+}
+.recent-item:hover { border-color: rgba(255, 194, 74, 0.6); }
+.recent-item:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.recent-item strong { font-variant-numeric: tabular-nums; }
+.recent-item strong.up { color: #ffc24a; }
+.recent-item strong.down { color: #ffb4a8; }
+.clear-confirm { font-size: 0.78rem; color: rgba(232, 242, 238, 0.8); }
+.clear-confirm .lobby-linkish { margin-left: 8px; }
+.lobby-linkish.is-danger { color: #ffb4a8; }
+.lobby-linkish:disabled { opacity: 0.45; cursor: not-allowed; }
+
 .lobby-footer {
   display: flex;
   flex-wrap: wrap;

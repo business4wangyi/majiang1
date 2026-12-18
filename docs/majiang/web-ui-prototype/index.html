@@ -73,13 +73,20 @@
                 <summary>规则与其它</summary>
                 <p id="ruleLine">鬼牌局：翻指示牌下一序数为鬼；可抢补杠；无花牌。</p>
                 <p id="recentGamesEmpty">还没有最近对局，开始一局后会在这里显示</p>
-                <ul id="recentGamesList" class="hidden"></ul>
+                <ol id="recentGamesList" class="recent-games hidden" aria-label="最近对局"></ol>
                 <p id="lobbyFriendsPlaceholder" class="lobby-unwired" data-feature-id="F-07">
                   好友房：<em class="lobby-unwired-em">未接入</em>（F-07）
                 </p>
-                <button type="button" class="lobby-linkish" id="clearSessionBtn" data-feature-id="F-09">
-                  清空本会话累计 · 未接入
-                </button>
+                <div class="clear-row">
+                  <button type="button" class="lobby-linkish" id="clearSessionBtn" data-feature-id="F-09" disabled>
+                    清空本会话累计
+                  </button>
+                  <span id="clearSessionConfirm" class="clear-confirm hidden">
+                    确认清空累计分和最近对局？
+                    <button type="button" class="lobby-linkish is-danger" id="clearSessionYes">清空</button>
+                    <button type="button" class="lobby-linkish" id="clearSessionNo">取消</button>
+                  </span>
+                </div>
                 <details id="lobbyDiagDetails" class="lobby-secondary lobby-diagnostics">
                   <summary>诊断</summary>
                   <button id="lobbyDiagBtn" type="button" class="ghost-btn">查看状态快照</button>

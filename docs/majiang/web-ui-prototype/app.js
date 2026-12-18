@@ -9,6 +9,9 @@ const {
   formatSessionResultLine,
   createDefaultTableSnapshot,
   createResultSummary,
+  buildRecentGameEntry,
+  pushRecentGame,
+  formatReplaySeatLine,
 } = window.MajiangViewModelAdapter;
 const UiCopy = window.MajiangUiCopy;
 const PAGE_PARAMS = new URLSearchParams(window.location.search);
@@ -48,6 +51,10 @@ const appState = {
   sessionScore: createDefaultSessionScore(),
   /** 防重复写入：同一 gameId 只累加一次 */
   sessionAppliedGameId: null,
+  /** F-09：清空二次确认是否展开 */
+  clearConfirmOpen: false,
+  /** F-27：复盘弹窗数据 { timeline, seats, selfSeatId, title, meta, index } */
+  replayView: null,
   route: "lobby", // lobby | table
   phase: "lobby_idle", // lobby_idle | creating_game | lobby_error | table_loading | table
   tableSnapshot: createDefaultTableSnapshot(),
@@ -585,17 +592,31 @@ function renderLobby() {
 
   const recentEmpty = document.getElementById("recentGamesEmpty");
   const recentList = document.getElementById("recentGamesList");
+  const recentGames = appState.lobby.recentGames;
   recentEmpty.textContent = UiCopy.lobby.emptyRecent;
-  if (!appState.lobby.recentGames.length) {
-    recentEmpty.classList.remove("hidden");
-    recentList.classList.add("hidden");
-  } else {
-    recentEmpty.classList.add("hidden");
-    recentList.classList.remove("hidden");
+  recentEmpty.classList.toggle("hidden", recentGames.length > 0);
+  recentList.classList.toggle("hidden", recentGames.length === 0);
+  // 列表不变时不重建，关闭复盘后焦点能回到原按钮
+  const recentKey = recentGames.map((g) => g.gameId).join("|");
+  if (recentList.dataset.key !== recentKey) {
+    recentList.dataset.key = recentKey;
     recentList.innerHTML = "";
-    appState.lobby.recentGames.forEach((g) => {
+    recentGames.forEach((g) => {
       const li = document.createElement("li");
-      li.textContent = `${g.id} ${g.result}`;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "recent-item";
+      const label = document.createElement("span");
+      label.textContent = `第 ${g.gameIndex} 局 · ${g.enableGhost ? UiCopy.result.modeGhost : UiCopy.result.modePlain}`;
+      const outcome = document.createElement("span");
+      outcome.textContent = g.outcomeText;
+      const delta = document.createElement("strong");
+      delta.textContent = formatSessionScoreDisplay(g.selfDelta);
+      if (g.selfDelta > 0) delta.className = "up";
+      else if (g.selfDelta < 0) delta.className = "down";
+      btn.append(label, outcome, delta);
+      btn.addEventListener("click", () => openReplayView(replayViewFromRecent(g), btn));
+      li.appendChild(btn);
       recentList.appendChild(li);
     });
   }
@@ -607,9 +628,12 @@ function renderLobby() {
     friendsPlaceholder.innerHTML = `好友房：<em class="lobby-unwired-em">${UiCopy.UNWIRED}</em>（${featureId}）`;
   }
   const clearBtn = document.getElementById("clearSessionBtn");
-  if (clearBtn) {
-    clearBtn.dataset.featureId = UiCopy.lobby.clearSessionUnwiredFeatureId;
-    clearBtn.textContent = UiCopy.lobby.clearSessionUnwired;
+  const clearConfirm = document.getElementById("clearSessionConfirm");
+  if (clearBtn && clearConfirm) {
+    clearBtn.textContent = UiCopy.lobby.clearSession;
+    clearBtn.disabled = !(appState.sessionScore.gamesPlayed > 0 || recentGames.length > 0);
+    clearBtn.classList.toggle("hidden", appState.clearConfirmOpen);
+    clearConfirm.classList.toggle("hidden", !appState.clearConfirmOpen);
   }
 
   const diagDetails = document.getElementById("lobbyDiagDetails");
@@ -1237,6 +1261,10 @@ function applySessionFromResult(model) {
   });
   if (summary.type !== "abort") {
     appState.sessionAppliedGameId = gameId;
+    appState.lobby.recentGames = pushRecentGame(
+      appState.lobby.recentGames,
+      buildRecentGameEntry(model, appState.sessionScore.gamesPlayed, selfName)
+    );
   }
 }
 
@@ -1411,6 +1439,23 @@ function renderResult(model) {
   // 长诊断不进主区：保持 hidden；短句已在 statusBar
   diag.classList.add("hidden");
   diag.textContent = "";
+}
+
+function replayViewFromRecent(g) {
+  return {
+    timeline: g.timeline,
+    seats: g.seats,
+    selfSeatId: g.selfSeatId,
+    title: `复盘 · 第 ${g.gameIndex} 局`,
+    meta: `${g.enableGhost ? UiCopy.result.modeGhost : UiCopy.result.modePlain} · ${g.outcomeText} ${formatSessionScoreDisplay(g.selfDelta)}`,
+    index: 0,
+  };
+}
+
+function openReplayView(view, opener) {
+  appState.replayView = view;
+  appState.lastFocusedElement = opener || document.activeElement;
+  document.getElementById("replayModal").classList.remove("hidden");
 }
 
 function renderReplay(model) {
@@ -1647,7 +1692,6 @@ async function createGame() {
     appState.tableSnapshot = result.tableSnapshot;
     appState.phase = "table";
     appState.sessionAppliedGameId = null;
-    appState.lobby.recentGames = [{ id: appState.tableSnapshot.gameId, result: "进行中" }];
     appState.selectedTileIndex = null;
     appState.inlineError = null;
     appState.lastLobbyError = null;
@@ -1760,12 +1804,24 @@ function bindEvents() {
     modePlain.addEventListener("click", () => selectLobbyMode(false));
   }
   const clearSessionBtn = document.getElementById("clearSessionBtn");
-  if (clearSessionBtn) {
-    clearSessionBtn.addEventListener("click", () => {
-      // F-09 P1：未接入占位，不真清空、不与主 CTA 同级
-      showToast(UiCopy.lobby.clearSessionUnwired, "normal");
-    });
-  }
+  clearSessionBtn.addEventListener("click", () => {
+    appState.clearConfirmOpen = true;
+    rerender();
+    document.getElementById("clearSessionNo").focus();
+  });
+  document.getElementById("clearSessionNo").addEventListener("click", () => {
+    appState.clearConfirmOpen = false;
+    rerender();
+    clearSessionBtn.focus();
+  });
+  document.getElementById("clearSessionYes").addEventListener("click", () => {
+    appState.sessionScore = createDefaultSessionScore();
+    appState.lobby.recentGames = [];
+    appState.clearConfirmOpen = false;
+    rerender();
+    document.getElementById("startGameBtn").focus();
+    showToast(UiCopy.lobby.clearDone, "normal");
+  });
   const lobbyDiagDetails = document.getElementById("lobbyDiagDetails");
   if (lobbyDiagDetails) {
     lobbyDiagDetails.addEventListener("toggle", () => {
@@ -2178,6 +2234,8 @@ window.resetMajiangPrototype = function resetMajiangPrototype() {
   appState.lobby = createDefaultLobbyState();
   appState.sessionScore = createDefaultSessionScore();
   appState.sessionAppliedGameId = null;
+  appState.clearConfirmOpen = false;
+  appState.replayView = null;
   appState.route = "lobby";
   appState.phase = "lobby_idle";
   appState.tableSnapshot = createDefaultTableSnapshot();

@@ -125,3 +125,29 @@ describe('F-06/F-27 最近对局与复盘纯函数', () => {
     expect(api.formatReplaySeatLine(undefined, '北家')).to.equal('北家 0 分 · 手牌 0 张');
   });
 });
+
+describe('F-06/F-09 大厅最近对局与清空 DOM 契约', () => {
+  const protoRoot = path.resolve(__dirname, '../../docs/majiang/web-ui-prototype');
+  const html = fs.readFileSync(path.join(protoRoot, 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+
+  it('最近对局为有序列表；结算才入列；开局不再写「进行中」', () => {
+    expect(html).to.match(/<ol[^>]*id=["']recentGamesList["'][^>]*aria-label=["']最近对局["']/);
+    expect(appJs).to.match(/pushRecentGame\(/);
+    expect(appJs).to.match(/buildRecentGameEntry\(/);
+    expect(appJs, '开局不得写进行中').to.not.match(/result:\s*["']进行中["']/);
+  });
+
+  it('清空：确认后重置累计与最近对局，保留防重 gameId，焦点落取消', () => {
+    expect(appJs).to.match(/clearSessionNo["']\)\.focus\(\)/);
+    const yes = appJs.match(/clearSessionYes["']\)\.addEventListener\([\s\S]*?\}\);/);
+    expect(yes, '须绑定清空确认').to.exist;
+    expect(yes![0]).to.match(/sessionScore\s*=\s*createDefaultSessionScore\(\)/);
+    expect(yes![0]).to.match(/recentGames\s*=\s*\[\]/);
+    expect(yes![0], '不得清掉防重 gameId').to.not.match(/sessionAppliedGameId/);
+  });
+
+  it('全程不落本地存储', () => {
+    expect(appJs).to.not.match(/localStorage|sessionStorage/);
+  });
+});
