@@ -597,7 +597,7 @@ function renderLobby() {
   recentEmpty.classList.toggle("hidden", recentGames.length > 0);
   recentList.classList.toggle("hidden", recentGames.length === 0);
   // 列表不变时不重建，关闭复盘后焦点能回到原按钮
-  const recentKey = recentGames.map((g) => g.gameId).join("|");
+  const recentKey = recentGames.map((g) => `${g.gameId}#${g.gameIndex}`).join("|");
   if (recentList.dataset.key !== recentKey) {
     recentList.dataset.key = recentKey;
     recentList.innerHTML = "";
@@ -631,6 +631,9 @@ function renderLobby() {
   const clearConfirm = document.getElementById("clearSessionConfirm");
   if (clearBtn && clearConfirm) {
     clearBtn.textContent = UiCopy.lobby.clearSession;
+    document.getElementById("clearSessionConfirmText").textContent = UiCopy.lobby.clearConfirm;
+    document.getElementById("clearSessionYes").textContent = UiCopy.lobby.clearYes;
+    document.getElementById("clearSessionNo").textContent = UiCopy.lobby.clearNo;
     clearBtn.disabled = !(appState.sessionScore.gamesPlayed > 0 || recentGames.length > 0);
     clearBtn.classList.toggle("hidden", appState.clearConfirmOpen);
     clearConfirm.classList.toggle("hidden", !appState.clearConfirmOpen);
@@ -1577,6 +1580,7 @@ async function defaultGameCreationHandler({ lobby } = {}) {
     ok: true,
     tableSnapshot: {
       ...base,
+      gameId: `demo-round-${Date.now()}`,
       enableGhost,
       ghostTileLabel: enableGhost ? base.ghostTileLabel || "发" : null,
       ghostIndicatorLabel: enableGhost ? base.ghostIndicatorLabel || "中" : null,
@@ -1677,6 +1681,7 @@ async function defaultActionHandler({ actionId, payload, model }) {
 
 async function createGame() {
   appState.phase = "creating_game";
+  appState.clearConfirmOpen = false;
   appState.inlineError = null;
   appState.lastLobbyError = null;
   rerender();

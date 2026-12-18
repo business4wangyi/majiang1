@@ -147,6 +147,25 @@ describe('F-06/F-09 大厅最近对局与清空 DOM 契约', () => {
     expect(yes![0], '不得清掉防重 gameId').to.not.match(/sessionAppliedGameId/);
   });
 
+  it('列表缓存 key 含局号；演示开局每局唯一 gameId', () => {
+    expect(appJs).to.match(/recentKey\s*=\s*recentGames\.map\(\(g\)\s*=>\s*`\$\{g\.gameId\}#\$\{g\.gameIndex\}`\)/);
+    const demo = appJs.match(/function defaultGameCreationHandler[\s\S]*?\n\}/);
+    expect(demo, '须有演示开局函数').to.exist;
+    expect(demo![0]).to.match(/gameId:\s*`demo-round-\$\{Date\.now\(\)\}`/);
+  });
+
+  it('清空确认条：读屏分组 + 文案来自 UiCopy；开局收起确认', () => {
+    expect(html).to.match(
+      /id=["']clearSessionConfirm["'][^>]*role=["']group["'][^>]*aria-labelledby=["']clearSessionConfirmText["']/
+    );
+    expect(html).to.match(/id=["']clearSessionConfirmText["']/);
+    expect(appJs).to.match(/clearSessionConfirmText["']\)\.textContent\s*=\s*UiCopy\.lobby\.clearConfirm/);
+    expect(appJs).to.match(/clearSessionYes["']\)\.textContent\s*=\s*UiCopy\.lobby\.clearYes/);
+    expect(appJs).to.match(/clearSessionNo["']\)\.textContent\s*=\s*UiCopy\.lobby\.clearNo/);
+    const create = appJs.match(/async function createGame\(\)[\s\S]*?\n\}/);
+    expect(create![0]).to.match(/clearConfirmOpen\s*=\s*false/);
+  });
+
   it('全程不落本地存储', () => {
     expect(appJs).to.not.match(/localStorage|sessionStorage/);
   });
