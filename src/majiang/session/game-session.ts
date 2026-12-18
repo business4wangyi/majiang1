@@ -11,9 +11,11 @@ import { pickDiscardIndex } from '../strategy/heuristics';
 import { AutoTrainPlayerStat, AutoTrainResult } from './auto-train-result';
 import {
   BuildTableSnapshotOptions,
+  ReplaySeatId,
   TableReplayEntry,
   TableReplayMarker,
   TableSnapshot,
+  buildReplayBoard,
   buildReplaySeatSummary,
   buildTableSnapshotFromGame,
 } from './table-snapshot';
@@ -305,7 +307,7 @@ export class GameSession {
     }
     const defaults: BuildTableSnapshotOptions = {
       gameId: this.gameId,
-      ...(this.mode === 'api' ? { selfSeatId: 'east' as const } : {}),
+      selfSeatId: this.selfSeatId(),
       resultTypeHint: this.handler.getLastWinKind() ?? undefined,
       winPresentation: this.handler.getLastWinPresentation() ?? undefined,
       replay: { timeline: this.replayTimeline },
@@ -1357,6 +1359,11 @@ export class GameSession {
     this.appendReplayEndIfNeeded();
   }
 
+  /** 视角座位：api 模式人类坐东，其余与原型一致坐南 */
+  private selfSeatId(): ReplaySeatId {
+    return this.mode === 'api' ? 'east' : 'south';
+  }
+
   private seatIdOf(player: Player): (typeof REPLAY_SEAT_IDS)[number] {
     const idx = this.game.getAllPlayers().findIndex((p) => p.id === player.id);
     return REPLAY_SEAT_IDS[((idx % 4) + 4) % 4];
@@ -1374,10 +1381,11 @@ export class GameSession {
         : undefined;
     this.replayTimeline.push({
       id: `r-${++this.replaySeq}`,
-      ts: new Date().toISOString().slice(11, 19),
+      ts: new Date().toTimeString().slice(0, 8),
       text,
       marker,
       seatSummary: buildReplaySeatSummary(this.game, highlight),
+      board: buildReplayBoard(this.game, this.selfSeatId()),
     });
   }
 

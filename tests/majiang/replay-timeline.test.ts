@@ -104,4 +104,49 @@ describe('复盘时间线（Session → snapshot.replay）', function () {
     expect(snap.resultSummary?.type).to.equal('draw');
     expect(markers(session)).to.include('draw');
   });
+
+  it('每个节点带 board：四家牌河/副露齐全，本家手牌张数与当步一致，无他家手牌字段', () => {
+    const session = GameSession.create({
+      mode: 'api',
+      gameId: 'replay-board',
+      fixture: 'discard-ready',
+    });
+    session.start();
+    const snap = session.getTableSnapshot();
+    const self = snap.selfSeatId;
+    for (const entry of snap.replay.timeline) {
+      expect(entry.board, `节点 ${entry.text} 缺 board`).to.be.an('object');
+      const board = entry.board!;
+      expect(Object.keys(board).sort()).to.deep.equal(
+        ['discardRiver', 'meldGroups', 'selfHand', 'wallCount']
+      );
+      expect(Object.keys(board.discardRiver)).to.have.members(['east', 'south', 'west', 'north']);
+      expect(Object.keys(board.meldGroups)).to.have.members(['east', 'south', 'west', 'north']);
+      const selfSummary = entry.seatSummary[self] as { handCount: number };
+      expect(board.selfHand.length).to.equal(selfSummary.handCount);
+    }
+  });
+
+  it('碰后该步 board 的本家副露出现碰组', async () => {
+    const peng = GameSession.create({ mode: 'api', gameId: 'replay-board-peng', fixture: 'peng-ready' });
+    peng.start();
+    await peng.applyAction({ id: 'peng' });
+    const snap = peng.getTableSnapshot();
+    const self = snap.selfSeatId;
+    const hasMeld = snap.replay.timeline.some(
+      (e) => (e.board?.meldGroups[self] || []).length > 0
+    );
+    expect(hasMeld).to.equal(true);
+  });
+
+  it('ts 为本地时间 HH:MM:SS（不是 UTC）', () => {
+    const clock = sinon.useFakeTimers({ now: new Date(2026, 11, 18, 15, 30, 5), toFake: ['Date'] });
+    try {
+      const session = GameSession.create({ mode: 'api', gameId: 'replay-ts', fixture: 'discard-ready' });
+      session.start();
+      expect(session.getTableSnapshot().replay.timeline[0].ts).to.equal('15:30:05');
+    } finally {
+      clock.restore();
+    }
+  });
 });

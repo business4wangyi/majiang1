@@ -76,12 +76,24 @@ export interface TableReplaySeatSummary {
   latestAction: string;
 }
 
+export type ReplaySeatId = 'east' | 'south' | 'west' | 'north';
+
+/** 复盘某一步的桌面；只含本家手牌，他家手牌不进快照 */
+export interface TableReplayBoard {
+  wallCount: number;
+  discardRiver: Record<ReplaySeatId, string[]>;
+  meldGroups: Record<ReplaySeatId, string[][]>;
+  selfHand: string[];
+}
+
 export interface TableReplayEntry {
   id: string;
   ts: string;
   text: string;
   marker: TableReplayMarker | string;
   seatSummary: Record<string, TableReplaySeatSummary>;
+  /** 旧夹具可缺；缺时 UI 显示「该步无牌面记录」 */
+  board?: TableReplayBoard;
 }
 
 export interface TableSnapshot {
@@ -284,6 +296,21 @@ function buildDiscardRiver(
     river[seatIdAt(index)] = (player.discardedTiles || []).map((t) => t.toString());
   });
   return river;
+}
+
+export function buildReplayBoard(game: Game, selfSeatId: ReplaySeatId): TableReplayBoard {
+  const players = game.getAllPlayers();
+  const meldGroups: Record<ReplaySeatId, string[][]> = { east: [], south: [], west: [], north: [] };
+  buildSeats(players).forEach((seat) => {
+    meldGroups[seat.id as ReplaySeatId] = seat.meldGroups;
+  });
+  const self = players[SEAT_IDS.indexOf(selfSeatId)];
+  return {
+    wallCount: game.getRemainingTiles(),
+    discardRiver: buildDiscardRiver(players),
+    meldGroups,
+    selfHand: self ? self.handTiles.map((t) => t.toString()) : [],
+  };
 }
 
 /** 赢家牌面：副露 + 手牌（引擎权威牌面，不自造） */

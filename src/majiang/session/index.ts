@@ -15,6 +15,7 @@ export {
 export {
   buildTableSnapshotFromGame,
   buildReplaySeatSummary,
+  buildReplayBoard,
   mapGameStateToPhase,
   BuildTableSnapshotOptions,
   TableSnapshot,
@@ -26,4 +27,6 @@ export {
   TableReplayEntry,
   TableReplayMarker,
   TableReplaySeatSummary,
+  TableReplayBoard,
+  ReplaySeatId,
 } from './table-snapshot';
