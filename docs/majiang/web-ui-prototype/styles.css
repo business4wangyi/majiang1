@@ -2581,15 +2581,25 @@ body {
 }
 
 .hand-head {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 0 4px;
+  padding: 0 4px;
+  font-size: 0.85rem;
+  color: rgba(255, 230, 176, 0.72);
+}
+
+.auto-host-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: 0.75rem;
+  font-size: 0.85rem;
+  user-select: none;
+}
+.auto-host-toggle.is-disabled {
+  opacity: 0.45;
 }
 
 .action-reason {
@@ -3940,9 +3950,9 @@ td {
     width: 100%;
   }
 
-  /* 竞品/W8-A 移动：手牌单排近大透视，禁止 7×2 说明书网格 */
+  /* 竞品/W8-A 移动：手牌单排近大透视，禁止 7×2 说明书网格；保留托管开关行 */
   .hand-head {
-    display: none;
+    display: flex;
   }
 
   .hand-tiles {

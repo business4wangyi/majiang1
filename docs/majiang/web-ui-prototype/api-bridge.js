@@ -72,6 +72,12 @@
     if (actionId === "chi" && payload && Number.isInteger(payload.chiCombinationIndex)) {
       body.chiCombinationIndex = payload.chiCombinationIndex;
     }
+    if (actionId === "auto_host") {
+      if (payload == null || typeof payload.enabled !== "boolean") {
+        return { ok: false, error: makeError("托管开关缺少 enabled") };
+      }
+      body.enabled = payload.enabled;
+    }
 
     const result = await requestJson("POST", `/games/${gameId}/actions`, body);
     if (!result.ok) {

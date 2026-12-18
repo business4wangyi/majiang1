@@ -7,6 +7,7 @@ import { TileManager } from '../core/tile-manager';
 import { GameEventHandler } from '../ui/game-event-handler';
 import * as input from '../ui/input';
 import { AUTO_PLAY_MODE, setAutoPlayMode } from '../config/runtime-state';
+import { pickDiscardIndex } from '../strategy/heuristics';
 import { AutoTrainPlayerStat, AutoTrainResult } from './auto-train-result';
 import {
   BuildTableSnapshotOptions,
@@ -33,7 +34,10 @@ export type SessionFixtureId =
   | 'tsumo-ready'
   | 'draw-ready'
   | 'discard-ready'
-  | 'angang-ready';
+  | 'angang-ready'
+  | 'ting-discard-ready'
+  | 'ting-peng-ready'
+  | 'ting-off-ready';
 
 /** 兼容别名：避免一次改爆调用方 */
 export type MeldFixtureId = SessionFixtureId;
@@ -50,6 +54,9 @@ export const MELD_FIXTURE_IDS: readonly SessionFixtureId[] = [
   'draw-ready',
   'discard-ready',
   'angang-ready',
+  'ting-discard-ready',
+  'ting-peng-ready',
+  'ting-off-ready',
 ] as const;
 
 export const SESSION_FIXTURE_IDS = MELD_FIXTURE_IDS;
@@ -73,6 +80,8 @@ export interface SessionActionInput {
   tileIndex?: number;
   /** 仅 id='chi'：吃法下标（0 起），对应快照 chi 动作 chiCombinations 的顺序；多组时必填，单组可省略 */
   chiCombinationIndex?: number;
+  /** 仅 id='auto_host'：开/关 */
+  enabled?: boolean;
 }
 
 export class SessionActionError extends Error {
@@ -118,6 +127,7 @@ export class GameSession {
   private readonly replayTimeline: TableReplayEntry[] = [];
   private replaySeq = 0;
   private replayEndedLogged = false;
+  private autoHost = false;
 
   private constructor(
     game: Game,
@@ -193,6 +203,12 @@ export class GameSession {
       this.installDiscardReadyFixture();
     } else if (this.fixture === 'angang-ready') {
       this.installAngangReadyFixture();
+    } else if (this.fixture === 'ting-discard-ready') {
+      this.installTingDiscardReadyFixture();
+    } else if (this.fixture === 'ting-peng-ready') {
+      this.installTingPengReadyFixture();
+    } else if (this.fixture === 'ting-off-ready') {
+      this.installTingOffReadyFixture();
     }
   }
 
@@ -209,6 +225,15 @@ export class GameSession {
     }
     if (!action || typeof action.id !== 'string' || !action.id) {
       throw new SessionActionError('action.id required');
+    }
+
+    if (action.id === 'auto_host') {
+      return this.applyAutoHostMeta(action.enabled);
+    }
+
+    // 托管代打：开着时拒绝人手吃碰杠出牌/胡/过；关托管仍走上方元动作分支
+    if (this.autoHost) {
+      throw new SessionActionError('托管中请先关闭托管');
     }
 
     const before = this.fingerprint();
@@ -284,8 +309,38 @@ export class GameSession {
       resultTypeHint: this.handler.getLastWinKind() ?? undefined,
       winPresentation: this.handler.getLastWinPresentation() ?? undefined,
       replay: { timeline: this.replayTimeline },
+      autoHost: this.autoHost,
+      canEnableAutoHost: this.computeCanEnableAutoHost(),
     };
     return buildTableSnapshotFromGame(this.game, { ...defaults, ...options });
+  }
+
+  private computeCanEnableAutoHost(): boolean {
+    if (this.game.state === GameState.ENDED) return false;
+    // auto 模式无人类：不可开托管（避免 getHumanPlayer 抛错打断快照出口）
+    const human = this.game.getAllPlayers().find((p) => p.type === PlayerType.HUMAN);
+    if (!human) return false;
+    return RuleEngine.calculateShanten(human) === 0;
+  }
+
+  /** Session 元动作：开/关自动托管；不查 availableActions，不跑 fingerprint 无变化断言 */
+  private async applyAutoHostMeta(enabled: unknown): Promise<TableSnapshot> {
+    if (typeof enabled !== 'boolean') {
+      throw new SessionActionError('auto_host.enabled must be boolean');
+    }
+    if (enabled) {
+      if (!this.computeCanEnableAutoHost()) {
+        throw new SessionActionError('auto_host requires shanten 0 and not ended');
+      }
+      this.autoHost = true;
+      await this.runAutoHostLoop();
+      return this.getTableSnapshot();
+    }
+    if (!this.autoHost) {
+      throw new SessionActionError('auto_host already off');
+    }
+    this.autoHost = false;
+    return this.getTableSnapshot();
   }
 
   /** 用于非法动作后断言「未脏写」 */
@@ -574,6 +629,73 @@ export class GameSession {
       return true;
     }
 
+    return false;
+  }
+
+  /**
+   * 托管环：AI 推进至人类决策点 → 代胡/代过/保听代出 →（apply* 内已续 AI）再检查。
+   * 方案 A：tryAutoHostOneStep 调用的 apply* 末尾只 advanceAi，不重入本环。
+   */
+  private async runAutoHostLoop(): Promise<void> {
+    let guard = 0;
+    while (this.autoHost && this.game.state !== GameState.ENDED) {
+      guard += 1;
+      if (guard > 500) {
+        throw new Error('GameSession: auto-host loop exceeded guard');
+      }
+      // 若已在人类决策点（开托管当下），先别空转 AI
+      const atHumanDecision =
+        this.game.state === GameState.WAITING_ACTION ||
+        (this.game.state === GameState.PLAYING &&
+          this.game.getCurrentPlayer()?.type === PlayerType.HUMAN);
+      if (!atHumanDecision) {
+        await this.advanceAiUntilHumanOrEnd();
+        // 显式断言打破 while(state!==ENDED) 收窄（否则 TS2367）
+        if ((this.game.state as GameState) === GameState.ENDED || !this.autoHost) return;
+      }
+      const stepped = await this.tryAutoHostOneStep();
+      if (!stepped) return;
+      // apply* 内部已 advanceAi；下一轮 while 检查是否仍停在人类点
+    }
+  }
+
+  /** 执行一步托管动作；执行了返回 true。暗杠不代做，优先胡再出牌。 */
+  private async tryAutoHostOneStep(): Promise<boolean> {
+    if (!this.autoHost || (this.game.state as GameState) === GameState.ENDED) return false;
+
+    const snap = this.getTableSnapshot();
+    const has = (id: string) => snap.availableActions.some((a) => a.id === id && a.available);
+
+    if (this.game.state === GameState.WAITING_ACTION) {
+      if (has('hu')) {
+        await this.applyHumanResponse({ id: 'hu' });
+        return true;
+      }
+      if (has('pass')) {
+        await this.applyHumanResponse({ id: 'pass' });
+        return true;
+      }
+      return false;
+    }
+
+    // player_turn
+    if (has('hu')) {
+      await this.applyHumanTsumoHu();
+      return true;
+    }
+    if (has('discard')) {
+      const human = this.getHumanPlayer();
+      const tileIndex = pickDiscardIndex({
+        handTiles: human.handTiles,
+        revealedSets: human.revealedSets,
+        visibleDiscards: this.game
+          .getAllPlayers()
+          .flatMap((p) => p.discardedTiles || []),
+      });
+      if (tileIndex < 0) return false;
+      await this.applyHumanDiscard(tileIndex);
+      return true;
+    }
     return false;
   }
 
@@ -925,6 +1047,166 @@ export class GameSession {
     if (!RuleEngine.canHu(human, null, { isDrawn: true }, { ghost: this.game.ghostTile })) {
       throw new Error('fixture tsumo-ready: HU not available');
     }
+  }
+
+  /**
+   * 听牌须出：14 张已听、不能自摸胡；抽空牌山，代出后易流局。
+   * ponytail: 基于 tsumo-ready，末张换废牌 1筒；向听断言为准，不改 core。
+   */
+  private installTingDiscardReadyFixture(): void {
+    const players = this.game.getAllPlayers();
+    const human = this.getHumanPlayer();
+    this.game.setCurrentPlayerIndex(0);
+    this.game.setState(GameState.PLAYING);
+    this.game.setLastDiscardedTile(null);
+    this.clearResponseWindow();
+
+    for (const p of players) {
+      p.handTiles = p.handTiles.filter(
+        (t) => !(t.type === TileType.FENG && t.value === FengValue.DONG)
+      );
+    }
+
+    human.handTiles = [
+      new Tile(TileType.WAN, 1, 9801),
+      new Tile(TileType.WAN, 1, 9802),
+      new Tile(TileType.WAN, 1, 9803),
+      new Tile(TileType.WAN, 2, 9804),
+      new Tile(TileType.WAN, 3, 9805),
+      new Tile(TileType.WAN, 4, 9806),
+      new Tile(TileType.TIAO, 3, 9807),
+      new Tile(TileType.TIAO, 4, 9808),
+      new Tile(TileType.TIAO, 5, 9809),
+      new Tile(TileType.TONG, 7, 9810),
+      new Tile(TileType.TONG, 8, 9811),
+      new Tile(TileType.TONG, 9, 9812),
+      new Tile(TileType.FENG, FengValue.DONG, 9813),
+      new Tile(TileType.TONG, 1, 9814), // 废牌
+    ];
+    human.sortHand();
+    human.lastDrawnTile =
+      human.handTiles.find((t) => t.id === 9814) ?? human.handTiles[human.handTiles.length - 1];
+
+    if (RuleEngine.calculateShanten(human) !== 0) {
+      throw new Error('fixture ting-discard-ready: expected shanten 0');
+    }
+    if (RuleEngine.canHu(human, null, { isDrawn: true }, { ghost: this.game.ghostTile })) {
+      throw new Error('fixture ting-discard-ready: must not be winning hand');
+    }
+
+    const wall = TileManager.getInstance();
+    while (wall.getRemainingTiles() > 0) {
+      wall.drawTile();
+    }
+  }
+
+  /**
+   * 听牌响应窗：可碰不可胡 → 托管应自动过。
+   * ponytail: brief 的 55+孤张 向听≠0；改为 455 条（仍两张 5 条）以过安装断言，不改 core。
+   */
+  private installTingPengReadyFixture(): void {
+    const players = this.game.getAllPlayers();
+    const human = this.getHumanPlayer();
+    const discarderIndex = 1;
+    this.game.setCurrentPlayerIndex(discarderIndex);
+    const discarder = players[discarderIndex];
+
+    for (const p of players) {
+      p.handTiles = p.handTiles.filter(
+        (t) =>
+          !(t.type === TileType.FENG && t.value === FengValue.DONG) &&
+          !(t.type === TileType.TIAO && t.value === 5)
+      );
+    }
+
+    human.handTiles = [
+      new Tile(TileType.WAN, 1, 9901),
+      new Tile(TileType.WAN, 1, 9902),
+      new Tile(TileType.WAN, 1, 9903),
+      new Tile(TileType.WAN, 2, 9904),
+      new Tile(TileType.WAN, 3, 9905),
+      new Tile(TileType.WAN, 4, 9906),
+      new Tile(TileType.TIAO, 4, 9907),
+      new Tile(TileType.TIAO, 5, 9908),
+      new Tile(TileType.TIAO, 5, 9909),
+      new Tile(TileType.TONG, 7, 9910),
+      new Tile(TileType.TONG, 8, 9911),
+      new Tile(TileType.TONG, 9, 9912),
+      new Tile(TileType.FENG, FengValue.DONG, 9913),
+    ];
+    human.sortHand();
+
+    if (RuleEngine.calculateShanten(human) !== 0) {
+      throw new Error('fixture ting-peng-ready: expected shanten 0');
+    }
+
+    const discarded = new Tile(TileType.TIAO, 5, 9914);
+    discarder.discardedTiles.push(discarded);
+    this.game.setLastDiscardedTile(discarded);
+
+    const actions = this.listHumanResponseActions(discarded);
+    if (!actions.includes(PlayerAction.PENG) || actions.includes(PlayerAction.HU)) {
+      throw new Error('fixture ting-peng-ready: need PENG without HU');
+    }
+    this.openResponseWindow(discarded, actions);
+
+    const wall = TileManager.getInstance();
+    while (wall.getRemainingTiles() > 0) {
+      wall.drawTile();
+    }
+  }
+
+  /**
+   * 关托管验收：听牌响应窗可碰不可胡，但故意不给 pass。
+   * 开托管后环无法代步 → 停在未终局决策点，便于断言 enabled:false。
+   * ponytail: 不抽空牌山；升级可改为「代过一步后真停在人类出牌点」。
+   */
+  private installTingOffReadyFixture(): void {
+    const players = this.game.getAllPlayers();
+    const human = this.getHumanPlayer();
+    const discarderIndex = 1;
+    this.game.setCurrentPlayerIndex(discarderIndex);
+    const discarder = players[discarderIndex];
+
+    for (const p of players) {
+      p.handTiles = p.handTiles.filter(
+        (t) =>
+          !(t.type === TileType.FENG && t.value === FengValue.DONG) &&
+          !(t.type === TileType.TIAO && t.value === 5)
+      );
+    }
+
+    human.handTiles = [
+      new Tile(TileType.WAN, 1, 9921),
+      new Tile(TileType.WAN, 1, 9922),
+      new Tile(TileType.WAN, 1, 9923),
+      new Tile(TileType.WAN, 2, 9924),
+      new Tile(TileType.WAN, 3, 9925),
+      new Tile(TileType.WAN, 4, 9926),
+      new Tile(TileType.TIAO, 4, 9927),
+      new Tile(TileType.TIAO, 5, 9928),
+      new Tile(TileType.TIAO, 5, 9929),
+      new Tile(TileType.TONG, 7, 9930),
+      new Tile(TileType.TONG, 8, 9931),
+      new Tile(TileType.TONG, 9, 9932),
+      new Tile(TileType.FENG, FengValue.DONG, 9933),
+    ];
+    human.sortHand();
+
+    if (RuleEngine.calculateShanten(human) !== 0) {
+      throw new Error('fixture ting-off-ready: expected shanten 0');
+    }
+
+    const discarded = new Tile(TileType.TIAO, 5, 9934);
+    discarder.discardedTiles.push(discarded);
+    this.game.setLastDiscardedTile(discarded);
+
+    const actions = this.listHumanResponseActions(discarded);
+    if (!actions.includes(PlayerAction.PENG) || actions.includes(PlayerAction.HU)) {
+      throw new Error('fixture ting-off-ready: need PENG without HU');
+    }
+    // 故意不给 pass：托管环无法代步，开托管后仍停在响应窗
+    this.openResponseWindow(discarded, [PlayerAction.PENG]);
   }
 
   /**

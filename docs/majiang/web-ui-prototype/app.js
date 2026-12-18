@@ -924,7 +924,11 @@ function renderHand(model) {
   const hand = document.getElementById("handTiles");
   hand.innerHTML = "";
   const lockHand = model.phase === "ended" || appState.phase === "table_loading" || appState.submitting;
-  const canDiscard = model.phase === "player_turn" && (model.availableActions || []).some((a) => a.id === "discard" && a.available);
+  const hosting = Boolean(model.autoHost);
+  const canDiscard =
+    !hosting &&
+    model.phase === "player_turn" &&
+    (model.availableActions || []).some((a) => a.id === "discard" && a.available);
   const huReady = (model.availableActions || []).some((a) => a.id === "hu" && a.available);
   handDisplayOrder(model).forEach((idx) => {
     const tile = model.selfHand[idx];
@@ -941,9 +945,12 @@ function renderHand(model) {
     const ghostMark = isGhostHandTile(tile, model) ? "，鬼" : "";
     btn.setAttribute("aria-label", `手牌 ${tile}${ghostMark}${appState.selectedTileIndex === idx ? "，已选中" : ""}`);
     btn.setAttribute("aria-pressed", appState.selectedTileIndex === idx ? "true" : "false");
-    btn.disabled = lockHand;
+    btn.disabled = lockHand || hosting;
+    if (hosting) btn.setAttribute("aria-disabled", "true");
     btn.addEventListener("click", () => {
       appState.inlineError = null;
+      // 托管中禁选手牌出牌（只读快照 autoHost，不在 UI 算向听）
+      if (model.autoHost) return;
       if (canDiscard && appState.selectedTileIndex === idx && !huReady) {
         submitAction("discard");
         return;
@@ -953,6 +960,54 @@ function renderHand(model) {
     });
     hand.appendChild(btn);
   });
+}
+
+function renderAutoHostToggle(model) {
+  const el = document.getElementById("autoHostToggle");
+  if (!el) return;
+  el.checked = Boolean(model.autoHost);
+  const canOn = Boolean(model.canEnableAutoHost);
+  // 已开时可关；未开时仅 canEnable 可点
+  el.disabled = model.autoHost ? false : !canOn;
+  el.setAttribute("aria-disabled", el.disabled ? "true" : "false");
+  el.parentElement && el.parentElement.classList.toggle("is-disabled", el.disabled);
+}
+
+function bindAutoHostToggle() {
+  const el = document.getElementById("autoHostToggle");
+  if (!el || el.dataset.bound === "1") return;
+  el.dataset.bound = "1";
+  el.addEventListener("change", () => {
+    const enabled = Boolean(el.checked);
+    submitAutoHost(enabled);
+  });
+}
+
+async function submitAutoHost(enabled) {
+  const handler = appState.actionHandler || defaultActionHandler;
+  appState.submitting = true;
+  rerender();
+  try {
+    const result = await handler({
+      actionId: "auto_host",
+      payload: { enabled },
+      model: getCurrentViewModel(),
+    });
+    if (!result.ok) {
+      // 恢复 checkbox
+      const el = document.getElementById("autoHostToggle");
+      if (el) el.checked = Boolean(appState.tableSnapshot && appState.tableSnapshot.autoHost);
+      showToast((result.error && result.error.message) || "托管切换失败", "error");
+      if (result.snapshot || result.nextModel) {
+        appState.tableSnapshot = result.snapshot || result.nextModel;
+      }
+      return;
+    }
+    appState.tableSnapshot = result.nextModel;
+  } finally {
+    appState.submitting = false;
+    rerender();
+  }
 }
 
 function renderActionBar(model) {
@@ -1404,6 +1459,7 @@ function rerender() {
   renderSeats(model);
   renderRiver(model);
   renderHand(model);
+  renderAutoHostToggle(model);
   renderActionBar(model);
   renderTimeline(model);
   renderDiagnostics(model);
@@ -1501,7 +1557,7 @@ async function defaultGameCreationHandler({ lobby } = {}) {
   };
 }
 
-async function defaultActionHandler({ actionId, model }) {
+async function defaultActionHandler({ actionId, payload, model }) {
   await new Promise((resolve) => setTimeout(resolve, 420));
   const next = structuredClone(model);
   const ts = nowTag();
@@ -1510,6 +1566,11 @@ async function defaultActionHandler({ actionId, model }) {
     next.eventTimeline.unshift({ id: `e-${Date.now()}`, ts, text, marker, scoreDelta, seatSummary });
     next.replay.timeline.unshift({ id: `r-${Date.now()}`, ts, text, marker, seatSummary: seatSummary || {} });
   };
+
+  if (actionId === "auto_host") {
+    next.autoHost = Boolean(payload && payload.enabled);
+    return { ok: true, nextModel: next };
+  }
 
   if (actionId === "cancel") {
     addEvent("你 取消当前选择", "", "", { south: { selected: false } });
@@ -1684,6 +1745,7 @@ async function submitAction(actionId, chiCombinationIndex) {
 }
 
 function bindEvents() {
+  bindAutoHostToggle();
   document.getElementById("startGameBtn").addEventListener("click", createGame);
   const lobbyErrorRetry = document.getElementById("lobbyErrorRetry");
   if (lobbyErrorRetry) {
@@ -1892,7 +1954,11 @@ function bindEvents() {
     }
 
     if (event.key === "Enter") {
-      const canDiscard = model.phase === "player_turn" && (model.availableActions || []).some((a) => a.id === "discard" && a.available);
+      const hosting = Boolean(model.autoHost);
+      const canDiscard =
+        !hosting &&
+        model.phase === "player_turn" &&
+        (model.availableActions || []).some((a) => a.id === "discard" && a.available);
       const huReady = (model.availableActions || []).some((a) => a.id === "hu" && a.available);
       if (canDiscard && !huReady && appState.selectedTileIndex !== null) {
         submitAction("discard");

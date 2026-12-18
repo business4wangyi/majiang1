@@ -123,6 +123,10 @@ export interface TableSnapshot {
     highlightedRiverSeatId: string;
     remainingMs: number | null;
   };
+  /** 当前是否开着托管（Session 权威；UI 只读） */
+  autoHost: boolean;
+  /** 向听=0 且未终局时可开（UI 灰显/隐藏依据；禁止 UI 自算向听） */
+  canEnableAutoHost: boolean;
 }
 
 export interface BuildTableSnapshotOptions {
@@ -139,6 +143,8 @@ export interface BuildTableSnapshotOptions {
   };
   /** Session 记事时间线；缺省空数组 */
   replay?: { timeline: TableReplayEntry[] };
+  autoHost?: boolean;
+  canEnableAutoHost?: boolean;
 }
 
 function formatScoreDelta(delta: number): string {
@@ -454,5 +460,7 @@ export function buildTableSnapshotFromGame(
       highlightedRiverSeatId: pending ? seatIdAt(pending.fromPlayerId) : '',
       remainingMs: null,
     },
+    autoHost: options.autoHost ?? false,
+    canEnableAutoHost: options.canEnableAutoHost ?? false,
   };
 }

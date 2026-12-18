@@ -304,3 +304,24 @@ describe('ResultModal 广东结算范式合同', () => {
     }
   });
 });
+
+describe('自动托管 Web 开关贴槽', () => {
+  const protoRoot = path.resolve(__dirname, '../../docs/majiang/web-ui-prototype');
+  const html = fs.readFileSync(path.join(protoRoot, 'index.html'), 'utf8');
+
+  it('手牌标题旁有托管开关，文案为托管且不含立直', () => {
+    expect(html).to.match(/id="autoHostToggle"/);
+    expect(html).to.match(/托管/);
+    expect(html).to.not.match(/立直/);
+    const head = html.match(/class="hand-head"[\s\S]*?<\/div>/);
+    expect(head?.[0] || '').to.match(/autoHostToggle/);
+  });
+
+  it('app.js：托管中禁止手牌出牌点击', () => {
+    const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+    expect(js).to.match(/autoHost/);
+    expect(js).to.match(/canEnableAutoHost/);
+    // 点击手牌路径须读取 autoHost 并 early-return
+    expect(js).to.match(/autoHost[\s\S]{0,200}return/);
+  });
+});

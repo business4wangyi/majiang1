@@ -118,6 +118,8 @@
       recoverable,
       retryAction,
       diagnosticContext,
+      autoHost: Boolean(source.autoHost),
+      canEnableAutoHost: Boolean(source.canEnableAutoHost),
     };
   }
 
