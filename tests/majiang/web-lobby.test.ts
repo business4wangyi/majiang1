@@ -109,4 +109,13 @@ describe('CAP-WEB-LOBBY / F-Lobby 双入口与会话条', () => {
     );
     expect(html).to.match(/class=["'][^"']*\blobby-mode-blurb\b/);
   });
+
+  it('左弱预览毡桌对齐 hifi：水印 + 装饰牌槽', () => {
+    expect(html).to.match(/class=["'][^"']*\blobby-desk-hero\b/);
+    expect(html).to.match(/id=["']lobbyDeskTiles["']/);
+    expect(css).to.match(/\.lobby-desk-hero::before\s*\{[^}]*content:\s*["']广东推倒胡["']/);
+    expect(css).to.match(/\.lobby-desk-tiles\s*\{/);
+    expect(appJs).to.match(/ensureLobbyDeskHero/);
+    expect(appJs).to.match(/LOBBY_DESK_PREVIEW_TILES/);
+  });
 });

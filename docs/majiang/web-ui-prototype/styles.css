@@ -198,18 +198,63 @@ body {
   .lobby-main {
     grid-template-columns: 1fr;
   }
+  .lobby-desk-hero {
+    min-height: 180px;
+  }
 }
 
+/* 对照 lobby-hifi：左弱预览毡桌 = 水印 + 底部装饰牌，无说明文案 */
 .lobby-desk-hero {
-  min-height: 220px;
+  position: relative;
+  min-height: 260px;
   border-radius: 28px;
   background:
     radial-gradient(ellipse at 50% 40%, #1a9a8e 0%, #0c6a64 45%, #064843 100%);
   box-shadow:
     0 0 0 12px #8a5528,
     0 0 0 18px #3d2412,
-    0 28px 48px rgba(0, 0, 0, 0.45);
+    0 28px 48px rgba(0, 0, 0, 0.45),
+    inset 0 0 60px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
   pointer-events: none;
+}
+
+.lobby-desk-hero::before {
+  content: "广东推倒胡";
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  font-family: "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
+  letter-spacing: 0.35em;
+  color: rgba(255, 255, 255, 0.12);
+  font-size: 1.05rem;
+  white-space: nowrap;
+}
+
+.lobby-desk-tiles {
+  position: absolute;
+  left: 50%;
+  bottom: 16%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+}
+
+.lobby-desk-tiles .tile-mini {
+  width: 36px;
+  min-width: 36px;
+  height: 48px;
+  min-height: 48px;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.4));
+}
+
+.lobby-desk-tiles .tile-mini--ghost {
+  box-shadow:
+    0 0 0 2px rgba(120, 220, 160, 0.55),
+    0 0 12px rgba(80, 200, 140, 0.35),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.46),
+    0 6px 10px rgba(0, 0, 0, 0.4);
 }
 
 .lobby-modes {

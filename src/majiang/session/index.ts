@@ -14,6 +14,7 @@ export {
 } from './auto-train';
 export {
   buildTableSnapshotFromGame,
+  buildReplaySeatSummary,
   mapGameStateToPhase,
   BuildTableSnapshotOptions,
   TableSnapshot,
@@ -22,4 +23,7 @@ export {
   TableSeatView,
   TableResultSummary,
   TableResultFanLine,
+  TableReplayEntry,
+  TableReplayMarker,
+  TableReplaySeatSummary,
 } from './table-snapshot';

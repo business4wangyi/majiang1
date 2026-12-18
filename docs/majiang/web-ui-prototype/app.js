@@ -478,7 +478,32 @@ function selectLobbyMode(enableGhost) {
   rerender();
 }
 
+/** 对照 lobby-hifi desk-tiles：弱预览底部装饰牌（只构图，不参与交互） */
+const LOBBY_DESK_PREVIEW_TILES = [
+  { label: "发", ghost: true },
+  { label: "五万" },
+  { label: "六万" },
+  { label: "二筒" },
+  { label: "八条" },
+  { label: "红中" },
+  { label: "白板" },
+];
+
+function ensureLobbyDeskHero() {
+  const root = document.getElementById("lobbyDeskTiles");
+  if (!root || root.dataset.ready === "1") return;
+  root.innerHTML = "";
+  LOBBY_DESK_PREVIEW_TILES.forEach((item) => {
+    const node = document.createElement("span");
+    node.className = item.ghost ? "tile-mini tile-mini--ghost" : "tile-mini";
+    applyTileVisual(node, item.label, { assetClassName: "tile-asset tile-asset--mini" });
+    root.appendChild(node);
+  });
+  root.dataset.ready = "1";
+}
+
 function renderLobby() {
+  ensureLobbyDeskHero();
   const ghostOn = appState.lobby.enableGhost === true;
   const modeGhost = document.getElementById("modeGhost");
   const modePlain = document.getElementById("modePlain");

@@ -61,6 +61,29 @@ export interface TableResultSummary {
   isRobbingKong?: boolean;
 }
 
+/** 复盘关键节点标记（与 Web 原型 replayModal 对齐） */
+export type TableReplayMarker =
+  | 'start'
+  | 'first_response'
+  | 'hu'
+  | 'draw'
+  | 'error'
+  | '';
+
+export interface TableReplaySeatSummary {
+  score: number;
+  handCount: number;
+  latestAction: string;
+}
+
+export interface TableReplayEntry {
+  id: string;
+  ts: string;
+  text: string;
+  marker: TableReplayMarker | string;
+  seatSummary: Record<string, TableReplaySeatSummary>;
+}
+
 export interface TableSnapshot {
   gameId: string;
   phase: TablePhase;
@@ -85,6 +108,8 @@ export interface TableSnapshot {
   discardRiver: Record<'east' | 'south' | 'west' | 'north', string[]>;
   availableActions: TableActionView[];
   resultSummary: TableResultSummary | null;
+  /** 关键节点复盘（Session 权威；UI 只读） */
+  replay: { timeline: TableReplayEntry[] };
   latestEvent: {
     actor: string;
     verb: string;
@@ -112,6 +137,8 @@ export interface BuildTableSnapshotOptions {
     isRobbingKong?: boolean;
     fanLines?: TableResultFanLine[];
   };
+  /** Session 记事时间线；缺省空数组 */
+  replay?: { timeline: TableReplayEntry[] };
 }
 
 function formatScoreDelta(delta: number): string {
@@ -213,6 +240,29 @@ function buildSeats(players: Player[]): TableSeatView[] {
     ),
     latestAction: '等待中',
   }));
+}
+
+/** 复盘节点用的四家摘要（分数/手牌数/最近动作）；不含整副手牌明文 */
+export function buildReplaySeatSummary(
+  game: Game,
+  highlight?: { seatId: string; latestAction: string }
+): Record<string, TableReplaySeatSummary> {
+  const summary: Record<string, TableReplaySeatSummary> = {};
+  game
+    .getAllPlayers()
+    .slice(0, 4)
+    .forEach((player, index) => {
+      const seatId = seatIdAt(index);
+      summary[seatId] = {
+        score: Number.isFinite(player.score) ? player.score : 0,
+        handCount: player.handTiles.length,
+        latestAction:
+          highlight && highlight.seatId === seatId
+            ? highlight.latestAction
+            : '等待',
+      };
+    });
+  return summary;
 }
 
 function buildDiscardRiver(
@@ -388,6 +438,9 @@ export function buildTableSnapshotFromGame(
       options.resultTypeHint,
       options.winPresentation
     ),
+    replay: options.replay
+      ? { timeline: options.replay.timeline.slice() }
+      : { timeline: [] },
     latestEvent: {
       actor: pending ? seatIdAt(pending.fromPlayerId) : '系统',
       verb: lastTile ? '打出' : '等待',

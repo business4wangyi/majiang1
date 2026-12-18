@@ -10,10 +10,15 @@ import { AUTO_PLAY_MODE, setAutoPlayMode } from '../config/runtime-state';
 import { AutoTrainPlayerStat, AutoTrainResult } from './auto-train-result';
 import {
   BuildTableSnapshotOptions,
+  TableReplayEntry,
+  TableReplayMarker,
   TableSnapshot,
+  buildReplaySeatSummary,
   buildTableSnapshotFromGame,
 } from './table-snapshot';
 import { tuidaohuGhostEntry, tuidaohuNoGhostEntry } from '../core/tuidaohu-non-goals';
+
+const REPLAY_SEAT_IDS = ['east', 'south', 'west', 'north'] as const;
 
 export type GameSessionMode = 'auto' | 'api';
 
@@ -109,6 +114,10 @@ export class GameSession {
   readonly fixture?: SessionFixtureId;
   private readonly handler: GameEventHandler;
   private started = false;
+  /** 关键节点复盘（开局/出牌/吃碰杠过/胡/流局）；不记每摸 */
+  private readonly replayTimeline: TableReplayEntry[] = [];
+  private replaySeq = 0;
+  private replayEndedLogged = false;
 
   private constructor(
     game: Game,
@@ -163,6 +172,7 @@ export class GameSession {
     }
     this.handler.startGame();
     this.started = true;
+    this.appendReplay('开局发牌', 'start');
     if (this.fixture === 'peng-ready') {
       this.installPengReadyFixture();
     } else if (this.fixture === 'chi-ready') {
@@ -266,12 +276,14 @@ export class GameSession {
     // nextTurn/currentPlayerDraw 自摸后可能已 ENDED 但未走 markWinnerStats；快照出口幂等补结算
     if (this.game.state === GameState.ENDED) {
       this.handler.settleEndedRound();
+      this.appendReplayEndIfNeeded();
     }
     const defaults: BuildTableSnapshotOptions = {
       gameId: this.gameId,
       ...(this.mode === 'api' ? { selfSeatId: 'east' as const } : {}),
       resultTypeHint: this.handler.getLastWinKind() ?? undefined,
       winPresentation: this.handler.getLastWinPresentation() ?? undefined,
+      replay: { timeline: this.replayTimeline },
     };
     return buildTableSnapshotFromGame(this.game, { ...defaults, ...options });
   }
@@ -300,6 +312,7 @@ export class GameSession {
       throw new SessionActionError('tsumo hu not available');
     }
     this.handler.handlePlayerHu(human, null);
+    this.appendReplay(`${human.name} 自摸胡`, '', this.seatIdOf(human), '自摸胡');
     this.markWinnerStats();
   }
 
@@ -321,6 +334,7 @@ export class GameSession {
     }
     const ok = await this.handler.handleGang(human, null);
     if (!ok) throw new SessionActionError('gang failed');
+    this.appendReplay(`${human.name} 杠`, '', this.seatIdOf(human), '杠');
     if (this.game.pendingAction?.isRobbingKong) {
       await this.autoResolveRobKongIfNoHuman();
       return;
@@ -364,6 +378,12 @@ export class GameSession {
       );
     }
     const discarded = this.handler.currentPlayerDiscard(tileIndex!);
+    this.appendReplay(
+      `${current.name} 打出 ${discarded.toString()}`,
+      '',
+      this.seatIdOf(current),
+      `打出 ${discarded.toString()}`
+    );
     const stop = await this.resolveAfterDiscard(discarded);
     if (stop) return;
     this.handler.nextTurn();
@@ -415,6 +435,7 @@ export class GameSession {
     }
 
     if (enumAction === PlayerAction.PASS) {
+      this.appendReplay(`${human.name} 选择过`, '', this.seatIdOf(human), '过');
       if (pending.isRobbingKong) {
         // 过：补杠落地（commitDespiteRobbers）；抢杠窗关闭
         const declarer = this.game.getAllPlayers().find((p) => p.id === pending.fromPlayerId);
@@ -461,11 +482,18 @@ export class GameSession {
         const ok = await this.handler.handleQiangGang(human, [tile]);
         this.clearResponseWindow();
         if (!ok) throw new SessionActionError('qiang gang hu failed');
+        this.appendReplay(`${human.name} 抢杠胡`, '', this.seatIdOf(human), '抢杠胡');
         this.markWinnerStats();
         return;
       }
       this.handler.handlePlayerHu(human, tile);
       this.clearResponseWindow();
+      this.appendReplay(
+        `${human.name} 胡 ${tile.toString()}`,
+        '',
+        this.seatIdOf(human),
+        `胡 ${tile.toString()}`
+      );
       this.markWinnerStats();
       return;
     }
@@ -474,6 +502,12 @@ export class GameSession {
       const ok = await this.handler.handlePeng(human, tile);
       if (!ok) throw new SessionActionError('peng failed');
       this.clearResponseWindow();
+      this.appendReplay(
+        `${human.name} 碰 ${tile.toString()}`,
+        '',
+        this.seatIdOf(human),
+        `碰 ${tile.toString()}`
+      );
       this.game.setState(GameState.PLAYING);
       return;
     }
@@ -482,6 +516,12 @@ export class GameSession {
       const ok = await this.handler.handleGang(human, tile);
       if (!ok) throw new SessionActionError('gang failed');
       this.clearResponseWindow();
+      this.appendReplay(
+        `${human.name} 杠 ${tile.toString()}`,
+        '',
+        this.seatIdOf(human),
+        `杠 ${tile.toString()}`
+      );
       this.game.setState(GameState.PLAYING);
       return;
     }
@@ -490,6 +530,12 @@ export class GameSession {
       const ok = await this.handler.handleChi(human, tile, chiCombinationIndex);
       if (!ok) throw new SessionActionError('chi failed');
       this.clearResponseWindow();
+      this.appendReplay(
+        `${human.name} 吃 ${tile.toString()}`,
+        '',
+        this.seatIdOf(human),
+        `吃 ${tile.toString()}`
+      );
       this.game.setState(GameState.PLAYING);
       return;
     }
@@ -580,6 +626,12 @@ export class GameSession {
           if (!tile) {
             throw new Error('GameSession: AI discard produced no tile');
           }
+          this.appendReplay(
+            `${current.name} 打出 ${tile.toString()}`,
+            '',
+            this.seatIdOf(current),
+            `打出 ${tile.toString()}`
+          );
           const stop = await this.resolveAfterDiscard(tile);
           if (stop) return;
         }
@@ -641,6 +693,12 @@ export class GameSession {
       .filter((p) => p.id !== discarder.id && p.type === PlayerType.AI && RuleEngine.canHu(p, tile, {}, { ghost: this.game.ghostTile }));
     if (ais.length === 0) return false;
     this.handler.handlePlayerHu(ais[0], tile);
+    this.appendReplay(
+      `${ais[0].name} 胡 ${tile.toString()}`,
+      '',
+      this.seatIdOf(ais[0]),
+      `胡 ${tile.toString()}`
+    );
     return this.getState() !== GameState.PLAYING;
   }
 
@@ -655,6 +713,12 @@ export class GameSession {
       allowedActions: actions,
       waitingPlayers: humanIndex >= 0 ? [humanIndex] : [],
     });
+    this.appendReplay(
+      `${discarder.name} 打出 ${tile.toString()}，触发响应窗口`,
+      'first_response',
+      this.seatIdOf(discarder),
+      `打出 ${tile.toString()}`
+    );
   }
 
   /**
@@ -1008,6 +1072,45 @@ export class GameSession {
   private markWinnerStats(): void {
     // 与 CLI handleGameEnd 共用结算：改 score / lastRoundDelta / 胜负统计
     this.handler.settleEndedRound();
+    this.appendReplayEndIfNeeded();
+  }
+
+  private seatIdOf(player: Player): (typeof REPLAY_SEAT_IDS)[number] {
+    const idx = this.game.getAllPlayers().findIndex((p) => p.id === player.id);
+    return REPLAY_SEAT_IDS[((idx % 4) + 4) % 4];
+  }
+
+  private appendReplay(
+    text: string,
+    marker: TableReplayMarker | string = '',
+    actorSeatId?: string,
+    actorLatestAction?: string
+  ): void {
+    const highlight =
+      actorSeatId && actorLatestAction
+        ? { seatId: actorSeatId, latestAction: actorLatestAction }
+        : undefined;
+    this.replayTimeline.push({
+      id: `r-${++this.replaySeq}`,
+      ts: new Date().toISOString().slice(11, 19),
+      text,
+      marker,
+      seatSummary: buildReplaySeatSummary(this.game, highlight),
+    });
+  }
+
+  /** 终局只记一次：有赢家 → hu；否则 draw */
+  private appendReplayEndIfNeeded(): void {
+    if (this.replayEndedLogged || this.game.state !== GameState.ENDED) return;
+    this.replayEndedLogged = true;
+    const winner = this.game
+      .getAllPlayers()
+      .find((p) => p.winCount > 0 || p.state === PlayerState.WON);
+    if (winner) {
+      this.appendReplay(`${winner.name} 胡牌结算`, 'hu', this.seatIdOf(winner), '胡牌');
+    } else {
+      this.appendReplay('流局', 'draw');
+    }
   }
 
   /**

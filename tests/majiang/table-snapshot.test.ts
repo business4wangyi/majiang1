@@ -65,8 +65,10 @@ describe('TableSnapshot (CAP-ENG-SNAP / MJ-ACC-SNAP-01)', function () {
       'selfHand',
       'discardRiver',
       'availableActions',
-      'resultSummary'
+      'resultSummary',
+      'replay'
     );
+    expect(snap0.replay).to.deep.equal({ timeline: [] });
     expect(snap0.seats).to.have.lengthOf(4);
     expect(snap0.discardRiver).to.include.keys('east', 'south', 'west', 'north');
 
