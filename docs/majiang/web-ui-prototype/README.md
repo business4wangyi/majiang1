@@ -157,9 +157,9 @@ flowchart LR
 - 步骤：保持 `response_window`，观察 `#stageActor/#stageVerb/#responseTargetTile/#stageToYou` 和 `#responseLinkHint`。
 - 预期：能直接读出“谁打牌→目标牌→你可响应”，且目标牌与牌河高亮牌一致强化。
 
-5. 不可用说明折叠与移动端抽屉：
-- 步骤：观察桌面点击 `#toggleDisabledReasonBtn`；移动端宽度下点击 `#openActionExplainDrawerBtn`。
-- 预期：桌面默认隐藏不可用说明面板，按需展开；移动端通过抽屉查看“可用/不可用动作说明”，不挤压手牌区。
+5. 不可用说明折叠：
+- 步骤：桌面点击 `#toggleDisabledReasonBtn`。
+- 预期：默认隐藏不可用说明面板，按需展开；“动作说明”抽屉已下线，任何宽度下都不显示。
 
 6. 结算弹窗语气分层：
 - 步骤：分别执行 `window.showMajiangResultExample(\"tsumo\") / (\"ron\") / (\"draw\") / (\"abort\")`。

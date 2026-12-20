@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart TD
-  A[运行 npm run majiang:web:acceptance] --> B[启动 Chrome + 本地服务器]
+  A[运行 npm run majiang:web:acceptance:evidence] --> B[启动 Chrome + 本地服务器]
   B --> C[执行功能检查（10/11 通过，drawerEscFocusBack 待修复）]
   C --> D[生成桌面截图 1280x900/1440x900]
   C --> E[生成移动端截图 375x812/390x844/414x896/768x1024]
@@ -53,7 +53,7 @@ flowchart TD
 ```
 
 ## 关键决策（勿推翻）
-- **验收入口**：必须使用 `npm run majiang:web:acceptance` 而非直接打开原型
+- **验收入口**：必须使用 `npm run majiang:web:acceptance` 而非直接打开原型；需要截图/录屏证据时用 `npm run majiang:web:acceptance:evidence`（默认命令只跑功能检查）
 - **证据有效性**：截图必须含有响应窗口激活状态（`is-response-window` class 存在）
 - **移动端优先级**：390×844 是当前 P1 关注的 viewport，已优先生成
 - **录屏格式**：采用 WebM 以保证在无 FFmpeg 环境下可直接使用
@@ -66,7 +66,7 @@ flowchart TD
 
 ## 建议下一会话动作
 1. **验证运行**：执行 `npm run majiang:web:acceptance` 确保功能检查通过
-2. **证据检查**：打开 `final-evidence/` 目录检查所有截图清晰度
+2. **证据检查**：执行 `npm run majiang:web:acceptance:evidence` 后打开 `final-evidence/` 目录检查所有截图清晰度
 3. **焦点问题修复**：继续验证 `drawerEscFocusBack` 检查失败原因（可能与抽屉按钮焦点恢复逻辑有关）
 4. **竞品复审**：使用生成的截图与 `competitor-assets/` 进行对照分析
 5. **自动化集成**：考虑将验收纳入 GitHub Actions 工作流（可选）

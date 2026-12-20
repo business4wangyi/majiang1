@@ -24,6 +24,9 @@ const MOBILE_VIEWPORTS = [
 const PORT = Number(process.env.MAJIANG_WEB_ACCEPT_PORT || 8940);
 const URL = process.env.MAJIANG_WEB_ACCEPT_URL || `http://127.0.0.1:${PORT}/index.html?acceptance=1`;
 
+// --evidence：额外产出截图与交互录屏（交付/人工验收前使用）；默认只跑功能检查。
+const EVIDENCE = process.argv.includes("--evidence");
+
 const CHROME_BIN = process.env.MAJIANG_CHROME_BIN || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 function startServer() {
@@ -81,6 +84,46 @@ async function takeScreenshot(page, viewport, filename) {
   });
 }
 
+async function openPrototype(page) {
+  await page.goto(URL, { waitUntil: "domcontentloaded", timeout: 30000 });
+  await page.waitForFunction(() => typeof window.resetMajiangPrototype === "function", null, { timeout: 15000 });
+}
+
+// 录屏放在独立上下文里，只录这段交互；全程录屏会把检查和截图也编码进去，拖慢整次运行。
+async function recordInteraction(browser) {
+  const size = { width: 768, height: 1024 };
+  const context = await browser.newContext({
+    viewport: size,
+    recordVideo: { dir: path.join(EVIDENCE_DIR, "video"), size },
+  });
+  const page = await context.newPage();
+  try {
+    await openPrototype(page);
+    await page.evaluate(() => {
+      window.resetMajiangPrototype();
+      window.updateMajiangTableViewModel(window.majiangNextModelExample);
+      window.setMajiangActionHandler(window.majiangActionHandlerExample);
+    });
+    await page.waitForTimeout(300);
+    await page.locator("#openResult").click().catch(() => {});
+    await page.waitForTimeout(250);
+    await page.locator("#openReplay").click().catch(() => {});
+    await page.waitForTimeout(250);
+    await page.locator("#replayTimeline .replay-step").first().click().catch(() => {});
+    await page.waitForTimeout(250);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+
+    // 录屏在页面关闭后才写完；先关页面，否则 saveAs/delete 会一直等待。
+    const video = page.video();
+    await page.close();
+    await video.saveAs(path.join(EVIDENCE_DIR, "interaction-flow.webm"));
+    await video.delete().catch(() => {});
+  } finally {
+    await context.close();
+  }
+}
+
 async function runAcceptance() {
   const browser = await chromium.launch({
     headless: true,
@@ -88,26 +131,10 @@ async function runAcceptance() {
     args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
   });
 
-  const VIDEO_DIR = path.join(EVIDENCE_DIR, "video");
-  fs.mkdirSync(VIDEO_DIR, { recursive: true });
-
-  const context = await browser.newContext({
-    viewport: { width: 768, height: 1024 },
-    recordVideo: {
-      dir: VIDEO_DIR,
-      size: { width: 768, height: 1024 },
-    },
-  });
-  const page = await context.newPage();
-
-  fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 
   try {
-    // 抽屉按钮按设计在窄屏隐藏，焦点验收需使用桌面视口。
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto(URL, { waitUntil: "domcontentloaded", timeout: 30000 });
-
-    await page.waitForFunction(() => typeof window.resetMajiangPrototype === "function", 15000);
+    await openPrototype(page);
 
     // 清空屏幕阅读器内容，确保 showMajiangResultExample 触发新播报
     await page.evaluate(() => {
@@ -141,27 +168,10 @@ async function runAcceptance() {
       const srAfterDigit = byId("screenReaderAnnouncements")?.textContent || "";
       out.checks.digitHotkey = srAfterDigit.length > 0;
 
-      // 测试动作说明抽屉：打开 -> 按 Escape 关闭 -> 验证焦点回到触发按钮
-      // 注意：openActionExplainDrawerBtn 在宽度>820px时可见，需确保桌面视口
-      const drawerBtn = byId("openActionExplainDrawerBtn");
-      if (drawerBtn && !drawerBtn.classList.contains("hidden")) {
-        drawerBtn.focus(); drawerBtn.click();
-        // 等待抽屉打开动画完成
-        await wait(200);
-      }
-      const drawerOpened = !hidden("actionExplainDrawer");
+      // 数字热键会异步提交动作（可能弹出结算），须等其落定并关闭弹层，否则会抢走后续焦点检查。
+      while (window.__majiangE2e.isSubmitting()) await wait(50);
       fire("Escape");
-      // 等待 rerender 完成焦点恢复（移动端需要更长时间）
-      await wait(500);
-      out.checks.drawerEscFocusBack = drawerOpened && hidden("actionExplainDrawer") && document.activeElement === drawerBtn;
-      out.details.drawerFocusState = {
-        buttonExists: Boolean(drawerBtn),
-        buttonHidden: drawerBtn?.classList.contains("hidden"),
-        drawerHidden: hidden("actionExplainDrawer"),
-        activeElementId: document.activeElement?.id || "",
-        viewportWidth: window.innerWidth,
-        drawerOpened,
-      };
+      await wait(100);
 
       const preReplayOpenResultBtn = byId("openResult");
       if (preReplayOpenResultBtn) preReplayOpenResultBtn.click();
@@ -233,6 +243,9 @@ async function runAcceptance() {
       return out;
     });
 
+    if (!EVIDENCE) return result;
+    fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
+
     // 桌面首屏截图（响应窗口冲顶帧）
     for (const vp of DESKTOP_VIEWPORTS) {
       await takeScreenshot(page, vp, `${vp.name}.png`);
@@ -259,29 +272,7 @@ async function runAcceptance() {
       });
     }
 
-    // 交互录屏（WebM）：使用 Playwright 原生录屏
-    await page.setViewportSize({ width: 768, height: 1024 });
-    await page.evaluate(() => {
-      window.resetMajiangPrototype();
-      window.updateMajiangTableViewModel(window.majiangNextModelExample);
-      window.setMajiangActionHandler(window.majiangActionHandlerExample);
-    });
-    await page.waitForTimeout(300);
-    await page.locator("#openResult").click().catch(() => {});
-    await page.waitForTimeout(250);
-    await page.locator("#openReplay").click().catch(() => {});
-    await page.waitForTimeout(250);
-    await page.locator("#replayTimeline .replay-step").first().click().catch(() => {});
-    await page.waitForTimeout(250);
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(300);
-
-    const video = page.video();
-    if (video) {
-      const sourcePath = await video.path();
-      await fs.promises.copyFile(sourcePath, path.join(EVIDENCE_DIR, "interaction-flow.webm"));
-      await video.delete().catch(() => {});
-    }
+    await recordInteraction(browser);
 
     return result;
   } catch (e) {

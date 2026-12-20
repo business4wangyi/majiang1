@@ -14,6 +14,7 @@
     "test:gate": "bash scripts/test/verify_test_gate.sh",
     "test:manual-scope": "bash scripts/test/check_manual_test_scope.sh",
     "majiang:web:acceptance": "node scripts/test/majiang-webui-acceptance.js",
+    "majiang:web:acceptance:evidence": "node scripts/test/majiang-webui-acceptance.js --evidence",
     "majiang:web:e2e": "MAJIANG_E2E_SUITE=smoke node scripts/test/majiang-web-e2e.js",
     "majiang:web:e2e:full": "MAJIANG_E2E_SUITE=full node scripts/test/majiang-web-e2e.js",
     "majiang:web:visual": "node scripts/test/majiang-web-visual.js",
