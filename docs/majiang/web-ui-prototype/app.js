@@ -795,9 +795,13 @@ function renderFeedback(model) {
     return;
   }
   if (model.submitting) {
+    // 出牌后其他玩家会依次吃碰杠并续走，等待期间给出明确说明，避免误以为卡死
+    const copy = appState.selectedActionId === "discard"
+      ? "已打出，其他玩家响应中…"
+      : UiCopy.busyState("提交操作");
     feedback.classList.add("interaction-feedback--submitting");
-    text.textContent = UiCopy.busyState("提交操作");
-    announceForScreenReader(UiCopy.busyState("提交操作"));
+    text.textContent = copy;
+    announceForScreenReader(copy);
     return;
   }
   if (appState.inlineError) {

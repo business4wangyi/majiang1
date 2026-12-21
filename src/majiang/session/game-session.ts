@@ -219,6 +219,18 @@ export class GameSession {
    * 出牌后 AI 续走直至轮到人类、响应窗或终局（禁止假 waiting_ai 死等）。
    */
   async applyAction(action: SessionActionInput): Promise<TableSnapshot> {
+    // api 模式创建时全局开关为 false；人类出牌后的 AI 吃碰杠响应不经过 advanceAi，须在此统一切到快速档
+    // ponytail: 全局开关临时切换，同进程多会话并发时会互相影响；上限是单人 API 对局，升级路径是把延迟档位挂到会话实例
+    const prevAuto = AUTO_PLAY_MODE;
+    setAutoPlayMode(true);
+    try {
+      return await this.applyActionInner(action);
+    } finally {
+      setAutoPlayMode(prevAuto);
+    }
+  }
+
+  private async applyActionInner(action: SessionActionInput): Promise<TableSnapshot> {
     if (this.mode !== 'api') {
       throw new Error('GameSession.applyAction only supported in api mode');
     }

@@ -6,7 +6,7 @@ import { PlayerType } from '../../src/majiang/core/player';
 import { GameSession } from '../../src/majiang/session/game-session';
 import { createMajiangApiApp } from '../../src/majiang/ui/api-server';
 import * as input from '../../src/majiang/ui/input';
-import { setAutoPlayMode } from '../../src/majiang/config/runtime-state';
+import { AUTO_PLAY_MODE, setAutoPlayMode } from '../../src/majiang/config/runtime-state';
 
 async function requestJson(
   baseUrl: string,
@@ -38,6 +38,24 @@ describe('CAP-API-GAME / MJ-ACC-API-01', function () {
   afterEach(() => {
     consoleLogStub.restore();
     askQuestionStub.restore();
+  });
+
+  it('api 出牌：人类出牌触发的 AI 响应走快速档，动作结束后还原全局开关', async () => {
+    const session = GameSession.create({ mode: 'api', gameId: 'test-api-fast' });
+    session.start();
+    // 人类出牌后的 AI 吃碰杠响应发生在 checkOtherPlayersResponse 中；此刻开关必须为 true，否则 AI 会白等 800~2000ms
+    const seen: boolean[] = [];
+    const stub = sinon
+      .stub((session as any).handler, 'checkOtherPlayersResponse')
+      .callsFake(async () => {
+        seen.push(AUTO_PLAY_MODE);
+        return false;
+      });
+    await session.applyAction({ id: 'discard', tileIndex: 0 });
+    stub.restore();
+    expect(seen).to.not.be.empty;
+    expect(seen.every(Boolean)).to.equal(true);
+    expect(AUTO_PLAY_MODE).to.equal(false);
   });
 
   it('api Session：开局后 discard 改变服务端状态，非法动作不脏写', async () => {
