@@ -434,7 +434,8 @@ export class WinConditions {
       isRobbingKong?: boolean
     } = {},
     extraOptions: {
-      flowers?: Tile[]
+      flowers?: Tile[];
+      ghost?: GhostIdentity | null;
     } = {}
   ): {
     huType: HuType,

@@ -3,6 +3,10 @@ import { Tile, TileType, FengValue, JianValue } from '../../src/majiang/core/til
 import { computeGhostFromIndicator } from '../../src/majiang/core/ghost';
 import { Game } from '../../src/majiang/core/game';
 import { Player, PlayerType } from '../../src/majiang/core/player';
+import { TileManager } from '../../src/majiang/core/tile-manager';
+import { GameEventHandler } from '../../src/majiang/ui/game-event-handler';
+import { WinConditions } from '../../src/majiang/core/win-conditions/win-conditions-main';
+import { HuType } from '../../src/majiang/core/rule-types';
 
 function tile(type: TileType, value: number, id = 0): Tile {
   return new Tile(type, value, id);
@@ -90,5 +94,54 @@ describe('Game enableGhost 翻鬼合同', () => {
     expect(game.enableGhost).to.equal(true);
     expect(game.ghostIndicator).to.equal(null);
     expect(game.ghostTile).to.equal(null);
+  });
+
+  it('带鬼牌自摸胡牌结算时，番型明细不得显示未胡牌', () => {
+    const game = makeGame(true);
+    // 8条为鬼牌（与用户截图一致：无鬼无法胡，有鬼可平胡）
+    game.ghostTile = { type: TileType.TIAO, value: 8 };
+    const winner = game.getAllPlayers()[0];
+    let id = 1;
+    winner.handTiles = [
+      tile(TileType.TIAO, 2, id++),
+      tile(TileType.TIAO, 2, id++),
+      tile(TileType.TIAO, 2, id++),
+      tile(TileType.TIAO, 8, id++), // 鬼1
+      tile(TileType.TIAO, 8, id++), // 鬼2
+      tile(TileType.TIAO, 9, id++),
+      tile(TileType.TONG, 3, id++),
+      tile(TileType.TONG, 4, id++),
+      tile(TileType.TONG, 5, id++),
+      tile(TileType.TONG, 6, id++),
+      tile(TileType.TONG, 8, id++),
+    ];
+    winner.revealedSets = [
+      {
+        type: 'GANG' as any,
+        tiles: [
+          tile(TileType.TIAO, 3, id++),
+          tile(TileType.TIAO, 3, id++),
+          tile(TileType.TIAO, 3, id++),
+          tile(TileType.TIAO, 3, id++),
+        ],
+      },
+    ];
+
+    const scoreDetail = WinConditions.calculateScore(
+      winner,
+      { isDrawn: true },
+      { ghost: game.ghostTile }
+    );
+    expect(scoreDetail.huType).to.not.equal(HuType.NOT_HU);
+    expect(scoreDetail.description).to.not.equal('未胡牌');
+    expect(scoreDetail.score).to.be.greaterThan(0);
+
+    const handler = new GameEventHandler(game, TileManager.getInstance());
+    handler.handlePlayerHu(winner, null, { isDrawn: true });
+    handler.settleEndedRound();
+    const summary = handler.getLastWinPresentation();
+    expect(summary).to.not.equal(null);
+    expect(summary!.fanLines.map((l) => l.name)).to.not.include('未胡牌');
+    expect(summary!.fanLines.some((l) => l.name === '自摸')).to.equal(true);
   });
 });

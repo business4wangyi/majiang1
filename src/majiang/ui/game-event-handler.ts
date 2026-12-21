@@ -6,7 +6,7 @@ import { debugLog, errorLog, infoLog } from '../tools/logger';
 import { Tile, TileType } from '../core/tile';
 import { TileManager } from '../core/tile-manager';
 import { WinConditions } from '../core/win-conditions/win-conditions-main';
-import { GangType, PlayerAction } from '../core/rule-types';
+import { GangType, HuType, PlayerAction } from '../core/rule-types';
 import { RuleEngine } from '../core/rule-engine';
 import { AIPlayer } from '../strategy/agents/ai-player';
 import { DEBUG_MODE, AUTO_PLAY_MODE } from '../config/runtime-state';
@@ -1544,32 +1544,38 @@ export class GameEventHandler {
 
       let winnerScore = 0;
       if (huType !== null && huType !== undefined) {
-        const winScoreDetail = WinConditions.calculateScore(winningPlayer, {
-          isDrawn: isSelfDrawn,
-          isRobbingKong: this.lastWinIsRobbingKong,
-        });
+        const winScoreDetail = WinConditions.calculateScore(
+          winningPlayer,
+          {
+            isDrawn: isSelfDrawn,
+            isRobbingKong: this.lastWinIsRobbingKong,
+          },
+          { ghost: this.game.ghostTile }
+        );
         winnerScore = winScoreDetail.score;
         if (!(winnerScore > 0) && this.lastWinScore > 0) {
           winnerScore = this.lastWinScore;
         }
         // 权威番型行：番名（鸡胡/碰碰胡…）+ 倍率；自摸展示 ×3（三家各付），不叠进单位分
-        const fanLines: Array<{ name: string; mul: string }> = [];
-        if (winScoreDetail.description) {
-          fanLines.push({
-            name: winScoreDetail.description,
-            mul: `×${winScoreDetail.scoreDetails.baseScore}`,
-          });
-        }
-        for (const add of winScoreDetail.scoreDetails.additionalScores || []) {
-          if (add.name === '自摸') {
-            fanLines.push({ name: '自摸', mul: '×3' });
-            continue;
+        if (winScoreDetail.huType !== HuType.NOT_HU) {
+          const fanLines: Array<{ name: string; mul: string }> = [];
+          if (winScoreDetail.description) {
+            fanLines.push({
+              name: winScoreDetail.description,
+              mul: `×${winScoreDetail.scoreDetails.baseScore}`,
+            });
           }
-          if (!(add.score > 0)) continue;
-          fanLines.push({ name: add.name, mul: `×${add.score}` });
-        }
-        if (fanLines.length > 0) {
-          this.lastWinFanLines = fanLines;
+          for (const add of winScoreDetail.scoreDetails.additionalScores || []) {
+            if (add.name === '自摸') {
+              fanLines.push({ name: '自摸', mul: '×3' });
+              continue;
+            }
+            if (!(add.score > 0)) continue;
+            fanLines.push({ name: add.name, mul: `×${add.score}` });
+          }
+          if (fanLines.length > 0) {
+            this.lastWinFanLines = fanLines;
+          }
         }
         debugLog(`[调试] 结算分数: ${winnerScore} (detail=${JSON.stringify(winScoreDetail)})`);
 
