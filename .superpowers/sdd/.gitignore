@@ -1,1 +1,6 @@
-*
+# SDD 过程产物须入库（见 91-superpowers-artifacts）；此处只拦截运行时 / 敏感态
+*.pid
+*.log
+.last-token
+.last-port
+**/state/
