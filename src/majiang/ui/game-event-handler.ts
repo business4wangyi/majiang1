@@ -8,6 +8,7 @@ import { TileManager } from '../core/tile-manager';
 import { WinConditions } from '../core/win-conditions/win-conditions-main';
 import { GangType, HuType, PlayerAction } from '../core/rule-types';
 import { RuleEngine } from '../core/rule-engine';
+import { GhostIdentity } from '../core/ghost';
 import { AIPlayer } from '../strategy/agents/ai-player';
 import { DEBUG_MODE, AUTO_PLAY_MODE } from '../config/runtime-state';
 import { AUTO_PLAY_ROUNDS } from '../config/config';
@@ -53,6 +54,11 @@ export class GameEventHandler {
       }
     }
     return out;
+  }
+
+  /** 本局鬼身份；无鬼局为 null。窄 API，不暴露整局 Game */
+  public getGhostTile(): GhostIdentity | null {
+    return this.game.ghostTile;
   }
 
   /**

@@ -707,6 +707,7 @@ export class GameSession {
         visibleDiscards: this.game
           .getAllPlayers()
           .flatMap((p) => p.discardedTiles || []),
+        ghost: this.game.ghostTile,
       });
       if (tileIndex < 0) return false;
       await this.applyHumanDiscard(tileIndex);

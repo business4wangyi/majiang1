@@ -1,6 +1,7 @@
 import { Tile, TileType } from '../../core/tile';
 import {
   DiscardRankContext,
+  chooseDiscardIndexRespectingGhost,
   scoreDiscardCandidates
 } from './discard-ranker';
 
@@ -99,5 +100,6 @@ export function pickDiscardIndexByEv(
   legacyValueAt?: (index: number, tile: Tile) => number
 ): number {
   if (ctx.handTiles.length === 0) return -1;
-  return scoreDiscardByEv(ctx, legacyValueAt)[0].index;
+  const ordered = scoreDiscardByEv(ctx, legacyValueAt).map((s) => s.index);
+  return chooseDiscardIndexRespectingGhost(ctx, ordered);
 }

@@ -2,11 +2,14 @@ import { Player, PlayerType } from '../../core/player';
 import { Tile, TileType } from '../../core/tile';
 import { TileSet } from '../../core/rule-types';
 import { RuleEngine } from '../../core/rule-engine';
+import { GhostIdentity, isGhostTile } from '../../core/ghost';
 
 export interface DiscardRankContext {
   handTiles: Tile[];
   revealedSets: TileSet[];
   visibleDiscards?: Tile[];
+  /** 本局鬼；有值时优先留鬼，并用认鬼听牌结果挑选弃牌 */
+  ghost?: GhostIdentity | null;
 }
 
 export interface DiscardCandidateScore {
@@ -98,10 +101,41 @@ export function scoreDiscardCandidates(
   return scores;
 }
 
+function discardKeepsTing(
+  ctx: DiscardRankContext,
+  dropIndex: number,
+  ghost: GhostIdentity
+): boolean {
+  const probe = cloneProbe(ctx.handTiles, ctx.revealedSets, dropIndex);
+  return RuleEngine.isTing(probe, ghost);
+}
+
+/**
+ * 在已按策略排好的候选里落实鬼牌规则：
+ * 有非鬼时不打鬼；鬼局里优先选打出后仍听的张。
+ */
+export function chooseDiscardIndexRespectingGhost(
+  ctx: DiscardRankContext,
+  orderedBestFirst: number[]
+): number {
+  if (orderedBestFirst.length === 0) return -1;
+  const ghost = ctx.ghost ?? null;
+  if (!ghost) return orderedBestFirst[0];
+
+  const nonGhost = orderedBestFirst.filter((index) => {
+    const tile = ctx.handTiles[index];
+    return Boolean(tile) && !isGhostTile(tile, ghost);
+  });
+  const pool = nonGhost.length > 0 ? nonGhost : orderedBestFirst;
+  const ting = pool.filter((index) => discardKeepsTing(ctx, index, ghost));
+  return (ting.length > 0 ? ting : pool)[0];
+}
+
 export function pickDiscardIndex(
   ctx: DiscardRankContext,
   legacyValueAt?: (index: number, tile: Tile) => number
 ): number {
   if (ctx.handTiles.length === 0) return -1;
-  return scoreDiscardCandidates(ctx, legacyValueAt)[0].index;
+  const ordered = scoreDiscardCandidates(ctx, legacyValueAt).map((s) => s.index);
+  return chooseDiscardIndexRespectingGhost(ctx, ordered);
 }

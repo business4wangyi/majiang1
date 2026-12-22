@@ -1,6 +1,7 @@
 export {
   scoreDiscardCandidates,
   pickDiscardIndex,
+  chooseDiscardIndexRespectingGhost,
   DiscardRankContext,
   DiscardCandidateScore
 } from './discard-ranker';

@@ -4,8 +4,9 @@ import { Tile, TileType } from '../../core/tile';
 import { GameEventHandler } from '../../ui/game-event-handler';
 import { AUTO_PLAY_MODE } from '../../config/runtime-state';
 import { WinConditions } from '../../core/win-conditions/win-conditions-main';
-import { pickDiscardIndex } from '../heuristics/discard-ranker';
+import { chooseDiscardIndexRespectingGhost, pickDiscardIndex } from '../heuristics/discard-ranker';
 import { pickDiscardIndexByEv } from '../heuristics/ev-discard-evaluator';
+import { GhostIdentity } from '../../core/ghost';
 
 /** 弃牌策略：legacy=旧权重（默认）；p1=向听排序；p2=期望值（试用，需显式打开） */
 export type DiscardStrategy = 'p1' | 'p2' | 'legacy';
@@ -23,9 +24,14 @@ export class AIPlayer extends Player {
 
   private visibleDiscards: Tile[] = [];
   private discardStrategy: DiscardStrategy = 'legacy';
+  private ghostTile: GhostIdentity | null = null;
 
   public setVisibleDiscards(tiles: Tile[]): void {
     this.visibleDiscards = tiles.map(t => t.clone());
+  }
+
+  public setGhostTile(ghost: GhostIdentity | null): void {
+    this.ghostTile = ghost;
   }
 
   public setDiscardStrategy(strategy: DiscardStrategy): void {
@@ -159,6 +165,7 @@ export class AIPlayer extends Player {
     const canHuResult = WinConditions.canHu(this);
     debugLog(`[AI日志] canHu判定: ${canHuResult.canHu}, 描述: ${canHuResult.description}`);
     await AIPlayer.pauseForThinking();
+    this.setGhostTile(gameEventHandler.getGhostTile());
     this.setVisibleDiscards(gameEventHandler.collectVisibleDiscards());
     try {
       // 埋点：AI出牌决策
@@ -169,8 +176,7 @@ export class AIPlayer extends Player {
         debugLog(`AI玩家 ${this.name} 返回的索引 ${discardIndex} 无效`);
         debugLog(`AI玩家 ${this.name} 无法决定要打出哪张牌，随机选择`);
 
-        // 随机选择一张牌出牌
-        const randomIndex = Math.floor(Math.random() * this.handTiles.length);
+        const randomIndex = this.pickFallbackDiscardIndex();
 
         // 执行出牌
         const randomDiscard = gameEventHandler.currentPlayerDiscard(randomIndex);
@@ -231,7 +237,7 @@ export class AIPlayer extends Player {
 
       try {
         // 出错时，随机选择一张牌出牌
-        const fallbackIndex = Math.floor(Math.random() * this.handTiles.length);
+        const fallbackIndex = this.pickFallbackDiscardIndex();
         debugLog(`出错后的备用策略: 使用随机索引 ${fallbackIndex} 出牌`);
 
         const fallbackTile = gameEventHandler.currentPlayerDiscard(fallbackIndex);
@@ -265,55 +271,69 @@ export class AIPlayer extends Player {
       // 打印手牌详情用于调试
       debugLog(`AI玩家 ${this.name} 手牌详情: ${this.handTiles.map((t, idx) => `${idx}:${t.toString()}`).join(' ')}`);
 
+      const ctx = {
+        handTiles: this.handTiles,
+        revealedSets: this.revealedSets ?? [],
+        visibleDiscards: this.visibleDiscards,
+        ghost: this.ghostTile
+      };
+
       if (this.discardStrategy === 'legacy') {
         const tileValues = this.getAllTileValues();
         if (tileValues.length > 0) {
-          const idx = tileValues[0].index;
+          const idx = chooseDiscardIndexRespectingGhost(
+            ctx,
+            tileValues.map((tv) => tv.index)
+          );
           if (idx >= 0 && idx < this.handTiles.length) {
             debugLog(`AI legacy选择索引 ${idx}: ${this.handTiles[idx].toString()}`);
             return idx;
           }
         }
-        return this.handTiles.length - 1;
+        return this.pickFallbackDiscardIndex();
       }
 
       if (this.discardStrategy === 'p2') {
         const index = pickDiscardIndexByEv(
-          {
-            handTiles: this.handTiles,
-            revealedSets: this.revealedSets ?? [],
-            visibleDiscards: this.visibleDiscards
-            // tilesLeft：本切片不强制注入；后续可在 EventHandler 设可选 setter
-          },
+          ctx,
           (i, tile) => this.evaluateTileValue(tile, i)
         );
         if (index >= 0 && index < this.handTiles.length) {
           debugLog(`AI P2期望值选择索引 ${index}: ${this.handTiles[index].toString()}`);
           return index;
         }
-        return this.handTiles.length - 1;
+        return this.pickFallbackDiscardIndex();
       }
 
       const index = pickDiscardIndex(
-        {
-          handTiles: this.handTiles,
-          revealedSets: this.revealedSets ?? [],
-          visibleDiscards: this.visibleDiscards
-        },
+        ctx,
         (i, tile) => this.evaluateTileValue(tile, i)
       );
       if (index >= 0 && index < this.handTiles.length) {
         debugLog(`AI P1排序选择索引 ${index}: ${this.handTiles[index].toString()}`);
         return index;
       }
-      return this.handTiles.length - 1;
+      return this.pickFallbackDiscardIndex();
     } catch (error) {
       errorLog(`AI出牌决策发生错误: ${error instanceof Error ? error.message : error}`);
       errorLog(`错误堆栈: ${error instanceof Error ? error.stack : '无堆栈信息'}`);
 
-      // 发生错误时返回最后一张牌的索引（最安全）
-      return this.handTiles.length > 0 ? this.handTiles.length - 1 : -1;
+      return this.pickFallbackDiscardIndex();
     }
+  }
+
+  /** 出错或策略失效时仍尽量不打鬼 */
+  private pickFallbackDiscardIndex(): number {
+    if (this.handTiles.length === 0) return -1;
+    const ordered = this.handTiles.map((_, index) => index);
+    return chooseDiscardIndexRespectingGhost(
+      {
+        handTiles: this.handTiles,
+        revealedSets: this.revealedSets ?? [],
+        ghost: this.ghostTile
+      },
+      ordered
+    );
   }
 
   // 获取所有手牌的价值评分，从低到高排序
