@@ -331,3 +331,58 @@ describe('自动托管 Web 开关贴槽', () => {
     expect(js).to.match(/已听牌/);
   });
 });
+
+describe('响应动作条：圆形印章钮', () => {
+  const protoRoot = path.resolve(__dirname, '../../docs/majiang/web-ui-prototype');
+  const html = fs.readFileSync(path.join(protoRoot, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(protoRoot, 'styles.css'), 'utf8');
+  const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+
+  it('renderSeatActionSignal 不再渲染「可」徽章，信号节点恒隐藏', () => {
+    const fn = js.match(/function renderSeatActionSignal[\s\S]*?\n\}/);
+    expect(fn, '须保留 renderSeatActionSignal').to.exist;
+    expect(fn![0]).to.not.match(/seat-win-badge/);
+    expect(fn![0]).to.match(/classList\.add\(["']hidden["']\)/);
+    expect(js).to.not.match(/getResponseActionLabel/);
+    expect(html).to.not.match(/seat-win-badge/);
+    expect(css).to.not.match(/\.seat-win-badge/);
+  });
+
+  it('五颗响应钮为圆形且按 胡84 > 主72 > 次60 > 过48 分级', () => {
+    const seal = String.raw`\.action-btn\.action-seal:is\(\[data-action-id="hu"\][^)]*\)`;
+    const rule = (suffix: string) => css.match(new RegExp(seal + suffix + String.raw`\s*\{[^}]*\}`))?.[0];
+    expect(rule(''), '须有圆钮基础规则').to.match(/border-radius:\s*50%/);
+    expect(rule(':focus-visible'), '须有焦点规则').to.match(/outline:/);
+    expect(rule(String.raw`:active:not\(\.action-disabled\)`), '按下内阴影须压过主路径与呼吸动画').to.match(
+      /box-shadow:\s*inset[^;]*!important/,
+    );
+    const pass = css.match(/\.action-btn\.action-seal(?:\.action-pass|\[data-action-id=["']pass["']\])[^{]*\{[^}]+\}/);
+    expect(pass, '须有过印章规则').to.exist;
+    expect(pass![0]).to.match(/--seal-d:\s*48px/);
+    expect(pass![0]).to.match(/margin-inline-start:\s*24px/);
+    expect(pass![0]).to.not.match(/var\(--gold-1\)/);
+    expect(css).to.match(/\[data-action-id=["']hu["']\]\.action-main-path[^{]*\{[^}]*--seal-d:\s*84px/);
+    expect(css).to.match(/\.action-main-path:not\(\[data-action-id=["']hu["']\]\)[^{]*\{[^}]*--seal-d:\s*72px/);
+    expect(css).to.match(/@keyframes\s+hu-breathe/);
+    expect(css).to.match(/@keyframes\s+seal-rise/);
+  });
+
+  it('配对手牌上浮 8px 且金边加粗；手机断点过钮不低于 44px', () => {
+    const match = css.match(/\.tile\.tile--response-match\s*\{[^}]+\}/);
+    expect(match, '须有配对手牌规则').to.exist;
+    expect(match![0]).to.match(/translateY\(-8px\)/);
+    expect(match![0]).to.match(/0 0 0 2px/);
+    const mobilePass = css.match(/圆钮 ×0\.8[\s\S]*?\.action-btn\.action-seal\.action-pass[^{]*\{[^}]*--seal-d:\s*(\d+)px/);
+    expect(mobilePass, '手机断点须重设过钮直径').to.exist;
+    expect(Number(mobilePass![1])).to.be.at.least(44);
+  });
+
+  it('多字胡标签（抢杠胡）单行缩字', () => {
+    expect(css).to.match(/\.action-seal--long[^{]*\{[^}]*white-space:\s*nowrap/);
+    expect(js).to.match(/action-seal--long/);
+  });
+
+  it('配对金边选择器特异性须压过牌图层', () => {
+    expect(css).to.include('.hand-tiles .tile.has-tile-atlas.tile--response-match');
+  });
+});

@@ -1,0 +1,542 @@
+# Final review package: all tasks (staged index vs HEAD 6bc014e; nothing committed by repo rule)
+
+ docs/majiang/web-ui-prototype/app.js     |  26 +---
+ docs/majiang/web-ui-prototype/index.html |   2 +-
+ docs/majiang/web-ui-prototype/styles.css | 227 +++++++++++++++++--------------
+ tests/majiang/web-table-v3.test.ts       |  46 +++++++
+ 4 files changed, 176 insertions(+), 125 deletions(-)
+
+diff --git a/docs/majiang/web-ui-prototype/app.js b/docs/majiang/web-ui-prototype/app.js
+index a7463f5..8cba6fa 100644
+--- a/docs/majiang/web-ui-prototype/app.js
++++ b/docs/majiang/web-ui-prototype/app.js
+@@ -251,45 +251,25 @@ function applyTileVisual(container, label, options = {}) {
+     if (asset.getAttribute("data-tile-source") === "png-atlas") {
+       container.classList.add("has-tile-atlas");
+     }
+   }
+   const text = document.createElement("span");
+   text.className = fallback ? "tile-text-fallback" : "tile-text-sr";
+   text.textContent = String(label || "");
+   container.appendChild(text);
+ }
+ 
+-function getResponseActionLabel(model) {
+-  const hint = String((model && model.latestEvent && model.latestEvent.responseHint) || "");
+-  if (hint.includes("可胡")) return "胡";
+-  if (hint.includes("可杠")) return "杠";
+-  if (hint.includes("可碰")) return "碰";
+-  return "可";
+-}
+-
+-function renderSeatActionSignal(node, seat, model) {
++function renderSeatActionSignal(node) {
+   if (!node) return;
+   node.innerHTML = "";
+-  node.classList.remove("is-source-action", "is-self-response", "hidden");
+-  // 角区稀疏：默认不渲染多座位标签墙；仅南位响应窗口保留轻量「可胡」
+-  const isResponse = model.phase === "response_window";
+-  const selfSeatId = model.selfSeatId || "south";
+-  const isSelfOpportunity = isResponse && seat.id === selfSeatId;
+-  if (!isSelfOpportunity) {
+-    node.classList.add("hidden");
+-    return;
+-  }
+-  const badge = document.createElement("span");
+-  badge.className = "seat-win-badge";
+-  badge.textContent = getResponseActionLabel(model) === "胡" ? "可胡" : getResponseActionLabel(model);
+-  node.appendChild(badge);
+-  node.classList.add("is-self-response");
++  node.classList.remove("is-source-action", "is-self-response");
++  node.classList.add("hidden");
+ }
+ 
+ function getPhasePrimaryActionId(model, actionMap) {
+   if (!model) return null;
+   if (model.phase === "player_turn") {
+     const discard = actionMap.get("discard");
+     if (discard && discard.available && appState.selectedTileIndex !== null) return "discard";
+     const confirm = actionMap.get("confirm");
+     if (confirm && confirm.available && appState.selectedTileIndex !== null) return "confirm";
+     const cancel = actionMap.get("cancel");
+diff --git a/docs/majiang/web-ui-prototype/index.html b/docs/majiang/web-ui-prototype/index.html
+index 0c580ec..26ed83e 100644
+--- a/docs/majiang/web-ui-prototype/index.html
++++ b/docs/majiang/web-ui-prototype/index.html
+@@ -235,21 +235,21 @@
+           </article>
+           <article id="seat-south" class="seat seat-south">
+             <div class="seat-header">
+               <div class="seat-profile">
+                 <span class="seat-avatar seat-avatar--south" aria-hidden="true"></span>
+                 <div class="seat-identity"><span class="seat-wind">南位</span><span class="name">你</span></div>
+               </div>
+               <span class="score">112</span>
+             </div>
+             <div class="seat-meta hidden"></div>
+-            <div class="seat-latest-action is-self-response"><span class="seat-win-badge">可胡</span></div>
++            <div class="seat-latest-action hidden"></div>
+             <div class="meld-list"></div>
+           </article>
+           </section>
+ 
+           <aside id="sidePanel" class="side-panel side-panel--collapsed table-aux">
+           <div class="side-panel-head">
+             <span class="side-panel-title">事件与诊断</span>
+             <button id="toggleSidePanelBtn" type="button" class="ghost-inline-btn">展开</button>
+           </div>
+           <p id="sidePanelPeek" class="side-panel-peek">默认收起，避免抢占牌桌主视觉。</p>
+diff --git a/docs/majiang/web-ui-prototype/styles.css b/docs/majiang/web-ui-prototype/styles.css
+index 758d713..6ce7137 100644
+--- a/docs/majiang/web-ui-prototype/styles.css
++++ b/docs/majiang/web-ui-prototype/styles.css
+@@ -2210,37 +2210,20 @@ body {
+   font-size: 13px;
+   font-weight: 800;
+   color: #f6e3ac;
+   min-height: 0;
+ }
+ 
+ .seat-latest-action.hidden {
+   display: none;
+ }
+ 
+-.seat-win-badge {
+-  display: inline-flex;
+-  align-items: center;
+-  justify-content: center;
+-  min-height: 22px;
+-  padding: 0 10px;
+-  border-radius: 999px;
+-  border: 1px solid rgba(255, 214, 131, 0.55);
+-  background: linear-gradient(180deg, rgba(255, 236, 180, 0.22), rgba(40, 28, 12, 0.35));
+-  color: #ffe7a8;
+-  font-size: 13px;
+-  font-weight: 800;
+-  letter-spacing: 0.04em;
+-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+-  box-shadow: 0 0 12px rgba(255, 186, 74, 0.22);
+-}
+-
+ .seat-action-chip {
+   display: none;
+ }
+ 
+ .seat-action-tile {
+   width: 20px;
+   height: 30px;
+   border-radius: 4px;
+   border: 1px solid #ccb998;
+   background: linear-gradient(180deg, #faf4e8, #efe2c8);
+@@ -2858,48 +2841,51 @@ body {
+   outline: 1.5px solid rgba(232, 186, 72, 0.92);
+   outline-offset: 0;
+   filter: none;
+   box-shadow:
+     0 2px 0 0 #2d7352,
+     0 4px 0 0 #1b4f38,
+     0 6px 0 0 #0f3324,
+     0 16px 18px rgba(0, 0, 0, 0.4);
+ }
+ 
+-/* 手牌同名仅弱提示，首眼留给牌河目标牌 */
++/* 响应窗：与目标牌同名的手牌上浮 + 实色金边，一眼看到能碰杠的牌 */
++.hand-tiles .tile.has-tile-atlas.tile--response-match,
+ .tile.tile--response-match {
+-  border-color: rgba(255, 184, 59, 0.42);
++  transform: translateY(-8px);
++  border-color: var(--gold-1);
+   box-shadow:
+-    0 0 0 1px rgba(255, 184, 59, 0.28),
++    0 0 0 2px var(--gold-1),
++    0 0 14px rgba(255, 196, 80, 0.6),
+     inset 0 -12px 14px rgba(160, 140, 100, 0.3),
+     0 1px 0 #d9caa8,
+     0 2px 0 #c9ba95,
+     0 4px 0 #b6a57e,
+     0 6px 0 #9a8964,
+     0 8px 0 #6f6246,
+     0 14px 14px -3px rgba(0, 0, 0, 0.48);
+ }
+ 
+ /* 动作层：印章条（非大圆 pill 工具条） */
+ .action-bar {
+   grid-row: auto;
+   justify-self: center;
+   width: auto;
+   max-width: min(920px, 96%);
+   display: flex;
+   flex-wrap: wrap;
+   justify-content: center;
+   align-items: center;
+   gap: 14px 18px;
+-  padding: 6px 8px 4px;
++  padding: 6px 8px 0;
+   margin-top: -28px;
+-  margin-bottom: 2px;
++  margin-bottom: -12px;
+   position: relative;
+   z-index: 3;
+   background: transparent;
+   border-radius: 16px;
+ }
+ 
+ /* MJ-T3-CENTER-01：印章动作条贴手牌 */
+ .action-seal-bar {
+   display: flex;
+   align-items: flex-end;
+@@ -3073,101 +3059,145 @@ body {
+     inset 0 1px 0 rgba(255, 255, 255, 0.08),
+     0 6px 12px rgba(0, 0, 0, 0.35);
+   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+ }
+ 
+ /* 去掉印章上的网页高光条，避免镀金网页钮感 */
+ .action-btn.action-seal::after {
+   content: none;
+ }
+ 
+-.action-btn.action-seal[data-action-id="peng"],
+-.action-btn.action-seal[data-action-id="gang"],
+-.action-btn.action-seal.action-secondary-choice {
+-  --seal-h: 44px;
+-  --seal-min-w: 72px;
+-  min-height: 44px;
+-  min-width: 72px;
+-  font-size: 16px;
++/* 响应印章：圆形分级 胡84 > 碰杠吃主路径72 > 次要60 > 过48；确认/取消不吃这套 */
++.action-btn.action-seal:is([data-action-id="hu"], [data-action-id="peng"], [data-action-id="gang"], [data-action-id="chi"], [data-action-id="pass"]) {
++  --seal-d: 60px;
++  width: var(--seal-d);
++  height: var(--seal-d);
++  min-width: var(--seal-d);
++  min-height: var(--seal-d);
++  max-width: none;
++  padding: 0;
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  border-radius: 50%;
++  font-size: 24px;
++  font-weight: 900;
++  letter-spacing: 0;
++  color: #fbf3dc;
++  background: radial-gradient(circle at 50% 35%, #2f6b52 0%, #1a4434 58%, #0e2a20 100%);
++  border: 1.5px solid rgba(244, 214, 138, 0.6);
++  box-shadow:
++    inset 0 1px 0 rgba(255, 255, 255, 0.12),
++    0 6px 12px rgba(0, 0, 0, 0.4);
++  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
++  transition: transform 120ms ease-out, filter 120ms ease-out;
++  animation: seal-rise 150ms ease-out;
+ }
+ 
+-/* 「过」小号更暗 + 右移空隙；不得镀金 */
++/* 「过」最小灰墨 + 左留空；不得镀金 */
+ .action-btn.action-seal.action-pass,
+ .action-btn.action-seal[data-action-id="pass"] {
+-  --seal-h: 40px;
+-  --seal-min-w: 56px;
+-  min-height: 40px;
+-  min-width: 56px;
+-  max-width: 64px;
+-  padding: 0 10px;
+-  font-size: 14px;
+-  margin-inline-start: 20px;
+-  color: #c8d0dc;
+-  background: linear-gradient(180deg, #15201c, #0a1210);
+-  border: 1px solid rgba(160, 175, 190, 0.35);
+-  box-shadow:
+-    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+-    0 4px 10px rgba(0, 0, 0, 0.4);
++  --seal-d: 48px;
++  font-size: 18px;
++  margin-inline-start: 24px;
++  color: #d4d9e0;
++  background: radial-gradient(circle at 50% 35%, rgba(70, 78, 86, 0.85), rgba(22, 26, 30, 0.85));
++  border: 1px solid rgba(190, 200, 212, 0.45);
++  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+   text-shadow: none;
+ }
+ 
+-/* 非胡主路径：中号醒目暗印，不用大块镀金（排除过，避免盖掉过防御） */
++/* 碰杠吃主路径：外细内粗双金边 + 淡金光晕 */
+ .action-btn.action-seal.action-main-path:not([data-action-id="hu"]):not([data-action-id="pass"]):not(.action-pass),
+ .action-btn.action-seal.action-primary:not([data-action-id="hu"]):not([data-action-id="pass"]):not(.action-pass) {
+-  min-width: 80px;
+-  min-height: 48px;
+-  font-size: 18px;
+-  color: #f8f0dc;
+-  background: linear-gradient(180deg, #243d32, #13241c);
+-  border: 1.5px solid rgba(244, 214, 138, 0.55);
++  --seal-d: 72px;
++  font-size: 30px;
++  color: #fff4d6;
++  background: radial-gradient(circle at 50% 35%, #378062 0%, #1d4d3b 58%, #0f2e23 100%);
++  border: 1px solid rgba(255, 226, 150, 0.9);
+   box-shadow:
+-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+-    0 0 0 1px rgba(90, 70, 30, 0.35),
+-    0 8px 16px rgba(0, 0, 0, 0.4);
++    inset 0 0 0 3px rgba(214, 170, 80, 0.85),
++    inset 0 1px 0 rgba(255, 255, 255, 0.16),
++    0 0 16px rgba(255, 200, 90, 0.35),
++    0 8px 16px rgba(0, 0, 0, 0.42);
+ }
+ 
+-/* 防御：即便误加 main-path，过也不镀金（置于非胡主路径之后，同特异性时后写生效） */
++/* 防御：即便误加 main-path，过也不镀金、不放大 */
+ .action-btn.action-seal.action-pass.action-main-path,
+ .action-btn.action-seal.action-pass.action-primary,
+ .action-btn.action-seal[data-action-id="pass"].action-main-path,
+ .action-btn.action-seal[data-action-id="pass"].action-primary {
+-  --seal-h: 40px;
+-  --seal-min-w: 56px;
+-  min-height: 40px;
+-  min-width: 56px;
+-  max-width: 64px;
+-  padding: 0 10px;
+-  font-size: 14px;
+-  background: linear-gradient(180deg, #15201c, #0a1210);
+-  border-color: rgba(160, 175, 190, 0.35);
+-  color: #c8d0dc;
+-  box-shadow:
+-    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+-    0 4px 10px rgba(0, 0, 0, 0.4);
++  --seal-d: 48px;
++  font-size: 18px;
++  color: #d4d9e0;
++  background: radial-gradient(circle at 50% 35%, rgba(70, 78, 86, 0.85), rgba(22, 26, 30, 0.85));
++  border: 1px solid rgba(190, 200, 212, 0.45);
++  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+ }
+ 
+-/* 胡最大：阶段 A ~22px / 96×56；特异性压过 .action-main-path 金属大钮 */
++/* 胡最大：纯金 + 呼吸暖光 */
+ .action-btn.action-seal[data-action-id="hu"].action-main-path,
+ .action-btn.action-seal[data-action-id="hu"].action-primary,
+ .action-btn[data-action-id="hu"].action-main-path,
+ .action-btn[data-action-id="hu"].action-primary {
+-  --seal-h: 56px;
+-  --seal-min-w: 96px;
+-  min-width: 96px;
+-  min-height: 56px;
+-  padding: 0 18px;
+-  font-size: 22px;
++  --seal-d: 84px;
++  font-size: 34px;
++  color: #2a1708;
+   background: linear-gradient(180deg, var(--gold-1), var(--gold-2));
+-  color: #1b1306;
+-  border-color: var(--gold-1);
++  border: 1.5px solid var(--gold-1);
+   text-shadow: 0 1px 0 rgba(255, 245, 210, 0.55);
+-  box-shadow: 0 8px 18px rgba(216, 159, 64, 0.45);
++  box-shadow:
++    0 0 0 3px rgba(255, 214, 120, 0.35),
++    0 0 18px rgba(255, 180, 60, 0.45),
++    0 8px 16px rgba(0, 0, 0, 0.4);
++  animation: seal-rise 150ms ease-out, hu-breathe 2.4s ease-in-out 150ms infinite;
++}
++
++.action-btn.action-seal:is([data-action-id="hu"], [data-action-id="peng"], [data-action-id="gang"], [data-action-id="chi"], [data-action-id="pass"]):hover:not(.action-disabled) {
++  transform: scale(1.06);
++  filter: brightness(1.12);
++}
++
++.action-btn.action-seal:is([data-action-id="hu"], [data-action-id="peng"], [data-action-id="gang"], [data-action-id="chi"], [data-action-id="pass"]):active:not(.action-disabled) {
++  transform: scale(0.94);
++  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.5) !important;
++}
++
++.action-btn.action-seal:is([data-action-id="hu"], [data-action-id="peng"], [data-action-id="gang"], [data-action-id="chi"], [data-action-id="pass"]):focus-visible {
++  outline: 3px solid var(--gold-1);
++  outline-offset: 3px;
++}
++
++@keyframes seal-rise {
++  from {
++    opacity: 0;
++    transform: translateY(8px);
++  }
++  to {
++    transform: none;
++  }
++}
++
++@keyframes hu-breathe {
++  0%,
++  100% {
++    box-shadow:
++      0 0 0 3px rgba(255, 214, 120, 0.35),
++      0 0 18px rgba(255, 180, 60, 0.45),
++      0 8px 16px rgba(0, 0, 0, 0.4);
++  }
++  50% {
++    box-shadow:
++      0 0 0 4px rgba(255, 214, 120, 0.5),
++      0 0 32px rgba(255, 180, 60, 0.75),
++      0 8px 16px rgba(0, 0, 0, 0.4);
++  }
+ }
+ 
+ .action-btn-aux {
+   display: none !important;
+ }
+ 
+ .acceptance-mode .action-btn-aux {
+   display: inline-flex !important;
+ }
+ 
+@@ -4252,21 +4282,22 @@ td {
+     justify-content: center;
+     align-items: flex-end;
+     gap: 0;
+     overflow-x: auto;
+     overflow-y: visible;
+     -webkit-overflow-scrolling: touch;
+     scrollbar-width: none;
+     perspective: 720px;
+     transform: perspective(720px) rotateX(10deg);
+     transform-origin: center bottom;
+-    padding: 4px 6px 6px;
++    /* 顶部 10px：容纳配对手牌上浮 8px + 2px 金边，否则被横滚容器裁掉 */
++    padding: 10px 6px 6px;
+     filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.4));
+   }
+ 
+   .hand-tiles::-webkit-scrollbar {
+     display: none;
+   }
+ 
+   .tile,
+   .tile.has-tile-atlas,
+   .hand-tiles .tile,
+@@ -4366,51 +4397,45 @@ td {
+   }
+ 
+   .action-main-path,
+   .action-primary {
+     --seal-h: 50px;
+     --seal-min-w: 104px;
+     font-size: 28px;
+     padding: 0 20px;
+   }
+ 
+-  .action-btn.action-seal,
+-  .action-btn.action-seal[data-action-id="peng"],
+-  .action-btn.action-seal[data-action-id="gang"] {
+-    --seal-h: 40px;
+-    --seal-min-w: 64px;
+-    min-height: 40px;
+-    min-width: 64px;
+-    font-size: 14px;
++  /* 圆钮 ×0.8：胡67 主58 次48 过44（过不低于 44px 可点） */
++  .action-btn.action-seal:is([data-action-id="hu"], [data-action-id="peng"], [data-action-id="gang"], [data-action-id="chi"], [data-action-id="pass"]) {
++    --seal-d: 48px;
++    font-size: 19px;
+   }
+ 
+   .action-btn.action-seal.action-pass,
+   .action-btn.action-seal[data-action-id="pass"] {
+-    --seal-h: 36px;
+-    --seal-min-w: 48px;
+-    min-height: 36px;
+-    min-width: 48px;
+-    max-width: 56px;
+-    font-size: 13px;
+-    margin-inline-start: 12px;
+-    padding: 0 8px;
++    --seal-d: 44px;
++    font-size: 15px;
++    margin-inline-start: 18px;
++  }
++
++  .action-btn.action-seal.action-main-path:not([data-action-id="hu"]):not([data-action-id="pass"]):not(.action-pass),
++  .action-btn.action-seal.action-primary:not([data-action-id="hu"]):not([data-action-id="pass"]):not(.action-pass) {
++    --seal-d: 58px;
++    font-size: 24px;
+   }
+ 
+   .action-btn.action-seal[data-action-id="hu"].action-main-path,
+   .action-btn.action-seal[data-action-id="hu"].action-primary,
+   .action-btn[data-action-id="hu"].action-main-path,
+   .action-btn[data-action-id="hu"].action-primary {
+-    --seal-h: 52px;
+-    --seal-min-w: 88px;
+-    min-width: 88px;
+-    min-height: 52px;
+-    font-size: 20px;
++    --seal-d: 67px;
++    font-size: 27px;
+   }
+ 
+   .action-secondary {
+     --seal-h: 34px;
+     --seal-min-w: 72px;
+     font-size: 12px;
+   }
+ 
+   #openActionExplainDrawerBtn {
+     display: none !important;
+diff --git a/tests/majiang/web-table-v3.test.ts b/tests/majiang/web-table-v3.test.ts
+index 4b61797..782f1ee 100644
+--- a/tests/majiang/web-table-v3.test.ts
++++ b/tests/majiang/web-table-v3.test.ts
+@@ -324,10 +324,56 @@ describe('自动托管 Web 开关贴槽', () => {
+     // 点击手牌路径须读取 autoHost 并 early-return
+     expect(js).to.match(/autoHost[\s\S]{0,200}return/);
+   });
+ 
+   it('app.js：可开托管时高亮开关并提示已听牌', () => {
+     const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+     expect(js).to.match(/is-ting-hint/);
+     expect(js).to.match(/已听牌/);
+   });
+ });
++
++describe('响应动作条：圆形印章钮', () => {
++  const protoRoot = path.resolve(__dirname, '../../docs/majiang/web-ui-prototype');
++  const html = fs.readFileSync(path.join(protoRoot, 'index.html'), 'utf8');
++  const css = fs.readFileSync(path.join(protoRoot, 'styles.css'), 'utf8');
++  const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
++
++  it('renderSeatActionSignal 不再渲染「可」徽章，信号节点恒隐藏', () => {
++    const fn = js.match(/function renderSeatActionSignal[\s\S]*?\n\}/);
++    expect(fn, '须保留 renderSeatActionSignal').to.exist;
++    expect(fn![0]).to.not.match(/seat-win-badge/);
++    expect(fn![0]).to.match(/classList\.add\(["']hidden["']\)/);
++    expect(js).to.not.match(/getResponseActionLabel/);
++    expect(html).to.not.match(/seat-win-badge/);
++    expect(css).to.not.match(/\.seat-win-badge/);
++  });
++
++  it('五颗响应钮为圆形且按 胡84 > 主72 > 次60 > 过48 分级', () => {
++    const seal = String.raw`\.action-btn\.action-seal:is\(\[data-action-id="hu"\][^)]*\)`;
++    const rule = (suffix: string) => css.match(new RegExp(seal + suffix + String.raw`\s*\{[^}]*\}`))?.[0];
++    expect(rule(''), '须有圆钮基础规则').to.match(/border-radius:\s*50%/);
++    expect(rule(':focus-visible'), '须有焦点规则').to.match(/outline:/);
++    expect(rule(String.raw`:active:not\(\.action-disabled\)`), '按下内阴影须压过主路径与呼吸动画').to.match(
++      /box-shadow:\s*inset[^;]*!important/,
++    );
++    const pass = css.match(/\.action-btn\.action-seal(?:\.action-pass|\[data-action-id=["']pass["']\])[^{]*\{[^}]+\}/);
++    expect(pass, '须有过印章规则').to.exist;
++    expect(pass![0]).to.match(/--seal-d:\s*48px/);
++    expect(pass![0]).to.match(/margin-inline-start:\s*24px/);
++    expect(pass![0]).to.not.match(/var\(--gold-1\)/);
++    expect(css).to.match(/\[data-action-id=["']hu["']\]\.action-main-path[^{]*\{[^}]*--seal-d:\s*84px/);
++    expect(css).to.match(/\.action-main-path:not\(\[data-action-id=["']hu["']\]\)[^{]*\{[^}]*--seal-d:\s*72px/);
++    expect(css).to.match(/@keyframes\s+hu-breathe/);
++    expect(css).to.match(/@keyframes\s+seal-rise/);
++  });
++
++  it('配对手牌上浮 8px 且金边加粗；手机断点过钮不低于 44px', () => {
++    const match = css.match(/\.tile\.tile--response-match\s*\{[^}]+\}/);
++    expect(match, '须有配对手牌规则').to.exist;
++    expect(match![0]).to.match(/translateY\(-8px\)/);
++    expect(match![0]).to.match(/0 0 0 2px/);
++    const mobilePass = css.match(/圆钮 ×0\.8[\s\S]*?\.action-btn\.action-seal\.action-pass[^{]*\{[^}]*--seal-d:\s*(\d+)px/);
++    expect(mobilePass, '手机断点须重设过钮直径').to.exist;
++    expect(Number(mobilePass![1])).to.be.at.least(44);
++  });
++});

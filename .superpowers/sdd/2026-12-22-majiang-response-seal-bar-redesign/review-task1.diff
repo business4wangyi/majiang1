@@ -1,0 +1,162 @@
+# Review package: Task 1 (uncommitted working tree vs HEAD 6bc014e)
+
+ docs/majiang/web-ui-prototype/app.js     | 26 +++-----------------------
+ docs/majiang/web-ui-prototype/index.html |  2 +-
+ docs/majiang/web-ui-prototype/styles.css | 17 -----------------
+ tests/majiang/web-table-v3.test.ts       | 17 +++++++++++++++++
+ 4 files changed, 21 insertions(+), 41 deletions(-)
+
+diff --git a/docs/majiang/web-ui-prototype/app.js b/docs/majiang/web-ui-prototype/app.js
+index a7463f5..8cba6fa 100644
+--- a/docs/majiang/web-ui-prototype/app.js
++++ b/docs/majiang/web-ui-prototype/app.js
+@@ -251,45 +251,25 @@ function applyTileVisual(container, label, options = {}) {
+     if (asset.getAttribute("data-tile-source") === "png-atlas") {
+       container.classList.add("has-tile-atlas");
+     }
+   }
+   const text = document.createElement("span");
+   text.className = fallback ? "tile-text-fallback" : "tile-text-sr";
+   text.textContent = String(label || "");
+   container.appendChild(text);
+ }
+ 
+-function getResponseActionLabel(model) {
+-  const hint = String((model && model.latestEvent && model.latestEvent.responseHint) || "");
+-  if (hint.includes("可胡")) return "胡";
+-  if (hint.includes("可杠")) return "杠";
+-  if (hint.includes("可碰")) return "碰";
+-  return "可";
+-}
+-
+-function renderSeatActionSignal(node, seat, model) {
++function renderSeatActionSignal(node) {
+   if (!node) return;
+   node.innerHTML = "";
+-  node.classList.remove("is-source-action", "is-self-response", "hidden");
+-  // 角区稀疏：默认不渲染多座位标签墙；仅南位响应窗口保留轻量「可胡」
+-  const isResponse = model.phase === "response_window";
+-  const selfSeatId = model.selfSeatId || "south";
+-  const isSelfOpportunity = isResponse && seat.id === selfSeatId;
+-  if (!isSelfOpportunity) {
+-    node.classList.add("hidden");
+-    return;
+-  }
+-  const badge = document.createElement("span");
+-  badge.className = "seat-win-badge";
+-  badge.textContent = getResponseActionLabel(model) === "胡" ? "可胡" : getResponseActionLabel(model);
+-  node.appendChild(badge);
+-  node.classList.add("is-self-response");
++  node.classList.remove("is-source-action", "is-self-response");
++  node.classList.add("hidden");
+ }
+ 
+ function getPhasePrimaryActionId(model, actionMap) {
+   if (!model) return null;
+   if (model.phase === "player_turn") {
+     const discard = actionMap.get("discard");
+     if (discard && discard.available && appState.selectedTileIndex !== null) return "discard";
+     const confirm = actionMap.get("confirm");
+     if (confirm && confirm.available && appState.selectedTileIndex !== null) return "confirm";
+     const cancel = actionMap.get("cancel");
+diff --git a/docs/majiang/web-ui-prototype/index.html b/docs/majiang/web-ui-prototype/index.html
+index 0c580ec..26ed83e 100644
+--- a/docs/majiang/web-ui-prototype/index.html
++++ b/docs/majiang/web-ui-prototype/index.html
+@@ -235,21 +235,21 @@
+           </article>
+           <article id="seat-south" class="seat seat-south">
+             <div class="seat-header">
+               <div class="seat-profile">
+                 <span class="seat-avatar seat-avatar--south" aria-hidden="true"></span>
+                 <div class="seat-identity"><span class="seat-wind">南位</span><span class="name">你</span></div>
+               </div>
+               <span class="score">112</span>
+             </div>
+             <div class="seat-meta hidden"></div>
+-            <div class="seat-latest-action is-self-response"><span class="seat-win-badge">可胡</span></div>
++            <div class="seat-latest-action hidden"></div>
+             <div class="meld-list"></div>
+           </article>
+           </section>
+ 
+           <aside id="sidePanel" class="side-panel side-panel--collapsed table-aux">
+           <div class="side-panel-head">
+             <span class="side-panel-title">事件与诊断</span>
+             <button id="toggleSidePanelBtn" type="button" class="ghost-inline-btn">展开</button>
+           </div>
+           <p id="sidePanelPeek" class="side-panel-peek">默认收起，避免抢占牌桌主视觉。</p>
+diff --git a/docs/majiang/web-ui-prototype/styles.css b/docs/majiang/web-ui-prototype/styles.css
+index 758d713..8b74d33 100644
+--- a/docs/majiang/web-ui-prototype/styles.css
++++ b/docs/majiang/web-ui-prototype/styles.css
+@@ -2210,37 +2210,20 @@ body {
+   font-size: 13px;
+   font-weight: 800;
+   color: #f6e3ac;
+   min-height: 0;
+ }
+ 
+ .seat-latest-action.hidden {
+   display: none;
+ }
+ 
+-.seat-win-badge {
+-  display: inline-flex;
+-  align-items: center;
+-  justify-content: center;
+-  min-height: 22px;
+-  padding: 0 10px;
+-  border-radius: 999px;
+-  border: 1px solid rgba(255, 214, 131, 0.55);
+-  background: linear-gradient(180deg, rgba(255, 236, 180, 0.22), rgba(40, 28, 12, 0.35));
+-  color: #ffe7a8;
+-  font-size: 13px;
+-  font-weight: 800;
+-  letter-spacing: 0.04em;
+-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+-  box-shadow: 0 0 12px rgba(255, 186, 74, 0.22);
+-}
+-
+ .seat-action-chip {
+   display: none;
+ }
+ 
+ .seat-action-tile {
+   width: 20px;
+   height: 30px;
+   border-radius: 4px;
+   border: 1px solid #ccb998;
+   background: linear-gradient(180deg, #faf4e8, #efe2c8);
+diff --git a/tests/majiang/web-table-v3.test.ts b/tests/majiang/web-table-v3.test.ts
+index 4b61797..210cf38 100644
+--- a/tests/majiang/web-table-v3.test.ts
++++ b/tests/majiang/web-table-v3.test.ts
+@@ -324,10 +324,27 @@ describe('自动托管 Web 开关贴槽', () => {
+     // 点击手牌路径须读取 autoHost 并 early-return
+     expect(js).to.match(/autoHost[\s\S]{0,200}return/);
+   });
+ 
+   it('app.js：可开托管时高亮开关并提示已听牌', () => {
+     const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+     expect(js).to.match(/is-ting-hint/);
+     expect(js).to.match(/已听牌/);
+   });
+ });
++
++describe('响应动作条：圆形印章钮', () => {
++  const protoRoot = path.resolve(__dirname, '../../docs/majiang/web-ui-prototype');
++  const html = fs.readFileSync(path.join(protoRoot, 'index.html'), 'utf8');
++  const css = fs.readFileSync(path.join(protoRoot, 'styles.css'), 'utf8');
++  const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
++
++  it('renderSeatActionSignal 不再渲染「可」徽章，信号节点恒隐藏', () => {
++    const fn = js.match(/function renderSeatActionSignal[\s\S]*?\n\}/);
++    expect(fn, '须保留 renderSeatActionSignal').to.exist;
++    expect(fn![0]).to.not.match(/seat-win-badge/);
++    expect(fn![0]).to.match(/classList\.add\(["']hidden["']\)/);
++    expect(js).to.not.match(/getResponseActionLabel/);
++    expect(html).to.not.match(/seat-win-badge/);
++    expect(css).to.not.match(/\.seat-win-badge/);
++  });
++});

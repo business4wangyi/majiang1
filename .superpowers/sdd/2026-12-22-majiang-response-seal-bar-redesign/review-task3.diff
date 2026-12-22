@@ -1,0 +1,184 @@
+# Review package: Task 3 (unstaged working tree vs index; index holds approved Tasks 1-2)
+
+ docs/majiang/web-ui-prototype/styles.css | 52 +++++++++++++++-----------------
+ tests/majiang/web-table-v3.test.ts       | 10 ++++++
+ 2 files changed, 35 insertions(+), 27 deletions(-)
+
+diff --git a/docs/majiang/web-ui-prototype/styles.css b/docs/majiang/web-ui-prototype/styles.css
+index 1dff453..6ce7137 100644
+--- a/docs/majiang/web-ui-prototype/styles.css
++++ b/docs/majiang/web-ui-prototype/styles.css
+@@ -2841,48 +2841,51 @@ body {
+   outline: 1.5px solid rgba(232, 186, 72, 0.92);
+   outline-offset: 0;
+   filter: none;
+   box-shadow:
+     0 2px 0 0 #2d7352,
+     0 4px 0 0 #1b4f38,
+     0 6px 0 0 #0f3324,
+     0 16px 18px rgba(0, 0, 0, 0.4);
+ }
+ 
+-/* 手牌同名仅弱提示，首眼留给牌河目标牌 */
++/* 响应窗：与目标牌同名的手牌上浮 + 实色金边，一眼看到能碰杠的牌 */
++.hand-tiles .tile.has-tile-atlas.tile--response-match,
+ .tile.tile--response-match {
+-  border-color: rgba(255, 184, 59, 0.42);
++  transform: translateY(-8px);
++  border-color: var(--gold-1);
+   box-shadow:
+-    0 0 0 1px rgba(255, 184, 59, 0.28),
++    0 0 0 2px var(--gold-1),
++    0 0 14px rgba(255, 196, 80, 0.6),
+     inset 0 -12px 14px rgba(160, 140, 100, 0.3),
+     0 1px 0 #d9caa8,
+     0 2px 0 #c9ba95,
+     0 4px 0 #b6a57e,
+     0 6px 0 #9a8964,
+     0 8px 0 #6f6246,
+     0 14px 14px -3px rgba(0, 0, 0, 0.48);
+ }
+ 
+ /* 动作层：印章条（非大圆 pill 工具条） */
+ .action-bar {
+   grid-row: auto;
+   justify-self: center;
+   width: auto;
+   max-width: min(920px, 96%);
+   display: flex;
+   flex-wrap: wrap;
+   justify-content: center;
+   align-items: center;
+   gap: 14px 18px;
+-  padding: 6px 8px 4px;
++  padding: 6px 8px 0;
+   margin-top: -28px;
+-  margin-bottom: 2px;
++  margin-bottom: -12px;
+   position: relative;
+   z-index: 3;
+   background: transparent;
+   border-radius: 16px;
+ }
+ 
+ /* MJ-T3-CENTER-01：印章动作条贴手牌 */
+ .action-seal-bar {
+   display: flex;
+   align-items: flex-end;
+@@ -4279,21 +4282,22 @@ td {
+     justify-content: center;
+     align-items: flex-end;
+     gap: 0;
+     overflow-x: auto;
+     overflow-y: visible;
+     -webkit-overflow-scrolling: touch;
+     scrollbar-width: none;
+     perspective: 720px;
+     transform: perspective(720px) rotateX(10deg);
+     transform-origin: center bottom;
+-    padding: 4px 6px 6px;
++    /* 顶部 10px：容纳配对手牌上浮 8px + 2px 金边，否则被横滚容器裁掉 */
++    padding: 10px 6px 6px;
+     filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.4));
+   }
+ 
+   .hand-tiles::-webkit-scrollbar {
+     display: none;
+   }
+ 
+   .tile,
+   .tile.has-tile-atlas,
+   .hand-tiles .tile,
+@@ -4393,51 +4397,45 @@ td {
+   }
+ 
+   .action-main-path,
+   .action-primary {
+     --seal-h: 50px;
+     --seal-min-w: 104px;
+     font-size: 28px;
+     padding: 0 20px;
+   }
+ 
+-  .action-btn.action-seal,
+-  .action-btn.action-seal[data-action-id="peng"],
+-  .action-btn.action-seal[data-action-id="gang"] {
+-    --seal-h: 40px;
+-    --seal-min-w: 64px;
+-    min-height: 40px;
+-    min-width: 64px;
+-    font-size: 14px;
++  /* 圆钮 ×0.8：胡67 主58 次48 过44（过不低于 44px 可点） */
++  .action-btn.action-seal:is([data-action-id="hu"], [data-action-id="peng"], [data-action-id="gang"], [data-action-id="chi"], [data-action-id="pass"]) {
++    --seal-d: 48px;
++    font-size: 19px;
+   }
+ 
+   .action-btn.action-seal.action-pass,
+   .action-btn.action-seal[data-action-id="pass"] {
+-    --seal-h: 36px;
+-    --seal-min-w: 48px;
+-    min-height: 36px;
+-    min-width: 48px;
+-    max-width: 56px;
+-    font-size: 13px;
+-    margin-inline-start: 12px;
+-    padding: 0 8px;
++    --seal-d: 44px;
++    font-size: 15px;
++    margin-inline-start: 18px;
++  }
++
++  .action-btn.action-seal.action-main-path:not([data-action-id="hu"]):not([data-action-id="pass"]):not(.action-pass),
++  .action-btn.action-seal.action-primary:not([data-action-id="hu"]):not([data-action-id="pass"]):not(.action-pass) {
++    --seal-d: 58px;
++    font-size: 24px;
+   }
+ 
+   .action-btn.action-seal[data-action-id="hu"].action-main-path,
+   .action-btn.action-seal[data-action-id="hu"].action-primary,
+   .action-btn[data-action-id="hu"].action-main-path,
+   .action-btn[data-action-id="hu"].action-primary {
+-    --seal-h: 52px;
+-    --seal-min-w: 88px;
+-    min-width: 88px;
+-    min-height: 52px;
+-    font-size: 20px;
++    --seal-d: 67px;
++    font-size: 27px;
+   }
+ 
+   .action-secondary {
+     --seal-h: 34px;
+     --seal-min-w: 72px;
+     font-size: 12px;
+   }
+ 
+   #openActionExplainDrawerBtn {
+     display: none !important;
+diff --git a/tests/majiang/web-table-v3.test.ts b/tests/majiang/web-table-v3.test.ts
+index 89c73e3..782f1ee 100644
+--- a/tests/majiang/web-table-v3.test.ts
++++ b/tests/majiang/web-table-v3.test.ts
+@@ -359,11 +359,21 @@ describe('响应动作条：圆形印章钮', () => {
+     const pass = css.match(/\.action-btn\.action-seal(?:\.action-pass|\[data-action-id=["']pass["']\])[^{]*\{[^}]+\}/);
+     expect(pass, '须有过印章规则').to.exist;
+     expect(pass![0]).to.match(/--seal-d:\s*48px/);
+     expect(pass![0]).to.match(/margin-inline-start:\s*24px/);
+     expect(pass![0]).to.not.match(/var\(--gold-1\)/);
+     expect(css).to.match(/\[data-action-id=["']hu["']\]\.action-main-path[^{]*\{[^}]*--seal-d:\s*84px/);
+     expect(css).to.match(/\.action-main-path:not\(\[data-action-id=["']hu["']\]\)[^{]*\{[^}]*--seal-d:\s*72px/);
+     expect(css).to.match(/@keyframes\s+hu-breathe/);
+     expect(css).to.match(/@keyframes\s+seal-rise/);
+   });
++
++  it('配对手牌上浮 8px 且金边加粗；手机断点过钮不低于 44px', () => {
++    const match = css.match(/\.tile\.tile--response-match\s*\{[^}]+\}/);
++    expect(match, '须有配对手牌规则').to.exist;
++    expect(match![0]).to.match(/translateY\(-8px\)/);
++    expect(match![0]).to.match(/0 0 0 2px/);
++    const mobilePass = css.match(/圆钮 ×0\.8[\s\S]*?\.action-btn\.action-seal\.action-pass[^{]*\{[^}]*--seal-d:\s*(\d+)px/);
++    expect(mobilePass, '手机断点须重设过钮直径').to.exist;
++    expect(Number(mobilePass![1])).to.be.at.least(44);
++  });
+ });

@@ -258,31 +258,11 @@ function applyTileVisual(container, label, options = {}) {
   container.appendChild(text);
 }
 
-function getResponseActionLabel(model) {
-  const hint = String((model && model.latestEvent && model.latestEvent.responseHint) || "");
-  if (hint.includes("可胡")) return "胡";
-  if (hint.includes("可杠")) return "杠";
-  if (hint.includes("可碰")) return "碰";
-  return "可";
-}
-
-function renderSeatActionSignal(node, seat, model) {
+function renderSeatActionSignal(node) {
   if (!node) return;
   node.innerHTML = "";
-  node.classList.remove("is-source-action", "is-self-response", "hidden");
-  // 角区稀疏：默认不渲染多座位标签墙；仅南位响应窗口保留轻量「可胡」
-  const isResponse = model.phase === "response_window";
-  const selfSeatId = model.selfSeatId || "south";
-  const isSelfOpportunity = isResponse && seat.id === selfSeatId;
-  if (!isSelfOpportunity) {
-    node.classList.add("hidden");
-    return;
-  }
-  const badge = document.createElement("span");
-  badge.className = "seat-win-badge";
-  badge.textContent = getResponseActionLabel(model) === "胡" ? "可胡" : getResponseActionLabel(model);
-  node.appendChild(badge);
-  node.classList.add("is-self-response");
+  node.classList.remove("is-source-action", "is-self-response");
+  node.classList.add("hidden");
 }
 
 function getPhasePrimaryActionId(model, actionMap) {
@@ -1119,6 +1099,7 @@ function renderActionBar(model) {
       labelText = robKongLabel;
     }
     btn.textContent = labelText;
+    btn.classList.toggle("action-seal--long", labelText.length > 1);
     btn.classList.remove("action-primary", "action-main-path", "action-available", "action-disabled", "hidden-by-phase");
     btn.removeAttribute("data-primary");
     const phaseScope = (btn.getAttribute("data-phase-scope") || "").split(",");

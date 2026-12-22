@@ -1,0 +1,138 @@
+# Re-review package: final fix wave (unstaged vs index)
+
+ docs/majiang/web-ui-prototype/app.js     |  1 +
+ docs/majiang/web-ui-prototype/styles.css | 14 ++++++++++++--
+ tests/majiang/web-table-v3.test.ts       |  9 +++++++++
+ 3 files changed, 22 insertions(+), 2 deletions(-)
+
+diff --git a/docs/majiang/web-ui-prototype/app.js b/docs/majiang/web-ui-prototype/app.js
+index 8cba6fa..987edf3 100644
+--- a/docs/majiang/web-ui-prototype/app.js
++++ b/docs/majiang/web-ui-prototype/app.js
+@@ -1094,16 +1094,17 @@ function renderActionBar(model) {
+     const action = actionMap.get(actionId) || { label: btn.textContent, available: false, reasonText: "当前不可用" };
+     const actionLabelFallback = { hu: "胡", pass: "过", peng: "碰", gang: "杠", chi: "吃", discard: "出牌", confirm: "确认", cancel: "取消" };
+     let labelText = action.label && action.label !== actionId ? action.label : (actionLabelFallback[actionId] || action.label || actionId);
+     // 抢杠胡：快照/引擎标 isRobbingKong 或 label 已是产品文案；UI 不自算可否抢
+     if (actionId === "hu" && action.available && (model.isRobbingKong || labelText === robKongLabel)) {
+       labelText = robKongLabel;
+     }
+     btn.textContent = labelText;
++    btn.classList.toggle("action-seal--long", labelText.length > 1);
+     btn.classList.remove("action-primary", "action-main-path", "action-available", "action-disabled", "hidden-by-phase");
+     btn.removeAttribute("data-primary");
+     const phaseScope = (btn.getAttribute("data-phase-scope") || "").split(",");
+     const hiddenByPhase = scope === "none" || !phaseScope.includes(scope) || actionId === "confirm" || actionId === "cancel";
+     if (hiddenByPhase) {
+       btn.classList.add("hidden-by-phase");
+       btn.disabled = true;
+       return;
+diff --git a/docs/majiang/web-ui-prototype/styles.css b/docs/majiang/web-ui-prototype/styles.css
+index 6ce7137..833872a 100644
+--- a/docs/majiang/web-ui-prototype/styles.css
++++ b/docs/majiang/web-ui-prototype/styles.css
+@@ -2860,17 +2860,17 @@ body {
+     0 1px 0 #d9caa8,
+     0 2px 0 #c9ba95,
+     0 4px 0 #b6a57e,
+     0 6px 0 #9a8964,
+     0 8px 0 #6f6246,
+     0 14px 14px -3px rgba(0, 0, 0, 0.48);
+ }
+ 
+-/* 动作层：印章条（非大圆 pill 工具条） */
++/* 动作层：圆形印章钮一排，贴手牌上沿（无底板工具条） */
+ .action-bar {
+   grid-row: auto;
+   justify-self: center;
+   width: auto;
+   max-width: min(920px, 96%);
+   display: flex;
+   flex-wrap: wrap;
+   justify-content: center;
+@@ -3037,17 +3037,17 @@ body {
+     linear-gradient(180deg, rgba(255, 255, 255, 0.12), transparent 40%),
+     linear-gradient(180deg, rgba(28, 48, 40, 0.92), rgba(12, 24, 20, 0.92));
+   text-shadow: none;
+   box-shadow:
+     inset 0 1px 0 rgba(255, 255, 255, 0.1),
+     0 6px 12px rgba(0, 0, 0, 0.3);
+ }
+ 
+-/* 兄弟印章：阶段 A ~16px / 72×44（须小于胡） */
++/* 矩形印章（仅确认/取消/查看结算）：~16px / 72×44；响应钮见下方圆形规则 */
+ .action-btn.action-seal {
+   --seal-h: 44px;
+   --seal-min-w: 72px;
+   min-height: 44px;
+   min-width: 72px;
+   padding: 0 14px;
+   font-size: 16px;
+   border-radius: 10px;
+@@ -3147,16 +3147,22 @@ body {
+   text-shadow: 0 1px 0 rgba(255, 245, 210, 0.55);
+   box-shadow:
+     0 0 0 3px rgba(255, 214, 120, 0.35),
+     0 0 18px rgba(255, 180, 60, 0.45),
+     0 8px 16px rgba(0, 0, 0, 0.4);
+   animation: seal-rise 150ms ease-out, hu-breathe 2.4s ease-in-out 150ms infinite;
+ }
+ 
++/* 多字胡标签（抢杠胡）：缩字单行；与上方胡规则同特异性，须排其后 */
++.action-btn.action-seal.action-seal--long[data-action-id="hu"] {
++  font-size: 22px;
++  white-space: nowrap;
++}
++
+ .action-btn.action-seal:is([data-action-id="hu"], [data-action-id="peng"], [data-action-id="gang"], [data-action-id="chi"], [data-action-id="pass"]):hover:not(.action-disabled) {
+   transform: scale(1.06);
+   filter: brightness(1.12);
+ }
+ 
+ .action-btn.action-seal:is([data-action-id="hu"], [data-action-id="peng"], [data-action-id="gang"], [data-action-id="chi"], [data-action-id="pass"]):active:not(.action-disabled) {
+   transform: scale(0.94);
+   box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.5) !important;
+@@ -4426,16 +4432,20 @@ td {
+   .action-btn.action-seal[data-action-id="hu"].action-main-path,
+   .action-btn.action-seal[data-action-id="hu"].action-primary,
+   .action-btn[data-action-id="hu"].action-main-path,
+   .action-btn[data-action-id="hu"].action-primary {
+     --seal-d: 67px;
+     font-size: 27px;
+   }
+ 
++  .action-btn.action-seal.action-seal--long[data-action-id="hu"] {
++    font-size: 18px;
++  }
++
+   .action-secondary {
+     --seal-h: 34px;
+     --seal-min-w: 72px;
+     font-size: 12px;
+   }
+ 
+   #openActionExplainDrawerBtn {
+     display: none !important;
+diff --git a/tests/majiang/web-table-v3.test.ts b/tests/majiang/web-table-v3.test.ts
+index 782f1ee..b4ffaeb 100644
+--- a/tests/majiang/web-table-v3.test.ts
++++ b/tests/majiang/web-table-v3.test.ts
+@@ -371,9 +371,18 @@ describe('响应动作条：圆形印章钮', () => {
+     const match = css.match(/\.tile\.tile--response-match\s*\{[^}]+\}/);
+     expect(match, '须有配对手牌规则').to.exist;
+     expect(match![0]).to.match(/translateY\(-8px\)/);
+     expect(match![0]).to.match(/0 0 0 2px/);
+     const mobilePass = css.match(/圆钮 ×0\.8[\s\S]*?\.action-btn\.action-seal\.action-pass[^{]*\{[^}]*--seal-d:\s*(\d+)px/);
+     expect(mobilePass, '手机断点须重设过钮直径').to.exist;
+     expect(Number(mobilePass![1])).to.be.at.least(44);
+   });
++
++  it('多字胡标签（抢杠胡）单行缩字', () => {
++    expect(css).to.match(/\.action-seal--long[^{]*\{[^}]*white-space:\s*nowrap/);
++    expect(js).to.match(/action-seal--long/);
++  });
++
++  it('配对金边选择器特异性须压过牌图层', () => {
++    expect(css).to.include('.hand-tiles .tile.has-tile-atlas.tile--response-match');
++  });
+ });
