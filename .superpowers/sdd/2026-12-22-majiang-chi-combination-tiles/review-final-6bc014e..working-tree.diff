@@ -1,0 +1,1067 @@
+# Final review package: 6bc014e3a0d134e1b03248f78755387f435917f9..WORKING_TREE (no commits; policy)
+
+## Commits
+(HEAD is still MERGE_BASE; implementation is uncommitted working tree)
+
+## Files changed (tracked)
+ .superpowers/sdd/.gitignore                        |   7 +-
+ docs/majiang/web-ui-prototype/app.js               | 134 ++++++++++++++------
+ docs/majiang/web-ui-prototype/index.html           |   2 +-
+ docs/majiang/web-ui-prototype/styles.css           | 137 +++++++++++++++++----
+ docs/majiang/web-ui-prototype/ui-copy.js           |   2 +-
+ .../2026-11-18-majiang-web-e2e-catalog-design.md   |   2 +-
+ scripts/test/majiang-web-e2e-catalog.js            |   2 +-
+ scripts/test/majiang-web-e2e.js                    |  49 +++++---
+ tests/majiang/web-table-v3.test.ts                 |  54 +++++++-
+ 9 files changed, 293 insertions(+), 96 deletions(-)
+
+## Untracked
+## feat/majiang-chi-combination-tiles
+ M .superpowers/sdd/.gitignore
+ M docs/majiang/web-ui-prototype/app.js
+ M docs/majiang/web-ui-prototype/index.html
+ M docs/majiang/web-ui-prototype/styles.css
+ M docs/majiang/web-ui-prototype/ui-copy.js
+ M docs/superpowers/specs/2026-11-18-majiang-web-e2e-catalog-design.md
+ M scripts/test/majiang-web-e2e-catalog.js
+ M scripts/test/majiang-web-e2e.js
+ M tests/majiang/web-table-v3.test.ts
+?? docs/superpowers/plans/2026-12-22-majiang-chi-combination-tiles.md
+?? docs/superpowers/specs/2026-12-22-majiang-chi-combination-tiles-design.md
+
+## Diff (tracked files)
+diff --git a/.superpowers/sdd/.gitignore b/.superpowers/sdd/.gitignore
+index b2da745..72e8ffc 100644
+--- a/.superpowers/sdd/.gitignore
++++ b/.superpowers/sdd/.gitignore
+@@ -1,6 +1 @@
+-# SDD 过程产物须入库（见 91-superpowers-artifacts）；此处只拦截运行时 / 敏感态
+-*.pid
+-*.log
+-.last-token
+-.last-port
+-**/state/
++*
+diff --git a/docs/majiang/web-ui-prototype/app.js b/docs/majiang/web-ui-prototype/app.js
+index a7463f5..5ab6a93 100644
+--- a/docs/majiang/web-ui-prototype/app.js
++++ b/docs/majiang/web-ui-prototype/app.js
+@@ -54,21 +54,20 @@ const appState = {
+   /** F-09：清空二次确认是否展开 */
+   clearConfirmOpen: false,
+   /** F-27：复盘弹窗数据 { timeline, seats, selfSeatId, title, meta, index } */
+   replayView: null,
+   route: "lobby", // lobby | table
+   phase: "lobby_idle", // lobby_idle | creating_game | lobby_error | table_loading | table
+   tableSnapshot: createDefaultTableSnapshot(),
+   selectedTileIndex: null,
+   drawnPrimeKey: "",
+   selectedActionId: null,
+-  chiChoices: null,
+   submitting: false,
+   inlineError: null,
+   lastLobbyError: null,
+   toastTimer: null,
+   countdownTimer: null,
+   actionHandler: null,
+   gameCreationHandler: null,
+   contextExpanded: false,
+   diagnosticsExpanded: false,
+   lobbyDiagnosticsExpanded: false,
+@@ -313,20 +312,68 @@ function getPhasePrimaryActionId(model, actionMap) {
+ 
+ function getResponseVisibleActionIds(actionMap) {
+   /* 响应窗合同：胡 > 碰 > 杠 > 吃 > 过（过永不主路径） */
+   const order = ["hu", "peng", "gang", "chi", "pass"];
+   return order.filter((actionId) => {
+     const action = actionMap.get(actionId);
+     return action && action.available;
+   });
+ }
+ 
++function getChiCombinations(model) {
++  const chi = ((model && model.availableActions) || []).find((action) => action && action.id === "chi" && action.available);
++  if (!chi || !Array.isArray(chi.chiCombinations)) return [];
++  return chi.chiCombinations.filter((combo) => Array.isArray(combo) && combo.length === 3).map((combo) => combo.slice());
++}
++
++function renderChiCombinationChoices(model, lockAllActions) {
++  const chiChoicesEl = document.getElementById("chiCombinationChoices");
++  if (!chiChoicesEl) return;
++  chiChoicesEl.innerHTML = "";
++  const inResponse = model && model.phase === "response_window";
++  const combos = inResponse ? getChiCombinations(model) : [];
++  chiChoicesEl.classList.toggle("hidden", combos.length === 0);
++  if (!combos.length) return;
++
++  const calledTile = normalizeTileLabel(
++    (model.responseContext && model.responseContext.tile) || (model.latestEvent && model.latestEvent.tile) || ""
++  );
++  const locked = Boolean(lockAllActions || model.submitting || appState.submitting);
++
++  combos.forEach((combo, idx) => {
++    const btn = document.createElement("button");
++    btn.type = "button";
++    btn.className = "chi-combination-btn";
++    btn.setAttribute("data-chi-combination-index", String(idx));
++    btn.setAttribute("aria-label", `吃 ${combo.join(" ")}`);
++    btn.disabled = locked;
++
++    let calledMarked = false;
++    combo.forEach((tileLabel) => {
++      const tileNode = document.createElement("span");
++      tileNode.className = "chi-combination-tile";
++      applyTileVisual(tileNode, tileLabel, { assetClassName: "tile-asset tile-asset--chi-choice" });
++      if (!calledMarked && calledTile && normalizeTileLabel(tileLabel) === calledTile) {
++        tileNode.classList.add("chi-combination-tile--called");
++        calledMarked = true;
++      }
++      btn.appendChild(tileNode);
++    });
++
++    btn.addEventListener("click", () => {
++      if (btn.disabled) return;
++      submitAction("chi", idx);
++    });
++    chiChoicesEl.appendChild(btn);
++  });
++}
++
+ function showToast(message, type) {
+   const node = document.getElementById("toast");
+   node.textContent = message;
+   node.classList.remove("hidden", "error");
+   if (type === "error") node.classList.add("error");
+   if (appState.toastTimer) clearTimeout(appState.toastTimer);
+   appState.toastTimer = setTimeout(() => node.classList.add("hidden"), 2200);
+   announceForScreenReader(message);
+ }
+ 
+@@ -352,21 +399,28 @@ function closeOverlay(overlayId, focusTargetId) {
+   }
+   // 焦点恢复可能需要时间，确保在移动设备上也正确执行
+   return true;
+ }
+ 
+ function hasOpenOverlay() {
+   return !document.getElementById("actionExplainDrawer").classList.contains("hidden") || !document.getElementById("replayModal").classList.contains("hidden") || !document.getElementById("resultModal").classList.contains("hidden");
+ }
+ 
+ function getVisibleActionButtons() {
+-  return Array.from(document.querySelectorAll("[data-action-id]")).filter((btn) => !btn.classList.contains("hidden-by-phase") && !btn.hidden);
++  const bar = document.querySelector("#tablePage .action-bar");
++  if (!bar) return [];
++  return Array.from(bar.querySelectorAll("[data-action-id], [data-chi-combination-index]")).filter((btn) => {
++    if (btn.hidden) return false;
++    if (btn.classList.contains("hidden-by-phase")) return false;
++    if (btn.closest(".chi-combination-choices.hidden")) return false;
++    return true;
++  });
+ }
+ 
+ const SEAT_ORDER = ["east", "south", "west", "north"];
+ const VISUAL_DELTA = { south: 0, west: 1, north: 2, east: 3 };
+ 
+ function seatIdAtVisual(visualId, selfSeatId) {
+   const self = Math.max(0, SEAT_ORDER.indexOf(selfSeatId || "south"));
+   const delta = VISUAL_DELTA[visualId] ?? 0;
+   return SEAT_ORDER[(self + delta) % 4];
+ }
+@@ -403,20 +457,22 @@ function handDisplayOrder(model) {
+ function getVisibleAvailableActionButtons() {
+   return getVisibleActionButtons().filter((btn) => !btn.disabled);
+ }
+ 
+ function getPrimaryActionForPhase(model) {
+   const visibleAvailable = getVisibleAvailableActionButtons();
+   if (!visibleAvailable.length) return null;
+   const explicitPrimary = visibleAvailable.find((btn) => btn.classList.contains("action-main-path"));
+   if (explicitPrimary) return explicitPrimary;
+   if (model.phase === "player_turn" && appState.selectedTileIndex === null) return null;
++  // 响应窗无主路径印章时不回落到可见首钮，避免 Enter 点到「过」或擅自选吃组
++  if (model.phase === "response_window") return null;
+   return visibleAvailable[0];
+ }
+ 
+ function setInlineError(err) {
+   const node = document.getElementById("inlineError");
+   if (!err) {
+     node.classList.add("hidden");
+     node.textContent = "";
+     return;
+   }
+@@ -1068,52 +1124,35 @@ function renderActionBar(model) {
+     appState.lastActionScope = scope;
+   }
+ 
+   const primaryActionId = getPhasePrimaryActionId(model, actionMap);
+   const responseVisibleActionIds = scope === "response" ? getResponseVisibleActionIds(actionMap) : [];
+ 
+   // GD-CONV-04/05：只显示当前可执行动作；不设「更多动作」折叠
+   const shouldShowByPriority = (actionId) => {
+     if (scope === "none") return false;
+     if (scope === "response") {
++      if (actionId === "chi" && getChiCombinations(model).length > 0) return false;
+       return responseVisibleActionIds.includes(actionId);
+     }
+     if (scope === "turn") {
+       if (actionId === "confirm" || actionId === "cancel" || actionId === "discard") return false;
+       if (actionId === "hu" || actionId === "gang") {
+         const action = actionMap.get(actionId);
+         return Boolean(action && action.available);
+       }
+       return false;
+     }
+     return true;
+   };
+ 
+-  // 多组吃选组入口：只展示服务端透传的吃法（牌面文字口径），点选后回传下标
+-  const chiChoicesEl = document.getElementById("chiCombinationChoices");
+-  if (chiChoicesEl) {
+-    chiChoicesEl.innerHTML = "";
+-    const choices = scope === "response" && Array.isArray(appState.chiChoices) ? appState.chiChoices : [];
+-    chiChoicesEl.classList.toggle("hidden", choices.length === 0);
+-    choices.forEach((combo, idx) => {
+-      const btn = document.createElement("button");
+-      btn.type = "button";
+-      btn.className = "action-btn action-seal chi-combination-btn";
+-      btn.setAttribute("data-chi-combination-index", String(idx));
+-      btn.textContent = `吃法${idx + 1}：${combo.join(" ")}`;
+-      btn.disabled = lockAllActions || model.submitting;
+-      btn.addEventListener("click", () => {
+-        submitAction("chi", idx);
+-      });
+-      chiChoicesEl.appendChild(btn);
+-    });
+-  }
++  renderChiCombinationChoices(model, lockAllActions);
+   document.getElementById("availableActionTitle").textContent = scope === "response" ? "可响应：" : scope === "turn" ? "可操作：" : "当前动作：";
+   const robKongLabel = (UiCopy.table && UiCopy.table.robKongLabel) || "抢杠胡";
+   document.querySelectorAll("[data-action-id]").forEach((btn) => {
+     const actionId = btn.getAttribute("data-action-id");
+     const action = actionMap.get(actionId) || { label: btn.textContent, available: false, reasonText: "当前不可用" };
+     const actionLabelFallback = { hu: "胡", pass: "过", peng: "碰", gang: "杠", chi: "吃", discard: "出牌", confirm: "确认", cancel: "取消" };
+     let labelText = action.label && action.label !== actionId ? action.label : (actionLabelFallback[actionId] || action.label || actionId);
+     // 抢杠胡：快照/引擎标 isRobbingKong 或 label 已是产品文案；UI 不自算可否抢
+     if (actionId === "hu" && action.available && (model.isRobbingKong || labelText === robKongLabel)) {
+       labelText = robKongLabel;
+@@ -1122,20 +1161,27 @@ function renderActionBar(model) {
+     btn.classList.remove("action-primary", "action-main-path", "action-available", "action-disabled", "hidden-by-phase");
+     btn.removeAttribute("data-primary");
+     const phaseScope = (btn.getAttribute("data-phase-scope") || "").split(",");
+     const hiddenByPhase = scope === "none" || !phaseScope.includes(scope) || actionId === "confirm" || actionId === "cancel";
+     if (hiddenByPhase) {
+       btn.classList.add("hidden-by-phase");
+       btn.disabled = true;
+       return;
+     }
+ 
++    // 能吃时吃钮改由牌组承担
++    if (actionId === "chi" && getChiCombinations(model).length > 0) {
++      btn.classList.add("hidden-by-phase");
++      btn.disabled = true;
++      return;
++    }
++
+     const shouldShow = shouldShowByPriority(actionId);
+     if (!shouldShow) {
+       btn.classList.add("hidden-by-phase");
+       btn.disabled = true;
+       return;
+     }
+ 
+     let disabled = lockAllActions || model.submitting || !action.available;
+     let reasonText = action.reasonText;
+     if (scope === "turn" && actionId === "discard" && appState.selectedTileIndex === null) {
+@@ -1176,21 +1222,22 @@ function renderActionBar(model) {
+     actionStageSummary.textContent = `出牌阶段：点已抬起的牌即可打出；换牌时先点按抬起，再点一次打出。`;
+   } else {
+     actionStageSummary.textContent = "当前不可操作：请等待系统推进到可行动阶段。";
+   }
+ 
+   const conventionNote = document.getElementById("responseConventionNote");
+   if (conventionNote) {
+     conventionNote.textContent =
+       (UiCopy.table && UiCopy.table.responseConventionNote) ||
+       "响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验";
+-    conventionNote.classList.toggle("hidden", scope !== "response");
++    const showConventionNote = IS_ACCEPTANCE_MODE && scope === "response";
++    conventionNote.classList.toggle("hidden", !showConventionNote);
+   }
+ 
+   const resultButton = document.getElementById("openResult");
+   resultButton.classList.remove("hidden-by-phase");
+ 
+   if (!availableReasonList.childElementCount) {
+     const li = document.createElement("li");
+     li.textContent = scope === "response" ? "无" : scope === "turn" ? "无" : "无";
+     availableReasonList.appendChild(li);
+   }
+@@ -1906,35 +1953,30 @@ async function createGame() {
+   }
+ }
+ 
+ async function submitAction(actionId, chiCombinationIndex) {
+   if (appState.phase === "table_loading" || appState.tableSnapshot.phase === "ended") {
+     appState.inlineError = makeRecoverableError("本局已结束或仍在加载，当前不可提交动作");
+     showToast("当前不可操作", "error");
+     rerender();
+     return;
+   }
+-  // 点「吃」且服务端给出多组吃法时，先在动作区选组（不直接提交，避免无选择被拒）
+   if (actionId === "chi" && !Number.isInteger(chiCombinationIndex)) {
+     const currentModel = getCurrentViewModel();
+-    const chiAction = (currentModel.availableActions || []).find((a) => a.id === "chi");
+-    const combos =
+-      chiAction && Array.isArray(chiAction.chiCombinations) ? chiAction.chiCombinations : [];
+-    if (combos.length > 1) {
+-      appState.selectedActionId = actionId;
+-      appState.chiChoices = combos;
+-      appState.inlineError = null;
+-      rerender();
++    const combos = getChiCombinations(currentModel);
++    if (combos.length === 1) {
++      chiCombinationIndex = 0;
++    } else if (combos.length > 1) {
++      announceForScreenReader("先选一组牌");
+       return;
+     }
+   }
+-  if (actionId !== "chi") appState.chiChoices = null;
+   appState.selectedActionId = actionId;
+   appState.submitting = true;
+   appState.inlineError = null;
+   rerender();
+ 
+   const handler = appState.actionHandler || defaultActionHandler;
+   try {
+     const model = getCurrentViewModel();
+     const payload = {
+       selectedTileIndex: appState.selectedTileIndex,
+@@ -1948,30 +1990,28 @@ async function submitAction(actionId, chiCombinationIndex) {
+       // 被服务端拒绝时采纳服务端最新快照恢复界面，避免停留在旧态冻结
+       const serverSnapshot =
+         result.snapshot ||
+         result.nextModel ||
+         (result.error &&
+           result.error.diagnosticContext &&
+           result.error.diagnosticContext.snapshot);
+       if (serverSnapshot) {
+         appState.tableSnapshot = serverSnapshot;
+         appState.selectedTileIndex = null;
+-        appState.chiChoices = null;
+       }
+       withTableUpdate({ diagnostics: { ...appState.tableSnapshot.diagnostics, lastError: appState.inlineError } });
+       showToast(appState.inlineError.message, "error");
+       return;
+     }
+ 
+     appState.inlineError = null;
+     appState.selectedTileIndex = null;
+-    appState.chiChoices = null;
+     appState.tableSnapshot = result.nextModel;
+     showToast("操作成功", "normal");
+ 
+     if (result.openResult) {
+       document.getElementById("resultModal").classList.remove("hidden");
+     }
+   } catch (err) {
+     appState.inlineError = makeRecoverableError("状态同步失败，请重试");
+     withTableUpdate({
+       globalError: {
+@@ -2210,48 +2250,69 @@ function bindEvents() {
+       const currentIndex = appState.selectedTileIndex === null ? (step > 0 ? -1 : 0) : appState.selectedTileIndex;
+       const nextIndex = (currentIndex + step + model.selfHand.length) % model.selfHand.length;
+       appState.selectedTileIndex = nextIndex;
+       announceForScreenReader(`已选中手牌 ${model.selfHand[nextIndex]}`);
+       event.preventDefault();
+       rerender();
+       return;
+     }
+ 
+     if (event.key === "Enter") {
++      // 响应窗吃组须先于出牌早退，保证 Enter 截取切片含 chiCombinations / 先选一组牌
++      if (model.phase === "response_window") {
++        const actionMap = new Map((model.availableActions || []).map((a) => [a.id, a]));
++        const hu = actionMap.get("hu");
++        const peng = actionMap.get("peng");
++        const gang = actionMap.get("gang");
++        if (!(hu && hu.available) && !(peng && peng.available) && !(gang && gang.available)) {
++          const combos = getChiCombinations(model);
++          if (combos.length === 1) {
++            submitAction("chi", 0);
++            event.preventDefault();
++            return;
++          }
++          if (combos.length > 1) {
++            announceForScreenReader("先选一组牌");
++            event.preventDefault();
++            return;
++          }
++        }
++      }
+       const hosting = Boolean(model.autoHost);
+       const canDiscard =
+         !hosting &&
+         model.phase === "player_turn" &&
+         (model.availableActions || []).some((a) => a.id === "discard" && a.available);
+       const huReady = (model.availableActions || []).some((a) => a.id === "hu" && a.available);
+       if (canDiscard && !huReady && appState.selectedTileIndex !== null) {
+         submitAction("discard");
+         event.preventDefault();
+         return;
+       }
+       const primaryBtn = getPrimaryActionForPhase(model);
+-      if (!primaryBtn) {
++      // 过永不作为 Enter 主路径
++      if (!primaryBtn || primaryBtn.getAttribute("data-action-id") === "pass") {
+         announceForScreenReader("当前阶段没有可执行主动作");
+         return;
+       }
+       primaryBtn.click();
+       event.preventDefault();
+       return;
+     }
+ 
+     if (/^[1-9]$/.test(event.key)) {
+       const index = Number(event.key) - 1;
+       const visibleButtons = getVisibleActionButtons();
+       const target = visibleButtons[index];
+       if (!target) return;
+       if (target.disabled) {
+-        announceForScreenReader(`${target.textContent} 当前不可用`);
++        announceForScreenReader(`${target.getAttribute("aria-label") || target.textContent} 当前不可用`);
+         event.preventDefault();
+         return;
+       }
+       target.click();
+       event.preventDefault();
+     }
+   };
+ 
+   window.addEventListener("keydown", handleKeyboardShortcut, true);
+ }
+@@ -2439,21 +2500,20 @@ window.resetMajiangPrototype = function resetMajiangPrototype() {
+   appState.lobby = createDefaultLobbyState();
+   appState.sessionScore = createDefaultSessionScore();
+   appState.sessionAppliedGameId = null;
+   appState.clearConfirmOpen = false;
+   appState.replayView = null;
+   appState.route = "lobby";
+   appState.phase = "lobby_idle";
+   appState.tableSnapshot = createDefaultTableSnapshot();
+   appState.selectedTileIndex = null;
+   appState.selectedActionId = null;
+-  appState.chiChoices = null;
+   appState.submitting = false;
+   appState.inlineError = null;
+   appState.contextExpanded = false;
+   appState.diagnosticsExpanded = false;
+   appState.lobbyDiagnosticsExpanded = false;
+   appState.sideTab = "events";
+   appState.sidePanelExpanded = false;
+   appState.lastActionScope = "none";
+   appState.disabledReasonExpanded = false;
+   appState.actionExplainDrawerOpen = false;
+diff --git a/docs/majiang/web-ui-prototype/index.html b/docs/majiang/web-ui-prototype/index.html
+index 0c580ec..0b02f94 100644
+--- a/docs/majiang/web-ui-prototype/index.html
++++ b/docs/majiang/web-ui-prototype/index.html
+@@ -282,22 +282,22 @@
+         </aside>
+         </main>
+ 
+         <section class="table-bottom-anchor">
+         <section class="action-bar action-seal-bar" role="group" aria-label="动作栏，可用数字键1到9执行可见动作">
+           <div id="actionStageSummary" class="action-stage-summary"></div>
+           <button type="button" class="action-btn action-seal" data-action-id="hu" data-phase-scope="response,turn">胡</button>
+           <button type="button" class="action-btn action-seal action-secondary-choice" data-action-id="peng" data-phase-scope="response">碰</button>
+           <button type="button" class="action-btn action-seal action-secondary-choice" data-action-id="gang" data-phase-scope="response,turn">杠</button>
+           <button type="button" class="action-btn action-seal action-secondary-choice" data-action-id="chi" data-phase-scope="response">吃</button>
++          <div id="chiCombinationChoices" class="chi-combination-choices hidden" role="group" aria-label="吃法牌组"></div>
+           <button type="button" class="action-btn action-seal action-pass" data-action-id="pass" data-phase-scope="response">过</button>
+-          <div id="chiCombinationChoices" class="chi-combination-choices hidden" role="group" aria-label="吃法选择"></div>
+           <button type="button" class="action-btn action-seal action-confirm-cancel" data-action-id="confirm" data-phase-scope="turn" hidden>确认</button>
+           <button type="button" class="action-btn action-seal action-confirm-cancel" data-action-id="cancel" data-phase-scope="turn" hidden>取消</button>
+           <button id="openResult" type="button" class="action-btn action-seal action-secondary action-btn-aux">查看结算</button>
+         </section>
+         <p id="responseConventionNote" class="response-convention-note hidden" role="note">响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验</p>
+ 
+         <section class="hand-panel">
+           <div class="hand-head">
+             <span>你的手牌</span>
+             <label class="auto-host-toggle" title="听牌后可托管">
+diff --git a/docs/majiang/web-ui-prototype/styles.css b/docs/majiang/web-ui-prototype/styles.css
+index 758d713..54c4072 100644
+--- a/docs/majiang/web-ui-prototype/styles.css
++++ b/docs/majiang/web-ui-prototype/styles.css
+@@ -2901,20 +2901,104 @@ body {
+ 
+ /* MJ-T3-CENTER-01：印章动作条贴手牌 */
+ .action-seal-bar {
+   display: flex;
+   align-items: flex-end;
+   justify-content: center;
+   gap: 12px;
+   border-radius: 16px;
+ }
+ 
++.chi-combination-choices {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: flex-end;
++  justify-content: center;
++  gap: 8px;
++}
++
++.chi-combination-choices.hidden {
++  display: none !important;
++}
++
++.chi-combination-btn {
++  display: inline-flex;
++  align-items: flex-end;
++  gap: 2px;
++  padding: 4px 6px 6px;
++  border-radius: 8px;
++  border: 1px solid rgba(232, 197, 122, 0.72);
++  background: rgba(12, 22, 18, 0.35);
++  cursor: pointer;
++}
++
++.chi-combination-btn:hover:not(:disabled) {
++  transform: translateY(-2px);
++}
++
++.chi-combination-btn:focus-visible {
++  outline: 2px solid var(--gold-2);
++  outline-offset: 2px;
++}
++
++.chi-combination-btn:disabled {
++  cursor: default;
++  opacity: 0.7;
++}
++
++.chi-combination-tile {
++  position: relative;
++  width: 44px;
++  min-height: 60px;
++  border-radius: 6px 6px 4px 4px;
++  border: 1px solid #c8b894;
++  background: linear-gradient(180deg, var(--tile-face-cream) 0%, #f4e7cd 68%, var(--tile-face-base) 100%);
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  padding: 3px 2px 6px;
++}
++
++.chi-combination-tile .tile-text-sr {
++  position: absolute;
++  width: 1px;
++  height: 1px;
++  overflow: hidden;
++  clip: rect(0, 0, 0, 0);
++}
++
++.tile-asset--chi-choice .tile-atlas {
++  width: 34px;
++  height: 46px;
++}
++
++.tile-asset--chi-choice .tile-sprite {
++  width: 28px;
++  height: 38px;
++}
++
++.chi-combination-tile--called {
++  border-color: rgba(232, 186, 72, 0.95);
++  box-shadow: 0 0 0 1px rgba(232, 186, 72, 0.7);
++  transform: translateY(-3px);
++}
++
++@media (max-width: 720px) {
++  .action-seal-bar {
++    flex-wrap: wrap;
++  }
++
++  .chi-combination-choices {
++    flex-basis: 100%;
++  }
++}
++
+ .action-bar::before {
+   content: none;
+ }
+ 
+ .action-stage-summary {
+   /* 桌面主舞台不展示说明条；文案仍供抽屉/读屏复用 */
+   position: absolute;
+   width: 1px;
+   height: 1px;
+   padding: 0;
+@@ -3083,34 +3167,34 @@ body {
+ .action-btn.action-seal[data-action-id="peng"],
+ .action-btn.action-seal[data-action-id="gang"],
+ .action-btn.action-seal.action-secondary-choice {
+   --seal-h: 44px;
+   --seal-min-w: 72px;
+   min-height: 44px;
+   min-width: 72px;
+   font-size: 16px;
+ }
+ 
+-/* 「过」小号更暗 + 右移空隙；不得镀金 */
++/* 「过」可读 + 右移空隙；不得镀金 */
+ .action-btn.action-seal.action-pass,
+ .action-btn.action-seal[data-action-id="pass"] {
+-  --seal-h: 40px;
+-  --seal-min-w: 56px;
+-  min-height: 40px;
+-  min-width: 56px;
+-  max-width: 64px;
+-  padding: 0 10px;
+-  font-size: 14px;
++  --seal-h: 44px;
++  --seal-min-w: 72px;
++  min-height: 44px;
++  min-width: 72px;
++  max-width: none;
++  padding: 0 14px;
++  font-size: 16px;
+   margin-inline-start: 20px;
+-  color: #c8d0dc;
++  color: #e8eef6;
+   background: linear-gradient(180deg, #15201c, #0a1210);
+-  border: 1px solid rgba(160, 175, 190, 0.35);
++  border: 1px solid rgba(160, 175, 190, 0.45);
+   box-shadow:
+     inset 0 1px 0 rgba(255, 255, 255, 0.04),
+     0 4px 10px rgba(0, 0, 0, 0.4);
+   text-shadow: none;
+ }
+ 
+ /* 非胡主路径：中号醒目暗印，不用大块镀金（排除过，避免盖掉过防御） */
+ .action-btn.action-seal.action-main-path:not([data-action-id="hu"]):not([data-action-id="pass"]):not(.action-pass),
+ .action-btn.action-seal.action-primary:not([data-action-id="hu"]):not([data-action-id="pass"]):not(.action-pass) {
+   min-width: 80px;
+@@ -3123,30 +3207,30 @@ body {
+     inset 0 1px 0 rgba(255, 255, 255, 0.1),
+     0 0 0 1px rgba(90, 70, 30, 0.35),
+     0 8px 16px rgba(0, 0, 0, 0.4);
+ }
+ 
+ /* 防御：即便误加 main-path，过也不镀金（置于非胡主路径之后，同特异性时后写生效） */
+ .action-btn.action-seal.action-pass.action-main-path,
+ .action-btn.action-seal.action-pass.action-primary,
+ .action-btn.action-seal[data-action-id="pass"].action-main-path,
+ .action-btn.action-seal[data-action-id="pass"].action-primary {
+-  --seal-h: 40px;
+-  --seal-min-w: 56px;
+-  min-height: 40px;
+-  min-width: 56px;
+-  max-width: 64px;
+-  padding: 0 10px;
+-  font-size: 14px;
++  --seal-h: 44px;
++  --seal-min-w: 72px;
++  min-height: 44px;
++  min-width: 72px;
++  max-width: none;
++  padding: 0 14px;
++  font-size: 16px;
+   background: linear-gradient(180deg, #15201c, #0a1210);
+-  border-color: rgba(160, 175, 190, 0.35);
+-  color: #c8d0dc;
++  border-color: rgba(160, 175, 190, 0.45);
++  color: #e8eef6;
+   box-shadow:
+     inset 0 1px 0 rgba(255, 255, 255, 0.04),
+     0 4px 10px rgba(0, 0, 0, 0.4);
+ }
+ 
+ /* 胡最大：阶段 A ~22px / 96×56；特异性压过 .action-main-path 金属大钮 */
+ .action-btn.action-seal[data-action-id="hu"].action-main-path,
+ .action-btn.action-seal[data-action-id="hu"].action-primary,
+ .action-btn[data-action-id="hu"].action-main-path,
+ .action-btn[data-action-id="hu"].action-primary {
+@@ -4378,28 +4462,29 @@ td {
+   .action-btn.action-seal[data-action-id="gang"] {
+     --seal-h: 40px;
+     --seal-min-w: 64px;
+     min-height: 40px;
+     min-width: 64px;
+     font-size: 14px;
+   }
+ 
+   .action-btn.action-seal.action-pass,
+   .action-btn.action-seal[data-action-id="pass"] {
+-    --seal-h: 36px;
+-    --seal-min-w: 48px;
+-    min-height: 36px;
+-    min-width: 48px;
+-    max-width: 56px;
+-    font-size: 13px;
++    --seal-h: 44px;
++    --seal-min-w: 72px;
++    min-height: 44px;
++    min-width: 72px;
++    max-width: none;
++    font-size: 16px;
+     margin-inline-start: 12px;
+-    padding: 0 8px;
++    padding: 0 14px;
++    color: #e8eef6;
+   }
+ 
+   .action-btn.action-seal[data-action-id="hu"].action-main-path,
+   .action-btn.action-seal[data-action-id="hu"].action-primary,
+   .action-btn[data-action-id="hu"].action-main-path,
+   .action-btn[data-action-id="hu"].action-primary {
+     --seal-h: 52px;
+     --seal-min-w: 88px;
+     min-width: 88px;
+     min-height: 52px;
+diff --git a/docs/majiang/web-ui-prototype/ui-copy.js b/docs/majiang/web-ui-prototype/ui-copy.js
+index 6bec2d6..e9001da 100644
+--- a/docs/majiang/web-ui-prototype/ui-copy.js
++++ b/docs/majiang/web-ui-prototype/ui-copy.js
+@@ -59,21 +59,21 @@
+   };
+ 
+   const table = {
+     loadingTitle: busyState("加载牌桌"),
+     loadingBody: busyState("同步对局状态"),
+     loadingFeedback: busyState("加载牌桌"),
+     ghostPillLabel: "本局鬼",
+     wallEmptyLabel: "空",
+     wallEmptyHint: "牌山已空",
+     robKongLabel: "抢杠胡",
+-    /** 响应窗缺真机静帧：GD-CONV 暂定排布，诚实待人验 */
++    /** 验收模式可显示；正式对局必须隐藏 */
+     responseConventionNote: "响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验",
+   };
+ 
+   const result = {
+     modeGhost: "鬼牌局",
+     modePlain: "无鬼局",
+     modeLineGhost: "推倒胡 · 鬼牌局",
+     modeLinePlain: "推倒胡 · 无鬼局",
+     sessionHint: "会话累计（关页清零）",
+     restart: "再来一局",
+diff --git a/docs/superpowers/specs/2026-11-18-majiang-web-e2e-catalog-design.md b/docs/superpowers/specs/2026-11-18-majiang-web-e2e-catalog-design.md
+index 1d1a8cf..05c77b3 100644
+--- a/docs/superpowers/specs/2026-11-18-majiang-web-e2e-catalog-design.md
++++ b/docs/superpowers/specs/2026-11-18-majiang-web-e2e-catalog-design.md
+@@ -39,21 +39,21 @@
+ | E08 | 点炮胡 + 分数 | `hu-ready` | `ron`；分非全 0；零和 | smoke |
+ | E09 | 必现过 | **新** `pass-ready` | 有副露可过 → 过后续局不崩 | full |
+ | E10 | 必现明杠 | **新** `gang-ready` | did:gang → 可继续 | full |
+ | E11 | 自摸胡 + 分数 | **新** `tsumo-ready` | `tsumo`；分校验同 E08 | full |
+ | E12 | 真流局 | **新** `draw-ready` | `draw`；delta 全 0 | full |
+ | E13 | 合法出牌 | **新** `discard-ready`（开局即 `player_turn` 且指定可出下标） | 河牌/手牌变化正确 | full |
+ | E14 | 非法动作 ID | API 桌 | 拒绝且不脏写 | full |
+ | E15 | 广东术语文案 | 局内关键态 | 可见文案无「荣和 / 立直 / 听牌」 | full |
+ | E16 | 暗杠 / 补杠 | **新** 若 Session 能装 | 点杠后状态合理 | full；不能装则 `defer` |
+ | E17 | 异常终止 abort | 示意已有；真 abort 若无入口 | 无入口则 `defer` | full / defer |
+-| E18 | 多组吃选组 | `chi-multi-ready` | 点吃只开选组；选组后副露为所选 | full |
++| E18 | 多组吃牌组直选 | `chi-multi-ready` | 开窗即见 3 组实体牌；点所选组后副露为该组 | full |
+ | E19 | 复盘与最近对局 | `hu-ready` | 复盘步进、Esc 回焦、大厅最近对局与清空累计 | smoke |
+ 
+ ### 硬不做（本波）
+ 
+ - 不扫全部番种 / 牌型（留 `tests/majiang/win-conditions/`）
+ - 不做视觉冲顶截图对比（功能绿 ≠ 视觉通过）
+ - 不改 `src/majiang/core/` 权威判定（只装牌面 / 响应窗夹具）
+ - 不把 full 默认挂进 `majiang:dual:smoke`
+ 
+ ## 4. 架构
+diff --git a/scripts/test/majiang-web-e2e-catalog.js b/scripts/test/majiang-web-e2e-catalog.js
+index 8eb9fd8..b875c65 100644
+--- a/scripts/test/majiang-web-e2e-catalog.js
++++ b/scripts/test/majiang-web-e2e-catalog.js
+@@ -34,21 +34,21 @@ const CASES = [
+     id: 'E17',
+     title: '异常终止 abort',
+     tier: 'full',
+     runner: 'abortTrue',
+     fixture: null,
+     defer: true,
+     deferReason: '真 abort 无 API 入口则保持 defer；E03 示意已覆盖样式',
+   },
+   {
+     id: 'E18',
+-    title: '多组吃选组',
++    title: '多组吃牌组直选',
+     tier: 'full',
+     runner: 'chiMultiSelect',
+     fixture: 'chi-multi-ready',
+   },
+   {
+     id: 'E19',
+     title: '复盘与最近对局',
+     tier: 'smoke',
+     runner: 'replayAndRecent',
+     fixture: 'hu-ready',
+diff --git a/scripts/test/majiang-web-e2e.js b/scripts/test/majiang-web-e2e.js
+index 5224171..ecc75d7 100644
+--- a/scripts/test/majiang-web-e2e.js
++++ b/scripts/test/majiang-web-e2e.js
+@@ -402,30 +402,31 @@ async function playToEndViaUi(baseUrl) {
+         }
+         illegalChecked = true;
+         continue;
+       }
+ 
+       if (snap.phase === 'response_window') {
+         const actionId = pickResponseAction(snap.actions);
+         if (!actionId) {
+           throw new Error(`response_window without actions at step ${steps}: ${JSON.stringify(snap)}`);
+         }
+-        // 多组吃：点「吃」只打开选组界面（无 POST），须在选组界面点第一组才提交
++        // 多组吃：开窗即见牌组，点第一组才提交；禁止先 submit(chi) 再选
+         if (actionId === 'chi') {
+           const chiCombinations = await page.evaluate(() =>
+             window.__majiangE2e.getChiCombinations
+               ? window.__majiangE2e.getChiCombinations()
+               : []
+           );
+           if (Array.isArray(chiCombinations) && chiCombinations.length > 1) {
+-            await page.evaluate(async () => {
+-              await window.__majiangE2e.submit('chi');
++            await page.waitForSelector('[data-chi-combination-index="0"]', {
++              timeout: 10000,
++              state: 'visible',
+             });
+             await Promise.all([
+               page.waitForResponse(
+                 (r) => r.url().includes('/actions') && r.request().method() === 'POST',
+                 { timeout: 120000 }
+               ),
+               page.click('[data-chi-combination-index="0"]'),
+             ]);
+             actionsSeen['did:chi'] = (actionsSeen['did:chi'] || 0) + 1;
+             actionsSeen['did:chi:selected-first'] =
+@@ -574,22 +575,22 @@ async function assertMeldFixtureViaUi(base, fixture, actionId) {
+ 
+ async function runMeldFixtureE2e() {
+   return withApiServer(async (base) => {
+     const peng = await assertMeldFixtureViaUi(base, 'peng-ready', 'peng');
+     const chi = await assertMeldFixtureViaUi(base, 'chi-ready', 'chi');
+     return { peng, chi };
+   });
+ }
+ 
+ /**
+- * E18：多组吃选组旅程。
+- * 点「吃」只打开选组（无 POST）→ 点所选组才提交 → 副露为所选组合。
++ * E18：多组吃牌组直选。
++ * 开窗即见 3 组实体牌（无「吃」钮、无 POST）→ 点所选组才提交 → 副露为所选组合。
+  */
+ async function assertChiMultiSelectViaUi(base) {
+   return withBrowser(async (page) => {
+     await page.goto(`${base}/index.html?fixture=chi-multi-ready`, {
+       waitUntil: 'domcontentloaded',
+       timeout: 60000,
+     });
+     await page.waitForFunction(() => window.__majiangApiBridgeInstalled === true, null, {
+       timeout: 10000,
+     });
+@@ -619,42 +620,56 @@ async function assertChiMultiSelectViaUi(base) {
+ 
+     const combosBefore = await page.evaluate(() => window.__majiangE2e.getChiCombinations());
+     if (JSON.stringify(combosBefore) !== JSON.stringify([
+       ['3万', '4万', '5万'],
+       ['4万', '5万', '6万'],
+       ['5万', '6万', '7万'],
+     ])) {
+       throw new Error(`chi-multi-ready unexpected combos: ${JSON.stringify(combosBefore)}`);
+     }
+ 
+-    // 点吃：只展开选组，不得立刻 POST /actions
++    await page.waitForSelector('[data-chi-combination-index="2"]', {
++      timeout: 10000,
++      state: 'visible',
++    });
++
++    const chiSealVisible = await page.evaluate(() => {
++      const btn = document.querySelector('[data-action-id="chi"]');
++      if (!btn) return false;
++      const style = window.getComputedStyle(btn);
++      return style.display !== 'none' && style.visibility !== 'hidden' && !btn.classList.contains('hidden-by-phase');
++    });
++    if (chiSealVisible) {
++      throw new Error('chi multi: chi seal must stay hidden when combination tiles are shown');
++    }
++
++    const groupCount = await page.$$eval('[data-chi-combination-index]', (nodes) => nodes.length);
++    if (groupCount !== 3) {
++      throw new Error(`chi multi: expected 3 combination buttons, got ${groupCount}`);
++    }
++
++    const bodyText = await page.evaluate(() => document.body.innerText || '');
++    if (/吃法\s*[123]/.test(bodyText)) {
++      throw new Error('chi multi: must not show 吃法1/2/3 text');
++    }
++
+     let prematurePost = false;
+     const onPremature = (r) => {
+       if (r.url().includes('/actions') && r.request().method() === 'POST') {
+         prematurePost = true;
+       }
+     };
+     page.on('response', onPremature);
+     try {
+-      await page.evaluate(async () => {
+-        await window.__majiangE2e.submit('chi');
+-      });
+-      await page.waitForSelector('[data-chi-combination-index="2"]', {
+-        timeout: 10000,
+-        state: 'visible',
+-      });
+       await page.waitForTimeout(200);
+       if (prematurePost) {
+-        throw new Error('chi multi: submit(chi) must not POST before combination pick');
+-      }
+-      if ((await page.evaluate(() => window.__majiangE2e.getPhase())) !== 'response_window') {
+-        throw new Error('chi multi: phase changed before combination pick');
++        throw new Error('chi multi: opening response window must not POST before combination pick');
+       }
+     } finally {
+       page.off('response', onPremature);
+     }
+ 
+     await Promise.all([
+       page.waitForResponse(
+         (r) => r.url().includes('/actions') && r.request().method() === 'POST',
+         { timeout: 60000 }
+       ),
+diff --git a/tests/majiang/web-table-v3.test.ts b/tests/majiang/web-table-v3.test.ts
+index 4b61797..2ed1f94 100644
+--- a/tests/majiang/web-table-v3.test.ts
++++ b/tests/majiang/web-table-v3.test.ts
+@@ -81,43 +81,84 @@ describe('CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01', () => {
+     expect(huIdx).to.be.greaterThan(-1);
+     expect(huIdx).to.be.lessThan(pengIdx);
+   });
+ 
+   it('响应窗可见动作序为胡碰杠吃过（过在末）', () => {
+     const fn = js.match(/function getResponseVisibleActionIds[\s\S]*?\n\}/);
+     expect(fn, '须有 getResponseVisibleActionIds').to.exist;
+     expect(fn![0]).to.match(/\[["']hu["']\s*,\s*["']peng["']\s*,\s*["']gang["']\s*,\s*["']chi["']\s*,\s*["']pass["']\]/);
+   });
+ 
+-  it('印章条 DOM 视觉序：过在吃之后（过靠右）', () => {
++  it('印章条 DOM 视觉序：胡碰杠之后是吃组槽，过仍靠右', () => {
+     const bar = html.match(/action-seal-bar[\s\S]*?<\/section>/);
+     expect(bar, '须有 action-seal-bar').to.exist;
+     const hu = bar![0].search(/data-action-id=["']hu["']/);
+     const peng = bar![0].search(/data-action-id=["']peng["']/);
+     const gang = bar![0].search(/data-action-id=["']gang["']/);
+     const chi = bar![0].search(/data-action-id=["']chi["']/);
++    const chiSlot = bar![0].search(/id=["']chiCombinationChoices["']/);
+     const pass = bar![0].search(/data-action-id=["']pass["']/);
+     expect(hu).to.be.lessThan(peng);
+     expect(peng).to.be.lessThan(gang);
+     expect(gang).to.be.lessThan(chi);
+-    expect(chi).to.be.lessThan(pass);
++    expect(chi).to.be.lessThan(chiSlot);
++    expect(chiSlot).to.be.lessThan(pass);
++    expect(bar![0]).to.match(/id=["']chiCombinationChoices["'][^>]*aria-label=["']吃法牌组["']/);
+   });
+ 
+   it('过钮印章样式合同：小号暗印且无主路径镀金钩子绑在 pass 上', () => {
+     expect(css).to.match(/\.action-btn\.action-seal\.action-pass|\.action-btn\.action-seal\[data-action-id=["']pass["']\]/);
+     // pass 选择器块内不得出现 --gold-1 满填主钮口径（金色主路径只属于胡）
+     const passBlock = css.match(/\.action-btn\.action-seal(?:\.action-pass|\[data-action-id=["']pass["']\])[^{]*\{[^}]+\}/);
+     expect(passBlock, '须有 pass 印章覆盖规则').to.exist;
+     expect(passBlock![0]).to.not.match(/var\(--gold-1\)/);
+     expect(css).to.match(/action-pass[\s\S]{0,200}margin-inline-start|margin-inline-start[\s\S]{0,80}pass/);
+   });
+ 
++  it('吃组开窗即渲染实体牌，禁止吃法文字两步', () => {
++    expect(js).to.match(/function renderChiCombinationChoices/);
++    expect(js).to.match(/applyTileVisual\(/);
++    expect(js).to.match(/chiCombinations/);
++    expect(js).to.match(/aria-label["'\s,]+[`'"]吃 /);
++    expect(js).to.not.match(/吃法\$\{/);
++    expect(js).to.not.match(/吃法1/);
++    expect(js).to.match(/submitAction\(\s*["']chi["']\s*,\s*idx\s*\)/);
++  });
++
++  it('响应窗能吃时隐藏吃钮，且一组吃也必须带下标 0', () => {
++    expect(js).to.match(/actionId === ["']chi["'][\s\S]{0,200}hidden-by-phase|chiCombinations[\s\S]{0,400}hidden-by-phase/);
++    expect(js).to.match(/chiCombinationIndex\s*=\s*0|submitAction\(\s*["']chi["']\s*,\s*0\s*\)/);
++  });
++
++  it('多组吃时 Enter 不得擅自选定一组', () => {
++    expect(js).to.match(/先选一组牌/);
++    const enter = js.match(/if \(event\.key === ["']Enter["']\)[\s\S]*?event\.preventDefault\(\);\s*return;/);
++    expect(enter, '须能截取 Enter 分支').to.exist;
++    expect(enter![0]).to.match(/先选一组牌|chiCombinations/);
++  });
++
++  it('过钮可读下限：字号不低于兄弟印 16px，高度接近碰杠', () => {
++    const passBlock = css.match(/\.action-btn\.action-seal(?:\.action-pass|\[data-action-id=["']pass["']\])[^{]*\{[^}]+\}/);
++    expect(passBlock, '须有 pass 印章覆盖规则').to.exist;
++    expect(passBlock![0]).to.match(/font-size:\s*16px/);
++    expect(passBlock![0]).to.match(/min-height:\s*44px/);
++    expect(passBlock![0]).to.not.match(/var\(--gold-1\)/);
++  });
++
++  it('吃组浅金细边且焦点不用网页蓝框', () => {
++    expect(css).to.match(/\.chi-combination-btn/);
++    expect(css).to.match(/\.chi-combination-tile--called/);
++    expect(css).to.match(/\.chi-combination-btn:focus-visible/);
++    expect(css).to.match(/\.chi-combination-btn:focus-visible[\s\S]{0,180}(gold|--gold)/);
++    expect(css).to.not.match(/\.chi-combination-btn:focus[^{]*\{[^}]*outline:\s*[^;]*blue/i);
++  });
++
+   it('胡/杠按钮 phase-scope 含 turn，出牌回合可暗杠与自摸胡', () => {
+     const hu = html.match(/data-action-id=["']hu["'][^>]*>/);
+     const gang = html.match(/data-action-id=["']gang["'][^>]*>/);
+     expect(hu?.[0], '须有胡钮').to.match(/data-phase-scope=["'][^"']*\bturn\b/);
+     expect(gang?.[0], '须有杠钮').to.match(/data-phase-scope=["'][^"']*\bturn\b/);
+   });
+ 
+   it('副露牌面给出确定高度，避免图集百分比高度塌成空白', () => {
+     expect(css).to.match(/\.meld-zone\s+\.tile-mini\.has-tile-atlas\s*\{[^}]*height:\s*44px/);
+     expect(css).to.match(/\.meld-zone\s+\.tile-mini\.has-tile-atlas\s+\.tile-atlas\s*\{[^}]*height:\s*40px/);
+@@ -213,28 +254,29 @@ describe('F-Table 局内桌心与响应', () => {
+   });
+ 
+   it('抢杠胡：isRobbingKong 时胡钮产品文案；响应窗仅可执行可见', () => {
+     expect(js).to.match(/robKongLabel|抢杠胡/);
+     expect(js).to.match(/model\.isRobbingKong/);
+     expect(js).to.match(/shouldShowByPriority/);
+     expect(uiCopy).to.match(/robKongLabel:\s*["']抢杠胡["']/);
+     expect(adapter).to.match(/hu\.label\s*=\s*["']抢杠胡["']/);
+   });
+ 
+-  it('牌山空可读；响应窗 GD-CONV 暂定注诚实标注', () => {
++  it('牌山空可读；正式对局不露 GD-CONV 调试注', () => {
+     expect(js).to.match(/wallEmptyLabel|is-wall-empty/);
+     expect(js).to.match(/wallCount\)\s*===\s*0|Number\(model\.wallCount\)\s*===\s*0/);
+     expect(html).to.match(/id=["']responseConventionNote["']/);
+-    expect(uiCopy).to.match(/responseConventionNote/);
+-    expect(uiCopy).to.match(/GD-CONV/);
+-    expect(js).to.match(/responseConventionNote/);
+     expect(css).to.match(/\.response-convention-note/);
++    expect(js).to.match(/responseConventionNote/);
++    expect(js).to.match(/IS_ACCEPTANCE_MODE/);
++    expect(js).to.match(/conventionNote\.classList\.toggle\(\s*["']hidden["']\s*,/);
++    expect(js).to.not.match(/conventionNote\.classList\.toggle\(\s*["']hidden["']\s*,\s*scope !== ["']response["']\s*\)/);
+   });
+ 
+   it('手牌鬼弱区分钩子在场；不引入前端 canHu/canPeng 规则计算', () => {
+     expect(js).to.match(/tile--ghost/);
+     expect(js).to.match(/function isGhostHandTile/);
+     expect(css).to.match(/\.tile\.tile--ghost|tile--ghost/);
+     // 禁止 UI 自造权威判定（允许读 availableActions / reasonText）
+     expect(js).to.not.match(/RuleEngine\.can(Hu|Peng|Gang)/);
+     expect(js).to.not.match(/computeGhostFromIndicator/);
+   });
+
+## Untracked spec/plan (not implementation)
+docs/superpowers/plans/2026-12-22-majiang-chi-combination-tiles.md
+docs/superpowers/specs/2026-12-22-majiang-chi-combination-tiles-design.md

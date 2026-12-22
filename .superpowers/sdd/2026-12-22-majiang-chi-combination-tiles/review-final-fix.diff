@@ -1,0 +1,325 @@
+# Review package: final fix wave vs before-final-fix snapshot
+
+## Files changed
+Files .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-final-fix/.gitignore and .superpowers/sdd/.gitignore differ
+Files .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-final-fix/app.js and docs/majiang/web-ui-prototype/app.js differ
+Files .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-final-fix/styles.css and docs/majiang/web-ui-prototype/styles.css differ
+
+## Diff .superpowers/sdd/.gitignore
+--- .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-final-fix/.gitignore	2026-12-22 12:09:49
++++ .superpowers/sdd/.gitignore	2026-12-22 12:11:32
+@@ -1 +1,6 @@
+-*
++# SDD 过程产物须入库（见 91-superpowers-artifacts）；此处只拦截运行时 / 敏感态
++*.pid
++*.log
++.last-token
++.last-port
++**/state/
+
+## Diff app.js
+--- .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-final-fix/app.js	2026-12-22 12:09:49
++++ docs/majiang/web-ui-prototype/app.js	2026-12-22 12:11:51
+@@ -76,20 +76,22 @@
+   lastActionScope: "none",
+   disabledReasonExpanded: false,
+   actionExplainDrawerOpen: false,
+   lastLatestActionKey: "",
+   lastHighlightedTile: null,
+   lastFocusedElement: null,
+   lastAnnouncedText: "",
+   lastPhaseForA11y: "",
+   debugTextTiles: false,
+   pendingFocusTargetId: null,
++  /** 吃组按钮复用键：组合列表 + 响应身份；倒计时 tick 不变则不拆 DOM */
++  chiCombinationRenderKey: "",
+ };
+ 
+ function nowTag() {
+   return new Date().toLocaleTimeString("zh-CN", { hour12: false });
+ }
+ 
+ function normalizeTileLabel(label) {
+   const value = String(label || "").trim();
+   const digitMap = { 1: "一", 2: "二", 3: "三", 4: "四", 5: "五", 6: "六", 7: "七", 8: "八", 9: "九" };
+   const suitMatch = value.match(/^([1-9一二三四五六七八九])([万筒条])$/);
+@@ -316,36 +318,61 @@
+   return order.filter((actionId) => {
+     const action = actionMap.get(actionId);
+     return action && action.available;
+   });
+ }
+ 
+ function getChiCombinations(model) {
+   const chi = ((model && model.availableActions) || []).find((action) => action && action.id === "chi" && action.available);
+   if (!chi || !Array.isArray(chi.chiCombinations)) return [];
+   return chi.chiCombinations.filter((combo) => Array.isArray(combo) && combo.length === 3).map((combo) => combo.slice());
++}
++
++function chiCombinationRenderSignature(model, combos, calledTile) {
++  const rc = (model && model.responseContext) || {};
++  const ev = (model && model.latestEvent) || {};
++  return JSON.stringify({
++    combos,
++    calledTile,
++    source: rc.sourcePlayerId || "",
++    actor: ev.actor || "",
++    verb: ev.verb || "",
++    tile: ev.tile || "",
++  });
+ }
+ 
+ function renderChiCombinationChoices(model, lockAllActions) {
+   const chiChoicesEl = document.getElementById("chiCombinationChoices");
+   if (!chiChoicesEl) return;
+-  chiChoicesEl.innerHTML = "";
+   const inResponse = model && model.phase === "response_window";
+   const combos = inResponse ? getChiCombinations(model) : [];
+   chiChoicesEl.classList.toggle("hidden", combos.length === 0);
+-  if (!combos.length) return;
++  const locked = Boolean(lockAllActions || (model && model.submitting) || appState.submitting);
++  if (!combos.length) {
++    chiChoicesEl.innerHTML = "";
++    appState.chiCombinationRenderKey = "";
++    return;
++  }
+ 
+   const calledTile = normalizeTileLabel(
+     (model.responseContext && model.responseContext.tile) || (model.latestEvent && model.latestEvent.tile) || ""
+   );
+-  const locked = Boolean(lockAllActions || model.submitting || appState.submitting);
++  const renderKey = chiCombinationRenderSignature(model, combos, calledTile);
++  const existing = chiChoicesEl.querySelectorAll("[data-chi-combination-index]");
++  if (appState.chiCombinationRenderKey === renderKey && existing.length === combos.length) {
++    existing.forEach((btn) => {
++      btn.disabled = locked;
++    });
++    return;
++  }
+ 
++  chiChoicesEl.innerHTML = "";
+   combos.forEach((combo, idx) => {
+     const btn = document.createElement("button");
+     btn.type = "button";
+     btn.className = "chi-combination-btn";
+     btn.setAttribute("data-chi-combination-index", String(idx));
+     btn.setAttribute("aria-label", `吃 ${combo.join(" ")}`);
+     btn.disabled = locked;
+ 
+     let calledMarked = false;
+     combo.forEach((tileLabel) => {
+@@ -358,20 +385,21 @@
+       }
+       btn.appendChild(tileNode);
+     });
+ 
+     btn.addEventListener("click", () => {
+       if (btn.disabled) return;
+       submitAction("chi", idx);
+     });
+     chiChoicesEl.appendChild(btn);
+   });
++  appState.chiCombinationRenderKey = renderKey;
+ }
+ 
+ function showToast(message, type) {
+   const node = document.getElementById("toast");
+   node.textContent = message;
+   node.classList.remove("hidden", "error");
+   if (type === "error") node.classList.add("error");
+   if (appState.toastTimer) clearTimeout(appState.toastTimer);
+   appState.toastTimer = setTimeout(() => node.classList.add("hidden"), 2200);
+   announceForScreenReader(message);
+@@ -2259,20 +2287,25 @@
+     if (event.key === "Enter") {
+       // 响应窗吃组须先于出牌早退，保证 Enter 截取切片含 chiCombinations / 先选一组牌
+       if (model.phase === "response_window") {
+         const actionMap = new Map((model.availableActions || []).map((a) => [a.id, a]));
+         const hu = actionMap.get("hu");
+         const peng = actionMap.get("peng");
+         const gang = actionMap.get("gang");
+         if (!(hu && hu.available) && !(peng && peng.available) && !(gang && gang.available)) {
+           const combos = getChiCombinations(model);
+           if (combos.length === 1) {
++            const chiChoiceBtn = document.querySelector('[data-chi-combination-index="0"]');
++            if (appState.submitting || model.submitting || (chiChoiceBtn && chiChoiceBtn.disabled)) {
++              event.preventDefault();
++              return;
++            }
+             submitAction("chi", 0);
+             event.preventDefault();
+             return;
+           }
+           if (combos.length > 1) {
+             announceForScreenReader("先选一组牌");
+             event.preventDefault();
+             return;
+           }
+         }
+
+## Diff styles.css
+--- .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-final-fix/styles.css	2026-12-22 12:09:49
++++ docs/majiang/web-ui-prototype/styles.css	2026-12-22 12:11:46
+@@ -2975,20 +2975,35 @@
+   width: 28px;
+   height: 38px;
+ }
+ 
+ .chi-combination-tile--called {
+   border-color: rgba(232, 186, 72, 0.95);
+   box-shadow: 0 0 0 1px rgba(232, 186, 72, 0.7);
+   transform: translateY(-3px);
+ }
+ 
++/* 图集已含实体壳：吃组牌面与手牌同一套去壳，避免奶油底+描边叠两层 */
++.chi-combination-tile.has-tile-atlas {
++  background: transparent;
++  border-color: transparent;
++  box-shadow: none;
++  padding: 0;
++}
++
++.chi-combination-tile.has-tile-atlas.chi-combination-tile--called {
++  border-color: transparent;
++  outline: 1.5px solid rgba(232, 186, 72, 0.92);
++  outline-offset: 0;
++  box-shadow: 0 0 0 1px rgba(232, 186, 72, 0.7);
++}
++
+ @media (max-width: 720px) {
+   .action-seal-bar {
+     flex-wrap: wrap;
+   }
+ 
+   .chi-combination-choices {
+     flex-basis: 100%;
+   }
+ }
+ 
+
+## Diff e2e (should be empty unless tests added)
+
+## Test-file additions after final review (fix wave; before snapshot omitted this file)
+
+--- tests/majiang/web-table-v3.test.ts:384-404 ---
+384:  const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+385:
+386:  it('默认 PNG 图集吃组牌面去掉 CSS 陶瓷壳，被吃张用 outline/shadow 高亮', () => {
+387:    const atlasShell = css.match(/\.chi-combination-tile\.has-tile-atlas\s*\{[^}]+\}/);
+388:    expect(atlasShell, '须有 .chi-combination-tile.has-tile-atlas 去壳规则').to.exist;
+389:    expect(atlasShell![0]).to.match(/background:\s*transparent/);
+390:    expect(atlasShell![0]).to.match(/border-color:\s*transparent/);
+391:    expect(atlasShell![0]).to.match(/padding:\s*0/);
+392:    const calledAtlas = css.match(
+393:      /\.chi-combination-tile(?:--called\.has-tile-atlas|\.has-tile-atlas\.chi-combination-tile--called)[^{]*\{[^}]+\}/
+394:    );
+395:    expect(calledAtlas, '图集被吃张须单独高亮，避免再画一层壳').to.exist;
+396:    expect(calledAtlas![0]).to.match(/outline/);
+397:    expect(calledAtlas![0]).to.match(/box-shadow/);
+398:    expect(calledAtlas![0]).to.match(/border-color:\s*transparent/);
+399:  });
+400:
+401:  it('倒计时重绘时吃组未变则复用按钮，禁止每次清空 innerHTML', () => {
+402:    const fn = js.match(/function renderChiCombinationChoices[\s\S]*?\n\}/);
+403:    expect(fn, '须有 renderChiCombinationChoices').to.exist;
+404:    const body = fn![0];
+
+--- tests/majiang/web-table-v3.test.ts:385-405 ---
+385:
+386:  it('默认 PNG 图集吃组牌面去掉 CSS 陶瓷壳，被吃张用 outline/shadow 高亮', () => {
+387:    const atlasShell = css.match(/\.chi-combination-tile\.has-tile-atlas\s*\{[^}]+\}/);
+388:    expect(atlasShell, '须有 .chi-combination-tile.has-tile-atlas 去壳规则').to.exist;
+389:    expect(atlasShell![0]).to.match(/background:\s*transparent/);
+390:    expect(atlasShell![0]).to.match(/border-color:\s*transparent/);
+391:    expect(atlasShell![0]).to.match(/padding:\s*0/);
+392:    const calledAtlas = css.match(
+393:      /\.chi-combination-tile(?:--called\.has-tile-atlas|\.has-tile-atlas\.chi-combination-tile--called)[^{]*\{[^}]+\}/
+394:    );
+395:    expect(calledAtlas, '图集被吃张须单独高亮，避免再画一层壳').to.exist;
+396:    expect(calledAtlas![0]).to.match(/outline/);
+397:    expect(calledAtlas![0]).to.match(/box-shadow/);
+398:    expect(calledAtlas![0]).to.match(/border-color:\s*transparent/);
+399:  });
+400:
+401:  it('倒计时重绘时吃组未变则复用按钮，禁止每次清空 innerHTML', () => {
+402:    const fn = js.match(/function renderChiCombinationChoices[\s\S]*?\n\}/);
+403:    expect(fn, '须有 renderChiCombinationChoices').to.exist;
+404:    const body = fn![0];
+405:    expect(body).to.not.match(/if\s*\(!chiChoicesEl\)\s*return;\s*chiChoicesEl\.innerHTML\s*=\s*"";/);
+
+--- tests/majiang/web-table-v3.test.ts:386-406 ---
+386:  it('默认 PNG 图集吃组牌面去掉 CSS 陶瓷壳，被吃张用 outline/shadow 高亮', () => {
+387:    const atlasShell = css.match(/\.chi-combination-tile\.has-tile-atlas\s*\{[^}]+\}/);
+388:    expect(atlasShell, '须有 .chi-combination-tile.has-tile-atlas 去壳规则').to.exist;
+389:    expect(atlasShell![0]).to.match(/background:\s*transparent/);
+390:    expect(atlasShell![0]).to.match(/border-color:\s*transparent/);
+391:    expect(atlasShell![0]).to.match(/padding:\s*0/);
+392:    const calledAtlas = css.match(
+393:      /\.chi-combination-tile(?:--called\.has-tile-atlas|\.has-tile-atlas\.chi-combination-tile--called)[^{]*\{[^}]+\}/
+394:    );
+395:    expect(calledAtlas, '图集被吃张须单独高亮，避免再画一层壳').to.exist;
+396:    expect(calledAtlas![0]).to.match(/outline/);
+397:    expect(calledAtlas![0]).to.match(/box-shadow/);
+398:    expect(calledAtlas![0]).to.match(/border-color:\s*transparent/);
+399:  });
+400:
+401:  it('倒计时重绘时吃组未变则复用按钮，禁止每次清空 innerHTML', () => {
+402:    const fn = js.match(/function renderChiCombinationChoices[\s\S]*?\n\}/);
+403:    expect(fn, '须有 renderChiCombinationChoices').to.exist;
+404:    const body = fn![0];
+405:    expect(body).to.not.match(/if\s*\(!chiChoicesEl\)\s*return;\s*chiChoicesEl\.innerHTML\s*=\s*"";/);
+406:    expect(body).to.match(/querySelectorAll\(\s*["']\[data-chi-combination-index\]["']\s*\)/);
+
+--- tests/majiang/web-table-v3.test.ts:391-411 ---
+391:    expect(atlasShell![0]).to.match(/padding:\s*0/);
+392:    const calledAtlas = css.match(
+393:      /\.chi-combination-tile(?:--called\.has-tile-atlas|\.has-tile-atlas\.chi-combination-tile--called)[^{]*\{[^}]+\}/
+394:    );
+395:    expect(calledAtlas, '图集被吃张须单独高亮，避免再画一层壳').to.exist;
+396:    expect(calledAtlas![0]).to.match(/outline/);
+397:    expect(calledAtlas![0]).to.match(/box-shadow/);
+398:    expect(calledAtlas![0]).to.match(/border-color:\s*transparent/);
+399:  });
+400:
+401:  it('倒计时重绘时吃组未变则复用按钮，禁止每次清空 innerHTML', () => {
+402:    const fn = js.match(/function renderChiCombinationChoices[\s\S]*?\n\}/);
+403:    expect(fn, '须有 renderChiCombinationChoices').to.exist;
+404:    const body = fn![0];
+405:    expect(body).to.not.match(/if\s*\(!chiChoicesEl\)\s*return;\s*chiChoicesEl\.innerHTML\s*=\s*"";/);
+406:    expect(body).to.match(/querySelectorAll\(\s*["']\[data-chi-combination-index\]["']\s*\)/);
+407:    expect(body).to.match(/\.disabled\s*=\s*locked/);
+408:  });
+409:
+410:  it('一组吃 Enter 在提交中或组合钮锁定时不得再次提交', () => {
+411:    const enter = js.match(/if\s*\(event\.key\s*===\s*["']Enter["']\)[\s\S]*?if\s*\(combos\.length\s*>\s*1\)/);
+
+--- tests/majiang/web-table-v3.test.ts:399-416 ---
+399:  });
+400:
+401:  it('倒计时重绘时吃组未变则复用按钮，禁止每次清空 innerHTML', () => {
+402:    const fn = js.match(/function renderChiCombinationChoices[\s\S]*?\n\}/);
+403:    expect(fn, '须有 renderChiCombinationChoices').to.exist;
+404:    const body = fn![0];
+405:    expect(body).to.not.match(/if\s*\(!chiChoicesEl\)\s*return;\s*chiChoicesEl\.innerHTML\s*=\s*"";/);
+406:    expect(body).to.match(/querySelectorAll\(\s*["']\[data-chi-combination-index\]["']\s*\)/);
+407:    expect(body).to.match(/\.disabled\s*=\s*locked/);
+408:  });
+409:
+410:  it('一组吃 Enter 在提交中或组合钮锁定时不得再次提交', () => {
+411:    const enter = js.match(/if\s*\(event\.key\s*===\s*["']Enter["']\)[\s\S]*?if\s*\(combos\.length\s*>\s*1\)/);
+412:    expect(enter, '须能截取一组吃 Enter 分支').to.exist;
+413:    expect(enter![0]).to.match(/appState\.submitting/);
+414:    expect(enter![0]).to.match(/\.disabled/);
+415:  });
+416:});
+
+--- tests/majiang/web-table-v3.test.ts:408-416 ---
+408:  });
+409:
+410:  it('一组吃 Enter 在提交中或组合钮锁定时不得再次提交', () => {
+411:    const enter = js.match(/if\s*\(event\.key\s*===\s*["']Enter["']\)[\s\S]*?if\s*\(combos\.length\s*>\s*1\)/);
+412:    expect(enter, '须能截取一组吃 Enter 分支').to.exist;
+413:    expect(enter![0]).to.match(/appState\.submitting/);
+414:    expect(enter![0]).to.match(/\.disabled/);
+415:  });
+416:});

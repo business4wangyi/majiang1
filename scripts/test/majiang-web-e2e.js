@@ -409,7 +409,7 @@ async function playToEndViaUi(baseUrl) {
         if (!actionId) {
           throw new Error(`response_window without actions at step ${steps}: ${JSON.stringify(snap)}`);
         }
-        // 多组吃：点「吃」只打开选组界面（无 POST），须在选组界面点第一组才提交
+        // 多组吃：开窗即见牌组，点第一组才提交；禁止先 submit(chi) 再选
         if (actionId === 'chi') {
           const chiCombinations = await page.evaluate(() =>
             window.__majiangE2e.getChiCombinations
@@ -417,8 +417,9 @@ async function playToEndViaUi(baseUrl) {
               : []
           );
           if (Array.isArray(chiCombinations) && chiCombinations.length > 1) {
-            await page.evaluate(async () => {
-              await window.__majiangE2e.submit('chi');
+            await page.waitForSelector('[data-chi-combination-index="0"]', {
+              timeout: 10000,
+              state: 'visible',
             });
             await Promise.all([
               page.waitForResponse(
@@ -581,8 +582,8 @@ async function runMeldFixtureE2e() {
 }
 
 /**
- * E18：多组吃选组旅程。
- * 点「吃」只打开选组（无 POST）→ 点所选组才提交 → 副露为所选组合。
+ * E18：多组吃牌组直选。
+ * 开窗即见 3 组实体牌（无「吃」钮、无 POST）→ 点所选组才提交 → 副露为所选组合。
  */
 async function assertChiMultiSelectViaUi(base) {
   return withBrowser(async (page) => {
@@ -626,7 +627,31 @@ async function assertChiMultiSelectViaUi(base) {
       throw new Error(`chi-multi-ready unexpected combos: ${JSON.stringify(combosBefore)}`);
     }
 
-    // 点吃：只展开选组，不得立刻 POST /actions
+    await page.waitForSelector('[data-chi-combination-index="2"]', {
+      timeout: 10000,
+      state: 'visible',
+    });
+
+    const chiSealVisible = await page.evaluate(() => {
+      const btn = document.querySelector('[data-action-id="chi"]');
+      if (!btn) return false;
+      const style = window.getComputedStyle(btn);
+      return style.display !== 'none' && style.visibility !== 'hidden' && !btn.classList.contains('hidden-by-phase');
+    });
+    if (chiSealVisible) {
+      throw new Error('chi multi: chi seal must stay hidden when combination tiles are shown');
+    }
+
+    const groupCount = await page.$$eval('[data-chi-combination-index]', (nodes) => nodes.length);
+    if (groupCount !== 3) {
+      throw new Error(`chi multi: expected 3 combination buttons, got ${groupCount}`);
+    }
+
+    const bodyText = await page.evaluate(() => document.body.innerText || '');
+    if (/吃法\s*[123]/.test(bodyText)) {
+      throw new Error('chi multi: must not show 吃法1/2/3 text');
+    }
+
     let prematurePost = false;
     const onPremature = (r) => {
       if (r.url().includes('/actions') && r.request().method() === 'POST') {
@@ -635,19 +660,9 @@ async function assertChiMultiSelectViaUi(base) {
     };
     page.on('response', onPremature);
     try {
-      await page.evaluate(async () => {
-        await window.__majiangE2e.submit('chi');
-      });
-      await page.waitForSelector('[data-chi-combination-index="2"]', {
-        timeout: 10000,
-        state: 'visible',
-      });
       await page.waitForTimeout(200);
       if (prematurePost) {
-        throw new Error('chi multi: submit(chi) must not POST before combination pick');
-      }
-      if ((await page.evaluate(() => window.__majiangE2e.getPhase())) !== 'response_window') {
-        throw new Error('chi multi: phase changed before combination pick');
+        throw new Error('chi multi: opening response window must not POST before combination pick');
       }
     } finally {
       page.off('response', onPremature);

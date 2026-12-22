@@ -66,7 +66,7 @@
     wallEmptyLabel: "空",
     wallEmptyHint: "牌山已空",
     robKongLabel: "抢杠胡",
-    /** 响应窗缺真机静帧：GD-CONV 暂定排布，诚实待人验 */
+    /** 验收模式可显示；正式对局必须隐藏 */
     responseConventionNote: "响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验",
   };
 

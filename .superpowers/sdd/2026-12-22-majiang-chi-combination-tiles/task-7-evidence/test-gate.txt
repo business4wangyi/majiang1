@@ -1,0 +1,4165 @@
+
+> majiang@1.0.0 test:gate
+> bash scripts/test/verify_test_gate.sh
+
+==> Stage1: unit
+
+> majiang@1.0.0 test:unit
+> MAJIANG_TEST_TIER=unit node scripts/test/run-mocha-cjs.js
+
+
+
+  CAP-WEB-RESULT / F-Result 结算与再来
+    ✔ 单列信息链 DOM：谁赢/模式 → 英雄分 → 牌面 → 番型/分卡 → 会话 → 再来主回大厅次
+    ✔ 可区分鬼/无鬼；结算区无买马
+    ✔ 会话累计：结算写入、abort 不计、同局不重复；关页仅内存无 localStorage
+    ✔ 再来同模式：restart→createGame 沿用 lobby.enableGhost；回大厅不清累计
+    ✔ 番型 + 抢杠胡摘要字段；演示 summary 含 fanLines
+
+  F-06/F-27 最近对局与复盘纯函数
+    ✔ buildRecentGameEntry：自摸 / 点炮 / 他家胡 / 流局文案与本局分
+    ✔ buildRecentGameEntry 拷贝 timeline：之后改原数组不影响条目
+    ✔ pushRecentGame：新条目置顶、同 gameId 去重、截断到 5
+    ✔ formatReplaySeatLine：中文摘要；「等待」不展示
+
+  F-06/F-09 大厅最近对局与清空 DOM 契约
+    ✔ 最近对局为有序列表；结算才入列；开局不再写「进行中」
+    ✔ 清空：确认后重置累计与最近对局，保留防重 gameId，焦点落取消
+    ✔ 列表缓存 key 含局号；演示开局每局唯一 gameId
+    ✔ 清空确认条：读屏分组 + 文案来自 UiCopy；开局收起确认
+    ✔ 全程不落本地存储
+
+  F-27/F-28 复盘弹窗 DOM 契约
+    ✔ 三区：牌谱 / 当时桌面 / 本家手牌，加步进条
+    ✔ 步进、←/→、默认第 1 步；他家不渲染手牌；无 board 有兜底
+    ✔ mock 复盘为正序 push，且带 board
+
+  ui-copy 状态句式（最小设计系统试点）
+    ✔ 加载失败句式为「发生了什么：中文原因」且不重复前缀
+    ✔ 空态 / 忙态 / 未接入固定词
+
+  R-04 / F-15 硬不做护栏 + 关错误字牌当花
+    ✔ 推倒胡两入口默认 enableHonorAsFlower=false
+[32m✓ 牌山初始化完成，总牌数: 136, 剩余牌数: 136[0m
+    ✔ Game 默认不走风/箭当花；apply 两入口后仍关闭
+    ✔ 默认关闭时 handleHuaPai 不把风/箭写入 flowerTiles
+    ✔ 无鬼入口同样不走字牌当花补花
+    ✔ 结算无买马字段「已生效」
+    ✔ 无本地持久会话分 API
+
+  听牌判定（鬼代用）与无需出牌时的出牌守卫
+    ✔ 鬼代用可听：向听数不认鬼判为未听，isTing 经 canHu 认出听牌
+2026/12/22 11:57:08 [31m[ERROR] [0m AI玩家 南家(AI) 不需要出牌，手牌数量：10
+2026/12/22 11:57:08 [31m[ERROR] [0m 游戏错误检查原因
+    ✔ AI 手牌无需出牌时 handleDiscard 抛错，不调用 process.exit
+
+  ScoreCalculator
+    calculateBaseScore
+      ✔ 应该根据和牌类型正确计算基本分数 - 基本牌型
+      ✔ 应该根据和牌类型正确计算基本分数 - 特殊牌型
+      ✔ 应该根据和牌类型正确计算基本分数 - 中等分数牌型
+      ✔ 应该根据和牌类型正确计算基本分数 - 低分牌型
+      ✔ 应该根据和牌类型正确计算基本分数 - 特殊组合型
+      ✔ 应该根据和牌类型正确计算基本分数 - 特殊牌型附加
+      ✔ 应该根据和牌类型正确计算基本分数 - 特殊情况
+      ✔ 应该为未知的HuType返回默认分数
+      ✔ 自摸不改变单位分（三家支付在结算层 ×3）
+      ✔ 庄家应该获得额外1分
+      ✔ 自摸和庄家组合：单位分仅加庄，不加自摸倍
+    calculateScore
+      ✔ 应该正确计算基本分（无额外番数）
+      ✔ 应该正确计算自摸和庄家加分
+      ✔ 应该正确处理单个特殊和牌情况
+      ✔ 应该正确处理多个特殊和牌情况
+      ✔ 应该正确计算单个杠的加分
+      ✔ 应该正确计算多个杠的加分
+      ✔ 应该正确处理杠和特殊情况的组合
+      ✔ 应该正确计算高分和牌类型的得分
+    getWinTypeInfo
+      ✔ 应该返回正确的和牌类型信息 - 基本牌型
+      ✔ 应该返回正确的和牌类型信息 - 特殊高分牌型
+      ✔ 应该返回正确的和牌类型信息 - 特殊情况
+      ✔ 对于未知的和牌类型应返回默认信息
+    calculateFullScore
+      ✔ 应该返回正确的基本得分信息
+      ✔ 应该返回高分牌型的得分信息
+      ✔ 应该包含自摸和庄家得分信息
+      ✔ 应该包含特殊情况得分信息
+      ✔ 应该包含杠牌得分信息
+      ✔ 应该包含所有额外得分因素的复杂情况
+
+  RuleEngine
+    基本规则验证
+      ✔ canChi应正确识别吃牌可能性
+      ✔ findChiCombinations应返回所有可能的吃牌组合
+      ✔ canPeng应正确识别碰牌可能性
+      ✔ canGang应正确识别杠牌可能性
+      ✔ getAvailableActions应返回玩家可用的操作
+      ✔ findGangCombinations应返回所有可能的杠牌组合
+      ✔ canHu应正确识别胡牌可能性
+    向听数计算
+      ✔ calculateShanten应正确计算向听数
+      ✔ calculateShanten应计入副露并识别对倒与单钓听牌
+      ✔ calculateSevenPairsShanten应正确计算七对子向听数
+      ✔ calculateThirteenOrphansShanten应正确计算十三幺向听数
+      ✔ calculateRegularShanten应正确计算普通和牌向听数
+    牌型分析
+      ✔ analyzeHand应返回正确的牌型分析结果
+      ✔ isOrphan和isEdge应正确识别特殊牌
+    分数计算
+      ✔ calculateScore应使用ScoreCalculator计算完整得分和明细
+    辅助功能
+      ✔ isSameTile应正确判断两张牌是否相同
+      ✔ getHuDetails应返回详细的胡牌信息
+
+  R-03 抢杠胡语义
+    ✔ 仅补杠（加杠）可抢：declarer 有碰+手牌第四张时可抢
+    ✔ 暗杠不可抢：declarer 手牌四张暗杠预备时不可抢
+    ✔ 抢成按点炮类：非自摸；补杠不成立（碰仍在）
+
+[1m==================[0m
+[1m= 初始化游戏：4个AI玩家对弈 =[0m
+[1m==================[0m
+
+添加玩家: 东家(AI) (AI)
+当前游戏共有 1 名玩家
+添加玩家: 南家(AI) (AI)
+当前游戏共有 2 名玩家
+添加玩家: 西家(AI) (AI)
+当前游戏共有 3 名玩家
+添加玩家: 北家(AI) (AI)
+当前游戏共有 4 名玩家
+[32m✓ 游戏玩家设置完成，共4名玩家[0m
+[32m✓ 牌山初始化完成，总牌数: 136, 剩余牌数: 136[0m
+当前玩家索引已更新为: 0, 玩家: 东家(AI)
+当前玩家索引已更新为: 0, 玩家: 东家(AI)
+[33m警告: 东家(AI) 补杠可被抢，等待抢杠胡响应（仅胡/过）[0m
+2026/12/22 11:57:08 [33m[WARNING] [0m 东家(AI) 补杠可被抢，等待抢杠胡响应（仅胡/过）
+[32m✓ 南家(AI) 抢杠胡 5万[0m
+[32m✓ 南家(AI) 抢杠胡 由四组顺子或刻子和一个对子组成的和牌[0m
+[32m✓ 得分: 4[0m
+    ✔ handleBuGang 可抢时只开窗：不自动胡；再 handleQiangGang 才抢成
+
+[1m==================[0m
+[1m= 初始化游戏：4个AI玩家对弈 =[0m
+[1m==================[0m
+
+添加玩家: 东家(AI) (AI)
+当前游戏共有 1 名玩家
+添加玩家: 南家(AI) (AI)
+当前游戏共有 2 名玩家
+添加玩家: 西家(AI) (AI)
+当前游戏共有 3 名玩家
+添加玩家: 北家(AI) (AI)
+当前游戏共有 4 名玩家
+[32m✓ 游戏玩家设置完成，共4名玩家[0m
+[32m✓ 牌山初始化完成，总牌数: 136, 剩余牌数: 136[0m
+当前玩家索引已更新为: 0, 玩家: 东家(AI)
+当前玩家索引已更新为: 0, 玩家: 东家(AI)
+[33m警告: 东家(AI) 补杠可被抢，等待抢杠胡响应（仅胡/过）[0m
+2026/12/22 11:57:08 [33m[WARNING] [0m 东家(AI) 补杠可被抢，等待抢杠胡响应（仅胡/过）
+[32m✓ 东家(AI) 补杠了一组牌[0m
+当前玩家索引已更新为: 0, 玩家: 东家(AI)
+    ✔ 过则补杠落地：commitDespiteRobbers
+    ✔ 产品/UI 主文案统一「抢杠胡」
+    ✔ 补杠检测对杠家仍返回补杠类型，不因可被抢而改成抢杠类型
+
+  F-Table 抢杠胡 session 真路径
+    ✔ 补杠可抢 → WAITING_ACTION + isRobbingKong + 快照仅胡/过且文案抢杠胡
+    ✔ 选胡：抢杠胡成立，补杠不落地，点炮类终局
+    ✔ 选过：补杠落地，抢家未胡 (127ms)
+
+  复盘时间线（Session → snapshot.replay）
+    ✔ 开局快照含 start 节点与四家 seatSummary
+    ✔ 出牌后时间线追加 discard 文案节点
+    ✔ 碰牌响应追加关键节点；胡牌夹具终局含 hu
+    ✔ 流局夹具终局含 draw 节点
+    ✔ 每个节点带 board：四家牌河/副露齐全，本家手牌张数与当步一致，无他家手牌字段
+    ✔ 碰后该步 board 的本家副露出现碰组
+    ✔ ts 为本地时间 HH:MM:SS（不是 UTC）
+
+  Logger
+    Log Level Management
+      ✔ should set and get log level correctly
+      ✔ should log INFO message when changing log level
+      ✔ should not log when level is NONE
+    Debug Logs
+      ✔ should not log debug messages when log level is higher
+      ✔ should log debug messages when log level is DEBUG
+    Info Logs
+      ✔ should not log info messages when log level is higher
+      ✔ should log info messages when log level is INFO
+    Warning Logs
+      ✔ should not log warning messages when log level is higher
+      ✔ should log warning messages when log level is WARNING
+    Error Logs
+      ✔ should log error messages when log level is ERROR
+      ✔ should include error information when error object is provided
+    AI Thinking Logs
+      ✔ should format AI thinking logs correctly
+    Generic Log Function
+      ✔ should handle timestamp inclusion option
+      ✔ should not call console when level is lower than current setting
+    Process Event Handlers
+      ✔ should have registered exit handler
+      ✔ should have registered uncaughtException handler
+      ✔ should have registered unhandledRejection handler
+
+  无效牌型测试
+    牌数检查
+      ✔ 牌数不足13张时不能和牌
+      ✔ 牌数超过14张时不能和牌
+      ✔ 点炮时牌数不是13张不能和牌
+      ✔ 自摸时牌数不是14张不能和牌
+    标准和牌型检查
+      ✔ 缺少对子时不能和牌
+      ✔ 超过四张相同的牌时不能和牌
+      ✔ 无法组成4组+1对的牌不能和牌
+    七对子牌型检查
+      ✔ 有三张相同的牌时不是七对子
+      ✔ 对子数量不足7个时不是七对子
+    十三幺牌型检查
+      ✔ 缺少必要牌时不是十三幺
+      ✔ 有多张对子时不是十三幺
+    九莲宝灯牌型检查
+      ✔ 不是清一色时不是九莲宝灯
+      ✔ 缺少1万或9万时不是九莲宝灯
+      ✔ 缺少中间某个数字时不是九莲宝灯
+    清一色和混一色牌型检查
+      ✔ 混合不同花色数牌时不是清一色
+      ✔ 只有字牌时不是清一色
+      ✔ 没有字牌时不是混一色
+      ✔ 混合不同花色数牌时不是混一色
+    碰碰胡牌型检查
+      ✔ 含有顺子时不是碰碰胡
+      ✔ 未形成4组刻子和1个对子时不是碰碰胡
+    大四喜和小四喜牌型检查
+      ✔ 缺少风牌刻子时不是大四喜
+      ✔ 有三种风牌刻子但没有第四种风牌的对子时不是小四喜
+    大三元和小三元牌型检查
+      ✔ 缺少箭牌刻子时不是大三元
+      ✔ 有两种箭牌刻子但没有第三种箭牌的对子时不是小三元
+    字一色、绿一色和全带幺牌型检查
+      ✔ 含有数牌时不是字一色
+      ✔ 含有非绿色牌时不是绿一色
+      ✔ 有不含幺九牌和字牌的组合时不是全带幺
+    四杠子和四暗刻牌型检查
+      ✔ 杠数量不足四个时不是四杠子
+      ✔ 暗刻数量不足四个时不是四暗刻
+    清幺九和混幺九牌型检查
+      ✔ 含有非1和9的数牌时不是清幺九
+      ✔ 含有非1和9的数牌且没有字牌时不是混幺九
+    一条龙牌型检查
+      ✔ 缺少某个数字时不是一条龙
+      ✔ 数字不在同一花色时不是一条龙
+    七星不靠牌型检查
+      ✔ 缺少某种字牌时不是七星不靠
+      ✔ 数牌间隔不足时不是七星不靠
+    连七对牌型检查
+      ✔ 对子不连续时不是连七对
+      ✔ 对子跨花色时不是连七对
+    全带五牌型检查
+      ✔ 有组合不包含数字5时不是全带五
+    大于五和小于五牌型检查
+      ✔ 含有小于6的数字时不是大于五
+      ✔ 含有大于4的数字时不是小于五
+    全双刻牌型检查
+      ✔ 含有奇数牌时不是全双刻
+      ✔ 刻子不全是双数时不是全双刻
+    三杠子和双暗杠牌型检查
+      ✔ 杠数量不足三个时不是三杠子
+      ✔ 暗杠数量不足两个时不是双暗杠
+    五门齐牌型检查
+      ✔ 缺少某一类牌时不是五门齐
+    纯色同顺、纯色节高、纯色步高牌型检查
+      ✔ 顺子不是同一花色同一数值时不是一色三同顺
+      ✔ 刻子不是依次递增数值时不是一色三节高
+      ✔ 顺子不是依次递增数值时不是一色三步高
+    三色同顺和三色三节高牌型检查
+      ✔ 顺子不是三种花色相同数值时不是三色三同顺
+      ✔ 刻子不是三种花色相同数值时不是三色三节高
+    全不靠牌型检查
+      ✔ 有相邻数字的牌时不是全不靠
+      ✔ 有重复牌时不是全不靠
+    推不倒牌型检查
+      ✔ 含有非对称牌时不是推不倒
+    四归一牌型检查
+      ✔ 不足四组四归一组合时不符合四归一
+    双箭刻牌型检查
+      ✔ 箭牌刻子不足两组时不是双箭刻
+    双同刻牌型检查
+      ✔ 没有两组相同数值不同花色的刻子时不是双同刻
+    双暗刻牌型检查
+      ✔ 暗刻不足两组时不是双暗刻
+    平胡牌型检查
+      ✔ 含有刻子时不是平胡
+    组合龙特殊形式牌型检查
+      ✔ 缺少完整组合龙序列时不是组合龙特殊形式
+    特殊情况类型检查
+      ✔ 非杠后摸牌时不是杠上开花
+      ✔ 非最后一张牌时不是海底捞月
+      ✔ 非抢杠状态时不是抢杠和
+      ✔ 花牌数量不足八张时不是花牌全
+      ✔ 花牌不足四张同类型时不是花牌杠
+    其他特殊牌型检查
+      ✔ 缺一门检查 - 三种花色都有时应返回false
+      ✔ 缺一门检查 - 只有一种花色时应返回false
+      ✔ 缺一门检查 - 只有字牌时应返回false
+      ✔ 组合龙检查 - 花色不全时不是组合龙
+      ✔ 门前清检查 - 有明牌时不是门前清
+    特殊和牌条件检查
+      ✔ 非杠上开花情况时不应判定为杠上开花
+      ✔ 非最后一张牌时不应判定为海底捞月
+      ✔ 非抢杠状态时不应判定为抢杠和
+      ✔ 非自摸状态时不应判定为妙手回春
+    天胡和地胡牌型检查
+      ✔ 非庄家或非首轮时不应判定为天胡
+      ✔ 非闲家或非首轮时不应判定为地胡
+    双明杠牌型检查
+      ✔ 明杠数量不足两个时不是双明杠
+      ✔ 混合明杠和暗杠时不算双明杠
+    断幺九牌型检查
+      ✔ 含有幺九牌时不是断幺九
+      ✔ 含有字牌时不是断幺九
+    一般高牌型检查
+      ✔ 没有两组相同的顺子时不是一般高
+      ✔ 有两组相同顺子但花色不同时不是一般高
+    喜相逢牌型检查
+      ✔ 没有两组相同数值不同花色的顺子时不是喜相逢
+    连六牌型检查
+      ✔ 没有相连的两组顺子时不是连六
+      ✔ 顺子花色不同时不是连六
+    老少副牌型检查
+      ✔ 没有1-3和7-9的顺子时不是老少副
+      ✔ 顺子花色不同时不是老少副
+    无字牌型检查
+      ✔ 含有字牌时不是无字
+    三色三同顺牌型检查
+      ✔ 不是三种花色相同数值的顺子时不是三色三同顺
+    花牌相关牌型检查
+      ✔ 春夏秋冬不全时不是花牌春夏秋冬
+      ✔ 梅兰竹菊不全时不是花牌梅兰竹菊
+
+  Input Module - 基本函数
+    askQuestion
+[33m倒计时: 1秒[0m
+                                                                      [33m时间到，自动选择默认选项[0m
+      ✔ 应在超时时返回默认值
+[33m倒计时: 5秒[0m
+                                                                            ✔ 应正确处理用户输入
+[33m倒计时: 5秒[0m
+                                                                            ✔ 应正确处理空输入
+
+  InputState
+    代理方法
+      ✔ 应正确代理到CountdownManager的所有方法
+    倒计时控制
+      ✔ 应正确处理倒计时的暂停和恢复
+      ✔ 应正确处理倒计时时间的增减
+      ✔ 应正确处理倒计时的清除
+      ✔ 应在倒计时不活跃时忽略时间设置
+    边界条件
+      ✔ 应正确处理负数的倒计时时间
+      ✔ 应正确处理相同的倒计时时间
+
+  Input Functions
+    askQuestion
+[33m倒计时: 1秒[0m
+                                                                            ✔ should return user input
+      ✔ should handle timeout
+      ✔ should handle empty input
+[33m倒计时: 5秒[0m
+                                                                            ✔ should use default options when not provided
+    askQuestionWithOptions
+      ✔ should use provided options
+    askConfirmation
+[33m倒计时: 1秒[0m
+                                                                            ✔ should handle invalid input and return default value
+[33m倒计时: 1秒[0m
+                                                                            ✔ should handle empty input and return default value
+[33m倒计时: 1秒[0m
+                                                                            ✔ should handle input with spaces and return correct value
+[33m倒计时: 1秒[0m
+                                                                      [33m时间到，自动选择默认选项[0m
+      ✔ should handle timeout and return default value
+
+  翻鬼算法 computeGhostFromIndicator
+    ✔ 数牌边界：指示 9 万 → 鬼为 1 万
+    ✔ 数牌普通：指示 5 条 → 鬼为 6 条
+    ✔ 风牌循环：指示北 → 鬼为东
+    ✔ 风牌序：指示东 → 鬼为南
+    ✔ 箭牌循环：指示白 → 鬼为中
+    ✔ 箭牌序：指示中 → 鬼为发
+
+  Game enableGhost 翻鬼合同
+[32m✓ 牌山初始化完成，总牌数: 136, 剩余牌数: 136[0m
+[32m✓ 游戏状态已重置，准备开始新一局[0m
+    ✔ enableGhost: false 时不翻鬼、无鬼状态
+[32m✓ 牌山初始化完成，总牌数: 136, 剩余牌数: 136[0m
+[32m✓ 游戏状态已重置，准备开始新一局[0m
+    ✔ enableGhost: true 时翻指示牌并写入鬼身份（不复用 flowerTiles）
+[32m✓ 牌山初始化完成，总牌数: 136, 剩余牌数: 136[0m
+[32m✓ 游戏状态已重置，准备开始新一局[0m
+[32m✓ 牌山初始化完成，总牌数: 136, 剩余牌数: 136[0m
+[32m✓ 游戏状态已重置，准备开始新一局[0m
+    ✔ reset 清除鬼状态，保留 enableGhost 配置
+[32m✓ 牌山初始化完成，总牌数: 136, 剩余牌数: 136[0m
+[32m✓ 游戏状态已重置，准备开始新一局[0m
+[32m✓ P0 鸡胡 由四组顺子或刻子和一个对子组成的和牌[0m
+[32m✓ 得分: 4[0m
+    ✔ 带鬼牌自摸胡牌结算时，番型明细不得显示未胡牌
+
+  R-02 鬼代用凑面子/将
+    ✔ 鬼可代将：四顺 + 单张 + 鬼当对子
+    ✔ 鬼可代入顺子凑平胡
+    ✔ 鬼可代入刻子凑平胡
+    ✔ 无鬼身份时不把面值牌当鬼代用
+    ✔ PingHuDetector 经 extraOptions.ghost 接受代用
+    ✔ WinConditions.canHu 传入 ghost 可胡；不写入 flowerTiles
+
+  R-02 鬼不可作为被碰/被杠目标
+    ✔ 负面：目标为鬼时 canPeng 为 false（即使手牌有一对同面值）
+    ✔ 负面：目标为鬼时明杠 canGang 为 false
+    ✔ 非鬼目标仍可碰
+
+  鬼牌局出牌 · 留鬼
+    ✔ 向听排序在鬼是东风时，不应打出东风
+    ✔ 期望值排序在鬼是东风时，不应打出东风
+    ✔ 默认电脑在鬼是 3 筒且 3 筒落单时，不应打出 3 筒
+    ✔ P1 电脑在鬼是东风时，不应打出东风
+    ✔ P2 电脑在鬼是东风时，不应打出东风
+
+  鬼牌局出牌 · 认鬼听牌
+    ✔ 鬼是东风时，应打出仍能听牌的非鬼，而不是拆掉鬼
+
+  鬼牌局出牌 · 边界
+    ✔ 无鬼局仍可按原排序打出孤张东风
+    ✔ 手牌全是鬼时，允许打出鬼
+
+  ev-discard-evaluator · 进攻期望
+    ✔ 有明显孤张字牌时，应优先打出该孤张（offense 主导）
+
+  ev-discard-evaluator · 点炮代价
+    ✔ 现物 dealInRisk 低于同型未现物；同向听同有效牌时现物优先
+    ✔ 残牌加压：tilesLeft 小时 dealInRisk 不小于无加压
+
+  Display模块
+    常量
+    牌分析函数
+    辅助函数
+
+  DisplayManager
+    单例模式
+    基础UI输出方法
+    特殊消息类型
+    回合日志管理
+    游戏状态显示方法
+
+  CountdownManager
+    startCountdown
+    clearCountdown
+    pauseCountdown & resumeCountdown
+    addTime & reduceTime
+    Listeners
+    Misc functions
+
+  自动托管 auto-host（Session 托管环）
+    ✔ 快照默认 autoHost=false，且含 canEnableAutoHost 布尔字段
+    ✔ tsumo-ready：可开托管；未开时能胡不自动终局
+    ✔ 向听不为 0 时 enabled:true → SessionActionError 400，autoHost 仍为 false
+    ✔ 已听时可开关：enabled true → autoHost true；再 false → 关闭
+    ✔ tsumo-ready：开托管后无需人手 hu，对局进入 ended
+    ✔ hu-ready：开托管后响应窗自动荣和至 ended
+    ✔ ting-discard-ready：开托管后无需人手 discard，推进至 ended（流局或胡）
+    ✔ 关托管：enabled false 后 autoHost=false，且不再自动执行
+    ✔ 托管中拒绝人手 peng/discard；关托管仍可关
+    ✔ ting-peng-ready：托管中响应窗不能胡 → 自动过，未形成人类碰
+    ✔ 快照 autoHost 与 canEnableAutoHost 与开关一致
+    ✔ 有副露且手牌已听（对倒）时 canEnableAutoHost 为 true
+    ✔ api-bridge：auto_host 请求体包含 enabled
+
+  AIPlayer · P2 接入
+    ✔ 显式 p2 策略时 getDiscardStrategy 为 p2
+    ✔ p2 在孤张字牌局面应打出字牌
+
+  TwoIdenticalPungsDetector
+    ✔ Case 1: 能胡牌: 吃0 碰0 杠0
+    ✔ Case 2: 不能胡牌: 吃0 碰0 杠0
+    ✔ Case 3: 能胡牌: 吃0 碰0 杠1
+    ✔ Case 4: 不能胡牌: 吃0 碰0 杠1
+    ✔ Case 5: 能胡牌: 吃0 碰0 杠2
+    ✔ Case 6: 不能胡牌: 吃0 碰0 杠2
+    ✔ Case 7: 能胡牌: 吃0 碰0 杠3
+    ✔ Case 8: 不能胡牌: 吃0 碰0 杠3
+    ✔ Case 9: 能胡牌: 吃0 碰0 杠4
+    ✔ Case 10: 不能胡牌: 吃0 碰0 杠4
+    ✔ Case 11: 能胡牌: 吃0 碰1 杠0
+    ✔ Case 12: 不能胡牌: 吃0 碰1 杠0
+    ✔ Case 13: 能胡牌: 吃0 碰1 杠1
+    ✔ Case 14: 不能胡牌: 吃0 碰1 杠1
+    ✔ Case 15: 能胡牌: 吃0 碰1 杠2
+    ✔ Case 16: 不能胡牌: 吃0 碰1 杠2
+    ✔ Case 17: 能胡牌: 吃0 碰1 杠3
+    ✔ Case 18: 不能胡牌: 吃0 碰1 杠3
+    ✔ Case 19: 能胡牌: 吃0 碰2 杠0
+    ✔ Case 20: 不能胡牌: 吃0 碰2 杠0
+    ✔ Case 21: 能胡牌: 吃0 碰2 杠1
+    ✔ Case 22: 不能胡牌: 吃0 碰2 杠1
+    ✔ Case 23: 能胡牌: 吃0 碰2 杠2
+    ✔ Case 24: 不能胡牌: 吃0 碰2 杠2
+    ✔ Case 25: 能胡牌: 吃0 碰3 杠0
+    ✔ Case 26: 不能胡牌: 吃0 碰3 杠0
+    ✔ Case 27: 能胡牌: 吃0 碰3 杠1
+    ✔ Case 28: 不能胡牌: 吃0 碰3 杠1
+    ✔ Case 29: 能胡牌: 吃0 碰4 杠0
+    ✔ Case 30: 不能胡牌: 吃0 碰4 杠0
+    ✔ Case 31: 能胡牌: 吃1 碰0 杠0
+    ✔ Case 32: 不能胡牌: 吃1 碰0 杠0
+    ✔ Case 33: 能胡牌: 吃1 碰0 杠1
+    ✔ Case 34: 不能胡牌: 吃1 碰0 杠1
+    ✔ Case 35: 能胡牌: 吃1 碰0 杠2
+    ✔ Case 36: 不能胡牌: 吃1 碰0 杠2
+    ✔ Case 37: 能胡牌: 吃1 碰0 杠3
+    ✔ Case 38: 不能胡牌: 吃1 碰0 杠3
+    ✔ Case 39: 能胡牌: 吃1 碰1 杠0
+    ✔ Case 40: 不能胡牌: 吃1 碰1 杠0
+    ✔ Case 41: 能胡牌: 吃1 碰1 杠1
+    ✔ Case 42: 不能胡牌: 吃1 碰1 杠1
+    ✔ Case 43: 能胡牌: 吃1 碰1 杠2
+    ✔ Case 44: 不能胡牌: 吃1 碰1 杠2
+    ✔ Case 45: 能胡牌: 吃1 碰2 杠0
+    ✔ Case 46: 不能胡牌: 吃1 碰2 杠0
+    ✔ Case 47: 能胡牌: 吃1 碰2 杠1
+    ✔ Case 48: 不能胡牌: 吃1 碰2 杠1
+    ✔ Case 49: 能胡牌: 吃1 碰3 杠0
+    ✔ Case 50: 不能胡牌: 吃1 碰3 杠0
+    ✔ Case 51: 能胡牌: 吃2 碰0 杠0
+    ✔ Case 52: 不能胡牌: 吃2 碰0 杠0
+    ✔ Case 53: 能胡牌: 吃2 碰0 杠1
+    ✔ Case 54: 不能胡牌: 吃2 碰0 杠1
+    ✔ Case 55: 能胡牌: 吃2 碰0 杠2
+    ✔ Case 56: 不能胡牌: 吃2 碰0 杠2
+    ✔ Case 57: 能胡牌: 吃2 碰1 杠0
+    ✔ Case 58: 不能胡牌: 吃2 碰1 杠0
+    ✔ Case 59: 能胡牌: 吃2 碰1 杠1
+    ✔ Case 60: 不能胡牌: 吃2 碰1 杠1
+    ✔ Case 61: 能胡牌: 吃2 碰2 杠0
+    ✔ Case 62: 不能胡牌: 吃2 碰2 杠0
+    ✔ Case 63: 能胡牌: 吃3 碰0 杠0
+    ✔ Case 64: 不能胡牌: 吃3 碰0 杠0
+    ✔ Case 65: 能胡牌: 吃3 碰0 杠1
+    ✔ Case 66: 不能胡牌: 吃3 碰0 杠1
+    ✔ Case 67: 能胡牌: 吃3 碰1 杠0
+    ✔ Case 68: 不能胡牌: 吃3 碰1 杠0
+    ✔ Case 69: 能胡牌: 吃4 碰0 杠0
+    ✔ Case 70: 不能胡牌: 吃4 碰0 杠0
+
+  TwoDragonPungsDetector
+    ✔ Case 1: 能胡牌: 吃0 碰0 杠0
+    ✔ Case 2: 不能胡牌: 吃0 碰0 杠0
+    ✔ Case 3: 能胡牌: 吃0 碰0 杠1
+    ✔ Case 4: 不能胡牌: 吃0 碰0 杠1
+    ✔ Case 5: 能胡牌: 吃0 碰0 杠2
+    ✔ Case 6: 不能胡牌: 吃0 碰0 杠2
+    ✔ Case 7: 能胡牌: 吃0 碰0 杠3
+    ✔ Case 8: 不能胡牌: 吃0 碰0 杠3
+    ✔ Case 9: 能胡牌: 吃0 碰0 杠4
+    ✔ Case 10: 不能胡牌: 吃0 碰0 杠4
+    ✔ Case 11: 能胡牌: 吃0 碰1 杠0
+    ✔ Case 12: 不能胡牌: 吃0 碰1 杠0
+    ✔ Case 13: 能胡牌: 吃0 碰1 杠1
+    ✔ Case 14: 不能胡牌: 吃0 碰1 杠1
+    ✔ Case 15: 能胡牌: 吃0 碰1 杠2
+    ✔ Case 16: 不能胡牌: 吃0 碰1 杠2
+    ✔ Case 17: 能胡牌: 吃0 碰1 杠3
+    ✔ Case 18: 不能胡牌: 吃0 碰1 杠3
+    ✔ Case 19: 能胡牌: 吃0 碰2 杠0
+    ✔ Case 20: 不能胡牌: 吃0 碰2 杠0
+    ✔ Case 21: 能胡牌: 吃0 碰2 杠1
+    ✔ Case 22: 不能胡牌: 吃0 碰2 杠1
+    ✔ Case 23: 能胡牌: 吃0 碰2 杠2
+    ✔ Case 24: 不能胡牌: 吃0 碰2 杠2
+    ✔ Case 25: 能胡牌: 吃0 碰3 杠0
+    ✔ Case 26: 不能胡牌: 吃0 碰3 杠0
+    ✔ Case 27: 能胡牌: 吃0 碰3 杠1
+    ✔ Case 28: 不能胡牌: 吃0 碰3 杠1
+    ✔ Case 29: 能胡牌: 吃0 碰4 杠0
+    ✔ Case 30: 不能胡牌: 吃0 碰4 杠0
+    ✔ Case 31: 能胡牌: 吃1 碰0 杠0
+    ✔ Case 32: 不能胡牌: 吃1 碰0 杠0
+    ✔ Case 33: 能胡牌: 吃1 碰0 杠1
+    ✔ Case 34: 不能胡牌: 吃1 碰0 杠1
+    ✔ Case 35: 能胡牌: 吃1 碰0 杠2
+    ✔ Case 36: 不能胡牌: 吃1 碰0 杠2
+    ✔ Case 37: 能胡牌: 吃1 碰0 杠3
+    ✔ Case 38: 不能胡牌: 吃1 碰0 杠3
+    ✔ Case 39: 能胡牌: 吃1 碰1 杠0
+    ✔ Case 40: 不能胡牌: 吃1 碰1 杠0
+    ✔ Case 41: 能胡牌: 吃1 碰1 杠1
+    ✔ Case 42: 不能胡牌: 吃1 碰1 杠1
+    ✔ Case 43: 能胡牌: 吃1 碰1 杠2
+    ✔ Case 44: 不能胡牌: 吃1 碰1 杠2
+    ✔ Case 45: 能胡牌: 吃1 碰2 杠0
+    ✔ Case 46: 不能胡牌: 吃1 碰2 杠0
+    ✔ Case 47: 能胡牌: 吃1 碰2 杠1
+    ✔ Case 48: 不能胡牌: 吃1 碰2 杠1
+    ✔ Case 49: 能胡牌: 吃1 碰3 杠0
+    ✔ Case 50: 不能胡牌: 吃1 碰3 杠0
+    ✔ Case 51: 能胡牌: 吃2 碰0 杠0
+    ✔ Case 52: 不能胡牌: 吃2 碰0 杠0
+    ✔ Case 53: 能胡牌: 吃2 碰0 杠1
+    ✔ Case 54: 不能胡牌: 吃2 碰0 杠1
+    ✔ Case 55: 能胡牌: 吃2 碰0 杠2
+    ✔ Case 56: 不能胡牌: 吃2 碰0 杠2
+    ✔ Case 57: 能胡牌: 吃2 碰1 杠0
+    ✔ Case 58: 不能胡牌: 吃2 碰1 杠0
+    ✔ Case 59: 能胡牌: 吃2 碰1 杠1
+    ✔ Case 60: 不能胡牌: 吃2 碰1 杠1
+    ✔ Case 61: 能胡牌: 吃2 碰2 杠0
+    ✔ Case 62: 不能胡牌: 吃2 碰2 杠0
+    ✔ Case 63: 能胡牌: 吃3 碰0 杠0
+    ✔ Case 64: 不能胡牌: 吃3 碰0 杠0
+    ✔ Case 65: 能胡牌: 吃3 碰0 杠1
+    ✔ Case 66: 不能胡牌: 吃3 碰0 杠1
+    ✔ Case 67: 能胡牌: 吃3 碰1 杠0
+    ✔ Case 68: 不能胡牌: 吃3 碰1 杠0
+    ✔ Case 69: 能胡牌: 吃4 碰0 杠0
+    ✔ Case 70: 不能胡牌: 吃4 碰0 杠0
+
+  TwoConcealedPungsDetector
+    ✔ Case 1: 能胡牌: 吃0 碰0 杠0
+    ✔ Case 2: 不能胡牌: 吃0 碰0 杠0
+    ✔ Case 3: 能胡牌: 吃0 碰0 杠1
+    ✔ Case 4: 不能胡牌: 吃0 碰0 杠1
+    ✔ Case 5: 能胡牌: 吃0 碰0 杠2
+    ✔ Case 6: 不能胡牌: 吃0 碰0 杠2
+    ✔ Case 7: 能胡牌: 吃0 碰0 杠3
+    ✔ Case 8: 不能胡牌: 吃0 碰0 杠3
+    ✔ Case 9: 能胡牌: 吃0 碰0 杠4
+    ✔ Case 10: 不能胡牌: 吃0 碰0 杠4
+    ✔ Case 11: 能胡牌: 吃0 碰1 杠0
+    ✔ Case 12: 不能胡牌: 吃0 碰1 杠0
+    ✔ Case 13: 能胡牌: 吃0 碰1 杠1
+    ✔ Case 14: 不能胡牌: 吃0 碰1 杠1
+    ✔ Case 15: 能胡牌: 吃0 碰1 杠2
+    ✔ Case 16: 不能胡牌: 吃0 碰1 杠2
+    ✔ Case 17: 能胡牌: 吃0 碰1 杠3
+    ✔ Case 18: 不能胡牌: 吃0 碰1 杠3
+    ✔ Case 19: 能胡牌: 吃0 碰2 杠0
+    ✔ Case 20: 不能胡牌: 吃0 碰2 杠0
+    ✔ Case 21: 能胡牌: 吃0 碰2 杠1
+    ✔ Case 22: 不能胡牌: 吃0 碰2 杠1
+    ✔ Case 23: 能胡牌: 吃0 碰2 杠2
+    ✔ Case 24: 不能胡牌: 吃0 碰2 杠2
+    ✔ Case 25: 能胡牌: 吃0 碰3 杠0
+    ✔ Case 26: 不能胡牌: 吃0 碰3 杠0
+    ✔ Case 27: 能胡牌: 吃0 碰3 杠1
+    ✔ Case 28: 不能胡牌: 吃0 碰3 杠1
+    ✔ Case 29: 能胡牌: 吃0 碰4 杠0
+    ✔ Case 30: 不能胡牌: 吃0 碰4 杠0
+    ✔ Case 31: 能胡牌: 吃1 碰0 杠0
+    ✔ Case 32: 不能胡牌: 吃1 碰0 杠0
+    ✔ Case 33: 能胡牌: 吃1 碰0 杠1
+    ✔ Case 34: 不能胡牌: 吃1 碰0 杠1
+    ✔ Case 35: 能胡牌: 吃1 碰0 杠2
+    ✔ Case 36: 不能胡牌: 吃1 碰0 杠2
+    ✔ Case 37: 能胡牌: 吃1 碰0 杠3
+    ✔ Case 38: 不能胡牌: 吃1 碰0 杠3
+    ✔ Case 39: 能胡牌: 吃1 碰1 杠0
+    ✔ Case 40: 不能胡牌: 吃1 碰1 杠0
+    ✔ Case 41: 能胡牌: 吃1 碰1 杠1
+    ✔ Case 42: 不能胡牌: 吃1 碰1 杠1
+    ✔ Case 43: 能胡牌: 吃1 碰1 杠2
+    ✔ Case 44: 不能胡牌: 吃1 碰1 杠2
+    ✔ Case 45: 能胡牌: 吃1 碰2 杠0
+    ✔ Case 46: 不能胡牌: 吃1 碰2 杠0
+    ✔ Case 47: 能胡牌: 吃1 碰2 杠1
+    ✔ Case 48: 不能胡牌: 吃1 碰2 杠1
+    ✔ Case 49: 能胡牌: 吃1 碰3 杠0
+    ✔ Case 50: 不能胡牌: 吃1 碰3 杠0
+    ✔ Case 51: 能胡牌: 吃2 碰0 杠0
+    ✔ Case 52: 不能胡牌: 吃2 碰0 杠0
+    ✔ Case 53: 能胡牌: 吃2 碰0 杠1
+    ✔ Case 54: 不能胡牌: 吃2 碰0 杠1
+    ✔ Case 55: 能胡牌: 吃2 碰0 杠2
+    ✔ Case 56: 不能胡牌: 吃2 碰0 杠2
+    ✔ Case 57: 能胡牌: 吃2 碰1 杠0
+    ✔ Case 58: 不能胡牌: 吃2 碰1 杠0
+    ✔ Case 59: 能胡牌: 吃2 碰1 杠1
+    ✔ Case 60: 不能胡牌: 吃2 碰1 杠1
+    ✔ Case 61: 能胡牌: 吃2 碰2 杠0
+    ✔ Case 62: 不能胡牌: 吃2 碰2 杠0
+    ✔ Case 63: 能胡牌: 吃3 碰0 杠0
+    ✔ Case 64: 不能胡牌: 吃3 碰0 杠0
+    ✔ Case 65: 能胡牌: 吃3 碰0 杠1
+    ✔ Case 66: 不能胡牌: 吃3 碰0 杠1
+    ✔ Case 67: 能胡牌: 吃3 碰1 杠0
+    ✔ Case 68: 不能胡牌: 吃3 碰1 杠0
+    ✔ Case 69: 能胡牌: 吃4 碰0 杠0
+    ✔ Case 70: 不能胡牌: 吃4 碰0 杠0
+
+  ThreeSimilarSequencesDetector
+    ✔ should return correct name, description, and score
+    Valid scenarios
+      Three similar sequences in hand
+        ✔ should detect with three similar sequences of value 1
+        ✔ should detect with three similar sequences of value 5
+        ✔ should detect with three similar sequences of value 7
+      Three similar sequences in revealed sets
+        ✔ should detect with three chows and one pung
+        ✔ should detect with two chows, one pung, and one kong
+        ✔ should detect with one chow, two pungs, and one kong
+      Mixed hand tiles and revealed sets
+        ✔ should detect with two sequences in hand and one in revealed sets
+        ✔ should detect with one sequence in hand and two in revealed sets
+    Invalid scenarios
+      Invalid hand tiles
+        ✔ should not detect with only two similar sequences
+        ✔ should not detect with three sequences of different values
+      Invalid revealed sets
+        ✔ should not detect with only two similar sequences in revealed sets
+        ✔ should not detect with only pungs
+      Invalid mixed scenarios
+        ✔ should not detect when sequences have different values
+        ✔ should not detect with too many revealed sets
+      Edge cases
+        ✔ should not detect with empty tiles
+        ✔ should not detect with invalid tile count
+        ✔ should not detect with invalid revealed sets count
+    Additional test scenarios
+      Different sequence values
+        ✔ should detect with three similar sequences of value 2
+        ✔ should detect with three similar sequences of value 3
+        ✔ should detect with three similar sequences of value 4
+        ✔ should detect with three similar sequences of value 6
+        ✔ should detect with three similar sequences of value 8
+      Different combinations of chows, pungs, and kongs
+        ✔ should detect with three chows and one kong
+        ✔ should detect with two chows and two pungs
+        ✔ should detect with one chow and three pungs
+        ✔ should detect with two chows, one pung, and one kong
+        ✔ should detect with one chow, two pungs, and one kong
+      Invalid combinations of chows, pungs, and kongs
+        ✔ should not detect with only two similar sequences and two pungs
+        ✔ should not detect with only two similar sequences and two kongs
+        ✔ should not detect with only one similar sequence and three pungs
+        ✔ should not detect with only one similar sequence and three kongs
+      Different suit combinations
+        ✔ should detect with WAN-TIAO-TONG sequence
+        ✔ should detect with TIAO-TONG-WAN sequence
+        ✔ should detect with TONG-WAN-TIAO sequence
+      Different tile combinations
+        ✔ should detect with three sequences and two pairs
+        ✔ should detect with three sequences and one pair
+        ✔ should detect with three sequences and three single tiles
+      Different revealed set combinations
+        ✔ should detect with three chows and two pungs
+        ✔ should detect with three chows and two kongs
+        ✔ should detect with three chows, one pung, and one kong
+      Invalid tile combinations
+        ✔ should not detect with three sequences of different values
+        ✔ should not detect with two sequences and one pung
+        ✔ should not detect with two sequences and one kong
+      Edge cases
+        ✔ should not detect with invalid tile count
+        ✔ should not detect with invalid revealed sets count
+        ✔ should not detect with invalid sequence values
+      More point value combinations
+        ✔ should detect with three sequences of value 9
+        ✔ should detect with three sequences of value 2 in different positions
+        ✔ should detect with three sequences of value 3 in different positions
+      More suit combinations
+        ✔ should detect with WAN-TIAO-TONG sequence in different order
+        ✔ should detect with TONG-WAN-TIAO sequence in different order
+        ✔ should detect with TIAO-TONG-WAN sequence in different order
+      More revealed set combinations
+        ✔ should detect with three chows and three pungs
+        ✔ should detect with three chows and three kongs
+        ✔ should detect with three chows, two pungs, and one kong
+      More invalid combinations
+        ✔ should not detect with three sequences of different values in different positions
+        ✔ should not detect with two sequences and two pungs
+        ✔ should not detect with two sequences and two kongs
+      More edge cases
+        ✔ should not detect with invalid sequence length
+        ✔ should not detect with invalid sequence values
+        ✔ should not detect with invalid revealed sets
+      Special cases
+        ✔ should detect with three sequences and one pair in different positions
+        ✔ should detect with three sequences and one pair in revealed sets
+        ✔ should detect with three sequences and one pair in mixed positions
+      Additional edge cases
+        ✔ should not detect with invalid sequence values in revealed sets
+        ✔ should not detect with invalid sequence length in revealed sets
+        ✔ should not detect with invalid sequence values in mixed positions
+        ✔ should not detect with invalid sequence length in mixed positions
+        ✔ should not detect with invalid sequence values in all positions
+
+  批量三色三同顺组合
+    ✔ cases数量应为35
+    ✔ Case 1: 能胡牌: 吃0 碰0 杠0
+    ✔ Case 2: 不能胡牌: 吃0 碰0 杠0
+    ✔ Case 3: 能胡牌: 吃0 碰0 杠1
+    ✔ Case 4: 不能胡牌: 吃0 碰0 杠1
+    ✔ Case 5: 能胡牌: 吃0 碰0 杠2
+    ✔ Case 6: 不能胡牌: 吃0 碰0 杠2
+    ✔ Case 7: 能胡牌: 吃0 碰0 杠3
+    ✔ Case 8: 不能胡牌: 吃0 碰0 杠3
+    ✔ Case 9: 能胡牌: 吃0 碰0 杠4
+    ✔ Case 10: 不能胡牌: 吃0 碰0 杠4
+    ✔ Case 11: 能胡牌: 吃0 碰1 杠0
+    ✔ Case 12: 不能胡牌: 吃0 碰1 杠0
+    ✔ Case 13: 能胡牌: 吃0 碰1 杠1
+    ✔ Case 14: 不能胡牌: 吃0 碰1 杠1
+    ✔ Case 15: 能胡牌: 吃0 碰1 杠2
+    ✔ Case 16: 不能胡牌: 吃0 碰1 杠2
+    ✔ Case 17: 能胡牌: 吃0 碰1 杠3
+    ✔ Case 18: 不能胡牌: 吃0 碰1 杠3
+    ✔ Case 19: 能胡牌: 吃0 碰2 杠0
+    ✔ Case 20: 不能胡牌: 吃0 碰2 杠0
+    ✔ Case 21: 能胡牌: 吃0 碰2 杠1
+    ✔ Case 22: 不能胡牌: 吃0 碰2 杠1
+    ✔ Case 23: 能胡牌: 吃0 碰2 杠2
+    ✔ Case 24: 不能胡牌: 吃0 碰2 杠2
+    ✔ Case 25: 能胡牌: 吃0 碰3 杠0
+    ✔ Case 26: 不能胡牌: 吃0 碰3 杠0
+    ✔ Case 27: 能胡牌: 吃0 碰3 杠1
+    ✔ Case 28: 不能胡牌: 吃0 碰3 杠1
+    ✔ Case 29: 能胡牌: 吃0 碰4 杠0
+    ✔ Case 30: 不能胡牌: 吃0 碰4 杠0
+    ✔ Case 31: 能胡牌: 吃1 碰0 杠0
+    ✔ Case 32: 不能胡牌: 吃1 碰0 杠0
+    ✔ Case 33: 能胡牌: 吃1 碰0 杠1
+    ✔ Case 34: 不能胡牌: 吃1 碰0 杠1
+    ✔ Case 35: 能胡牌: 吃1 碰0 杠2
+    ✔ Case 36: 不能胡牌: 吃1 碰0 杠2
+    ✔ Case 37: 能胡牌: 吃1 碰0 杠3
+    ✔ Case 38: 不能胡牌: 吃1 碰0 杠3
+    ✔ Case 39: 能胡牌: 吃1 碰1 杠0
+    ✔ Case 40: 不能胡牌: 吃1 碰1 杠0
+    ✔ Case 41: 能胡牌: 吃1 碰1 杠1
+    ✔ Case 42: 不能胡牌: 吃1 碰1 杠1
+    ✔ Case 43: 能胡牌: 吃1 碰1 杠2
+    ✔ Case 44: 不能胡牌: 吃1 碰1 杠2
+    ✔ Case 45: 能胡牌: 吃1 碰2 杠0
+    ✔ Case 46: 不能胡牌: 吃1 碰2 杠0
+    ✔ Case 47: 能胡牌: 吃1 碰2 杠1
+    ✔ Case 48: 不能胡牌: 吃1 碰2 杠1
+    ✔ Case 49: 能胡牌: 吃1 碰3 杠0
+    ✔ Case 50: 不能胡牌: 吃1 碰3 杠0
+    ✔ Case 51: 能胡牌: 吃2 碰0 杠0
+    ✔ Case 52: 不能胡牌: 吃2 碰0 杠0
+    ✔ Case 53: 能胡牌: 吃2 碰0 杠1
+    ✔ Case 54: 不能胡牌: 吃2 碰0 杠1
+    ✔ Case 55: 能胡牌: 吃2 碰0 杠2
+    ✔ Case 56: 不能胡牌: 吃2 碰0 杠2
+    ✔ Case 57: 能胡牌: 吃2 碰1 杠0
+    ✔ Case 58: 不能胡牌: 吃2 碰1 杠0
+    ✔ Case 59: 能胡牌: 吃2 碰1 杠1
+    ✔ Case 60: 不能胡牌: 吃2 碰1 杠1
+    ✔ Case 61: 能胡牌: 吃2 碰2 杠0
+    ✔ Case 62: 不能胡牌: 吃2 碰2 杠0
+    ✔ Case 63: 能胡牌: 吃3 碰0 杠0
+    ✔ Case 64: 不能胡牌: 吃3 碰0 杠0
+    ✔ Case 65: 能胡牌: 吃3 碰0 杠1
+    ✔ Case 66: 不能胡牌: 吃3 碰0 杠1
+    ✔ Case 67: 能胡牌: 吃3 碰1 杠0
+    ✔ Case 68: 不能胡牌: 吃3 碰1 杠0
+    ✔ Case 69: 能胡牌: 吃4 碰0 杠0
+    ✔ Case 70: 不能胡牌: 吃4 碰0 杠0
+
+  ThreeSimilarPungsDetector
+    ✔ Case 1: 能胡牌: 吃0 碰0 杠0
+    ✔ Case 2: 不能胡牌: 吃0 碰0 杠0
+    ✔ Case 3: 能胡牌: 吃0 碰0 杠1
+    ✔ Case 4: 不能胡牌: 吃0 碰0 杠1
+    ✔ Case 5: 能胡牌: 吃0 碰0 杠2
+    ✔ Case 6: 不能胡牌: 吃0 碰0 杠2
+    ✔ Case 7: 能胡牌: 吃0 碰0 杠3
+    ✔ Case 8: 不能胡牌: 吃0 碰0 杠3
+    ✔ Case 9: 能胡牌: 吃0 碰0 杠4
+    ✔ Case 10: 不能胡牌: 吃0 碰0 杠4
+    ✔ Case 11: 能胡牌: 吃0 碰1 杠0
+    ✔ Case 12: 不能胡牌: 吃0 碰1 杠0
+    ✔ Case 13: 能胡牌: 吃0 碰1 杠1
+    ✔ Case 14: 不能胡牌: 吃0 碰1 杠1
+    ✔ Case 15: 能胡牌: 吃0 碰1 杠2
+    ✔ Case 16: 不能胡牌: 吃0 碰1 杠2
+    ✔ Case 17: 能胡牌: 吃0 碰1 杠3
+    ✔ Case 18: 不能胡牌: 吃0 碰1 杠3
+    ✔ Case 19: 能胡牌: 吃0 碰2 杠0
+    ✔ Case 20: 不能胡牌: 吃0 碰2 杠0
+    ✔ Case 21: 能胡牌: 吃0 碰2 杠1
+    ✔ Case 22: 不能胡牌: 吃0 碰2 杠1
+    ✔ Case 23: 能胡牌: 吃0 碰2 杠2
+    ✔ Case 24: 不能胡牌: 吃0 碰2 杠2
+    ✔ Case 25: 能胡牌: 吃0 碰3 杠0
+    ✔ Case 26: 不能胡牌: 吃0 碰3 杠0
+    ✔ Case 27: 能胡牌: 吃0 碰3 杠1
+    ✔ Case 28: 不能胡牌: 吃0 碰3 杠1
+    ✔ Case 29: 能胡牌: 吃0 碰4 杠0
+    ✔ Case 30: 不能胡牌: 吃0 碰4 杠0
+    ✔ Case 31: 能胡牌: 吃1 碰0 杠0
+    ✔ Case 32: 不能胡牌: 吃1 碰0 杠0
+    ✔ Case 33: 能胡牌: 吃1 碰0 杠1
+    ✔ Case 34: 不能胡牌: 吃1 碰0 杠1
+    ✔ Case 35: 能胡牌: 吃1 碰0 杠2
+    ✔ Case 36: 不能胡牌: 吃1 碰0 杠2
+    ✔ Case 37: 能胡牌: 吃1 碰0 杠3
+    ✔ Case 38: 不能胡牌: 吃1 碰0 杠3
+    ✔ Case 39: 能胡牌: 吃1 碰1 杠0
+    ✔ Case 40: 不能胡牌: 吃1 碰1 杠0
+    ✔ Case 41: 能胡牌: 吃1 碰1 杠1
+    ✔ Case 42: 不能胡牌: 吃1 碰1 杠1
+    ✔ Case 43: 能胡牌: 吃1 碰1 杠2
+    ✔ Case 44: 不能胡牌: 吃1 碰1 杠2
+    ✔ Case 45: 能胡牌: 吃1 碰2 杠0
+    ✔ Case 46: 不能胡牌: 吃1 碰2 杠0
+    ✔ Case 47: 能胡牌: 吃1 碰2 杠1
+    ✔ Case 48: 不能胡牌: 吃1 碰2 杠1
+    ✔ Case 49: 能胡牌: 吃1 碰3 杠0
+    ✔ Case 50: 不能胡牌: 吃1 碰3 杠0
+    ✔ Case 51: 能胡牌: 吃2 碰0 杠0
+    ✔ Case 52: 不能胡牌: 吃2 碰0 杠0
+    ✔ Case 53: 能胡牌: 吃2 碰0 杠1
+    ✔ Case 54: 不能胡牌: 吃2 碰0 杠1
+    ✔ Case 55: 能胡牌: 吃2 碰0 杠2
+    ✔ Case 56: 不能胡牌: 吃2 碰0 杠2
+    ✔ Case 57: 能胡牌: 吃2 碰1 杠0
+    ✔ Case 58: 不能胡牌: 吃2 碰1 杠0
+    ✔ Case 59: 能胡牌: 吃2 碰1 杠1
+    ✔ Case 60: 不能胡牌: 吃2 碰1 杠1
+    ✔ Case 61: 能胡牌: 吃2 碰2 杠0
+    ✔ Case 62: 不能胡牌: 吃2 碰2 杠0
+    ✔ Case 63: 能胡牌: 吃3 碰0 杠0
+    ✔ Case 64: 不能胡牌: 吃3 碰0 杠0
+    ✔ Case 65: 能胡牌: 吃3 碰0 杠1
+    ✔ Case 66: 不能胡牌: 吃3 碰0 杠1
+    ✔ Case 67: 能胡牌: 吃3 碰1 杠0
+    ✔ Case 68: 不能胡牌: 吃3 碰1 杠0
+    ✔ Case 69: 能胡牌: 吃4 碰0 杠0
+    ✔ Case 70: 不能胡牌: 吃4 碰0 杠0
+
+  ThreeKongsDetector
+    ✔ Case 1: 不能胡牌: 吃0 碰0 杠0
+    ✔ Case 2: 不能胡牌: 吃0 碰0 杠1
+    ✔ Case 3: 不能胡牌: 吃0 碰0 杠2
+    ✔ Case 4: 能胡牌: 吃0 碰0 杠3
+    ✔ Case 5: 不能胡牌: 吃0 碰0 杠4
+    ✔ Case 6: 不能胡牌: 吃0 碰1 杠0
+    ✔ Case 7: 不能胡牌: 吃0 碰1 杠1
+    ✔ Case 8: 不能胡牌: 吃0 碰1 杠2
+    ✔ Case 9: 能胡牌: 吃0 碰1 杠3
+    ✔ Case 10: 不能胡牌: 吃0 碰2 杠0
+    ✔ Case 11: 不能胡牌: 吃0 碰2 杠1
+    ✔ Case 12: 不能胡牌: 吃0 碰2 杠2
+    ✔ Case 13: 不能胡牌: 吃0 碰3 杠0
+    ✔ Case 14: 不能胡牌: 吃0 碰3 杠1
+    ✔ Case 15: 不能胡牌: 吃0 碰4 杠0
+    ✔ Case 16: 不能胡牌: 吃1 碰0 杠0
+    ✔ Case 17: 不能胡牌: 吃1 碰0 杠1
+    ✔ Case 18: 不能胡牌: 吃1 碰0 杠2
+    ✔ Case 19: 能胡牌: 吃1 碰0 杠3
+    ✔ Case 20: 不能胡牌: 吃1 碰1 杠0
+    ✔ Case 21: 不能胡牌: 吃1 碰1 杠1
+    ✔ Case 22: 不能胡牌: 吃1 碰1 杠2
+    ✔ Case 23: 不能胡牌: 吃1 碰2 杠0
+    ✔ Case 24: 不能胡牌: 吃1 碰2 杠1
+    ✔ Case 25: 不能胡牌: 吃1 碰3 杠0
+    ✔ Case 26: 不能胡牌: 吃2 碰0 杠0
+    ✔ Case 27: 不能胡牌: 吃2 碰0 杠1
+    ✔ Case 28: 不能胡牌: 吃2 碰0 杠2
+    ✔ Case 29: 不能胡牌: 吃2 碰1 杠0
+    ✔ Case 30: 不能胡牌: 吃2 碰1 杠1
+    ✔ Case 31: 不能胡牌: 吃2 碰2 杠0
+    ✔ Case 32: 不能胡牌: 吃3 碰0 杠0
+    ✔ Case 33: 不能胡牌: 吃3 碰0 杠1
+    ✔ Case 34: 不能胡牌: 吃3 碰1 杠0
+    ✔ Case 35: 不能胡牌: 吃4 碰0 杠0
+
+  ThirteenOrphansDetector
+    ✔ Case 1: 能胡牌: 吃0 碰0 杠0
+    ✔ Case 2: 不能胡牌: 吃0 碰0 杠0
+    ✔ Case 3: 能胡牌: 吃0 碰0 杠1
+    ✔ Case 4: 不能胡牌: 吃0 碰0 杠1
+    ✔ Case 5: 能胡牌: 吃0 碰0 杠2
+    ✔ Case 6: 不能胡牌: 吃0 碰0 杠2
+    ✔ Case 7: 能胡牌: 吃0 碰0 杠3
+    ✔ Case 8: 不能胡牌: 吃0 碰0 杠3
+    ✔ Case 9: 能胡牌: 吃0 碰0 杠4
+    ✔ Case 10: 不能胡牌: 吃0 碰0 杠4
+    ✔ Case 11: 能胡牌: 吃0 碰1 杠0
+    ✔ Case 12: 不能胡牌: 吃0 碰1 杠0
+    ✔ Case 13: 能胡牌: 吃0 碰1 杠1
+    ✔ Case 14: 不能胡牌: 吃0 碰1 杠1
+    ✔ Case 15: 能胡牌: 吃0 碰1 杠2
+    ✔ Case 16: 不能胡牌: 吃0 碰1 杠2
+    ✔ Case 17: 能胡牌: 吃0 碰1 杠3
+    ✔ Case 18: 不能胡牌: 吃0 碰1 杠3
+    ✔ Case 19: 能胡牌: 吃0 碰2 杠0
+    ✔ Case 20: 不能胡牌: 吃0 碰2 杠0
+    ✔ Case 21: 能胡牌: 吃0 碰2 杠1
+    ✔ Case 22: 不能胡牌: 吃0 碰2 杠1
+    ✔ Case 23: 能胡牌: 吃0 碰2 杠2
+    ✔ Case 24: 不能胡牌: 吃0 碰2 杠2
+    ✔ Case 25: 能胡牌: 吃0 碰3 杠0
+    ✔ Case 26: 不能胡牌: 吃0 碰3 杠0
+    ✔ Case 27: 能胡牌: 吃0 碰3 杠1
+    ✔ Case 28: 不能胡牌: 吃0 碰3 杠1
+    ✔ Case 29: 能胡牌: 吃0 碰4 杠0
+    ✔ Case 30: 不能胡牌: 吃0 碰4 杠0
+    ✔ Case 31: 能胡牌: 吃1 碰0 杠0
+    ✔ Case 32: 不能胡牌: 吃1 碰0 杠0
+    ✔ Case 33: 能胡牌: 吃1 碰0 杠1
+    ✔ Case 34: 不能胡牌: 吃1 碰0 杠1
+    ✔ Case 35: 能胡牌: 吃1 碰0 杠2
+    ✔ Case 36: 不能胡牌: 吃1 碰0 杠2
+    ✔ Case 37: 能胡牌: 吃1 碰0 杠3
+    ✔ Case 38: 不能胡牌: 吃1 碰0 杠3
+    ✔ Case 39: 能胡牌: 吃1 碰1 杠0
+    ✔ Case 40: 不能胡牌: 吃1 碰1 杠0
+    ✔ Case 41: 能胡牌: 吃1 碰1 杠1
+    ✔ Case 42: 不能胡牌: 吃1 碰1 杠1
+    ✔ Case 43: 能胡牌: 吃1 碰1 杠2
+    ✔ Case 44: 不能胡牌: 吃1 碰1 杠2
+    ✔ Case 45: 能胡牌: 吃1 碰2 杠0
+    ✔ Case 46: 不能胡牌: 吃1 碰2 杠0
+    ✔ Case 47: 能胡牌: 吃1 碰2 杠1
+    ✔ Case 48: 不能胡牌: 吃1 碰2 杠1
+    ✔ Case 49: 能胡牌: 吃1 碰3 杠0
+    ✔ Case 50: 不能胡牌: 吃1 碰3 杠0
+    ✔ Case 51: 能胡牌: 吃2 碰0 杠0
+    ✔ Case 52: 不能胡牌: 吃2 碰0 杠0
+    ✔ Case 53: 能胡牌: 吃2 碰0 杠1
+    ✔ Case 54: 不能胡牌: 吃2 碰0 杠1
+    ✔ Case 55: 能胡牌: 吃2 碰0 杠2
+    ✔ Case 56: 不能胡牌: 吃2 碰0 杠2
+    ✔ Case 57: 能胡牌: 吃2 碰1 杠0
+    ✔ Case 58: 不能胡牌: 吃2 碰1 杠0
+    ✔ Case 59: 能胡牌: 吃2 碰1 杠1
+    ✔ Case 60: 不能胡牌: 吃2 碰1 杠1
+    ✔ Case 61: 能胡牌: 吃2 碰2 杠0
+    ✔ Case 62: 不能胡牌: 吃2 碰2 杠0
+    ✔ Case 63: 能胡牌: 吃3 碰0 杠0
+    ✔ Case 64: 不能胡牌: 吃3 碰0 杠0
+    ✔ Case 65: 能胡牌: 吃3 碰0 杠1
+    ✔ Case 66: 不能胡牌: 吃3 碰0 杠1
+    ✔ Case 67: 能胡牌: 吃3 碰1 杠0
+    ✔ Case 68: 不能胡牌: 吃3 碰1 杠0
+    ✔ Case 69: 能胡牌: 吃4 碰0 杠0
+    ✔ Case 70: 不能胡牌: 吃4 碰0 杠0
+
+  SmallThreeDragonsDetector
+    ✔ Case 1: 能胡牌: 吃0 碰0 杠0
+    ✔ Case 2: 不能胡牌: 吃0 碰0 杠0
+    ✔ Case 3: 能胡牌: 吃0 碰0 杠1
+    ✔ Case 4: 不能胡牌: 吃0 碰0 杠1
+    ✔ Case 5: 能胡牌: 吃0 碰0 杠2
+    ✔ Case 6: 不能胡牌: 吃0 碰0 杠2
+    ✔ Case 7: 能胡牌: 吃0 碰0 杠3
+    ✔ Case 8: 不能胡牌: 吃0 碰0 杠3
+    ✔ Case 9: 能胡牌: 吃0 碰0 杠4
+    ✔ Case 10: 不能胡牌: 吃0 碰0 杠4
+    ✔ Case 11: 能胡牌: 吃0 碰1 杠0
+    ✔ Case 12: 不能胡牌: 吃0 碰1 杠0
+    ✔ Case 13: 能胡牌: 吃0 碰1 杠1
+    ✔ Case 14: 不能胡牌: 吃0 碰1 杠1
+    ✔ Case 15: 能胡牌: 吃0 碰1 杠2
+    ✔ Case 16: 不能胡牌: 吃0 碰1 杠2
+    ✔ Case 17: 能胡牌: 吃0 碰1 杠3
+    ✔ Case 18: 不能胡牌: 吃0 碰1 杠3
+    ✔ Case 19: 能胡牌: 吃0 碰2 杠0
+    ✔ Case 20: 不能胡牌: 吃0 碰2 杠0
+    ✔ Case 21: 能胡牌: 吃0 碰2 杠1
+    ✔ Case 22: 不能胡牌: 吃0 碰2 杠1
+    ✔ Case 23: 能胡牌: 吃0 碰2 杠2
+    ✔ Case 24: 不能胡牌: 吃0 碰2 杠2
+    ✔ Case 25: 能胡牌: 吃0 碰3 杠0
+    ✔ Case 26: 不能胡牌: 吃0 碰3 杠0
+    ✔ Case 27: 能胡牌: 吃0 碰3 杠1
+    ✔ Case 28: 不能胡牌: 吃0 碰3 杠1
+    ✔ Case 29: 能胡牌: 吃0 碰4 杠0
+    ✔ Case 30: 不能胡牌: 吃0 碰4 杠0
+    ✔ Case 31: 能胡牌: 吃1 碰0 杠0
+    ✔ Case 32: 不能胡牌: 吃1 碰0 杠0
+    ✔ Case 33: 能胡牌: 吃1 碰0 杠1
+    ✔ Case 34: 不能胡牌: 吃1 碰0 杠1
+    ✔ Case 35: 能胡牌: 吃1 碰0 杠2
+    ✔ Case 36: 不能胡牌: 吃1 碰0 杠2
+    ✔ Case 37: 能胡牌: 吃1 碰0 杠3
+    ✔ Case 38: 不能胡牌: 吃1 碰0 杠3
+    ✔ Case 39: 能胡牌: 吃1 碰1 杠0
+    ✔ Case 40: 不能胡牌: 吃1 碰1 杠0
+    ✔ Case 41: 能胡牌: 吃1 碰1 杠1
+    ✔ Case 42: 不能胡牌: 吃1 碰1 杠1
+    ✔ Case 43: 能胡牌: 吃1 碰1 杠2
+    ✔ Case 44: 不能胡牌: 吃1 碰1 杠2
+    ✔ Case 45: 能胡牌: 吃1 碰2 杠0
+    ✔ Case 46: 不能胡牌: 吃1 碰2 杠0
+    ✔ Case 47: 能胡牌: 吃1 碰2 杠1
+    ✔ Case 48: 不能胡牌: 吃1 碰2 杠1
+    ✔ Case 49: 能胡牌: 吃1 碰3 杠0
+    ✔ Case 50: 不能胡牌: 吃1 碰3 杠0
+    ✔ Case 51: 能胡牌: 吃2 碰0 杠0
+    ✔ Case 52: 不能胡牌: 吃2 碰0 杠0
+    ✔ Case 53: 能胡牌: 吃2 碰0 杠1
+    ✔ Case 54: 不能胡牌: 吃2 碰0 杠1
+    ✔ Case 55: 能胡牌: 吃2 碰0 杠2
+    ✔ Case 56: 不能胡牌: 吃2 碰0 杠2
+    ✔ Case 57: 能胡牌: 吃2 碰1 杠0
+    ✔ Case 58: 不能胡牌: 吃2 碰1 杠0
+    ✔ Case 59: 能胡牌: 吃2 碰1 杠1
+    ✔ Case 60: 不能胡牌: 吃2 碰1 杠1
+    ✔ Case 61: 能胡牌: 吃2 碰2 杠0
+    ✔ Case 62: 不能胡牌: 吃2 碰2 杠0
+    ✔ Case 63: 能胡牌: 吃3 碰0 杠0
+    ✔ Case 64: 不能胡牌: 吃3 碰0 杠0
+    ✔ Case 65: 能胡牌: 吃3 碰0 杠1
+    ✔ Case 66: 不能胡牌: 吃3 碰0 杠1
+    ✔ Case 67: 能胡牌: 吃3 碰1 杠0
+    ✔ Case 68: 不能胡牌: 吃3 碰1 杠0
+    ✔ Case 69: 能胡牌: 吃4 碰0 杠0
+    ✔ Case 70: 不能胡牌: 吃4 碰0 杠0
+
+  SmallFourWindsDetector
+    ✔ Case 1: 能胡牌: 吃0 碰0 杠0
+    ✔ Case 2: 不能胡牌: 吃0 碰0 杠0
+    ✔ Case 3: 能胡牌: 吃0 碰0 杠1
+    ✔ Case 4: 不能胡牌: 吃0 碰0 杠1
+    ✔ Case 5: 能胡牌: 吃0 碰0 杠2
+    ✔ Case 6: 不能胡牌: 吃0 碰0 杠2
+    ✔ Case 7: 能胡牌: 吃0 碰0 杠3
+    ✔ Case 8: 不能胡牌: 吃0 碰0 杠3
+    ✔ Case 9: 能胡牌: 吃0 碰0 杠4
+    ✔ Case 10: 不能胡牌: 吃0 碰0 杠4
+    ✔ Case 11: 能胡牌: 吃0 碰1 杠0
+    ✔ Case 12: 不能胡牌: 吃0 碰1 杠0
+    ✔ Case 13: 能胡牌: 吃0 碰1 杠1
+    ✔ Case 14: 不能胡牌: 吃0 碰1 杠1
+    ✔ Case 15: 能胡牌: 吃0 碰1 杠2
+    ✔ Case 16: 不能胡牌: 吃0 碰1 杠2
+    ✔ Case 17: 能胡牌: 吃0 碰1 杠3
+    ✔ Case 18: 不能胡牌: 吃0 碰1 杠3
+    ✔ Case 19: 能胡牌: 吃0 碰2 杠0
+    ✔ Case 20: 不能胡牌: 吃0 碰2 杠0
+    ✔ Case 21: 能胡牌: 吃0 碰2 杠1
+    ✔ Case 22: 不能胡牌: 吃0 碰2 杠1
+    ✔ Case 23: 能胡牌: 吃0 碰2 杠2
+    ✔ Case 24: 不能胡牌: 吃0 碰2 杠2
+    ✔ Case 25: 能胡牌: 吃0 碰3 杠0
+    ✔ Case 26: 不能胡牌: 吃0 碰3 杠0
+    ✔ Case 27: 能胡牌: 吃0 碰3 杠1
+    ✔ Case 28: 不能胡牌: 吃0 碰3 杠1
+    ✔ Case 29: 能胡牌: 吃0 碰4 杠0
+    ✔ Case 30: 不能胡牌: 吃0 碰4 杠0
+    ✔ Case 31: 能胡牌: 吃1 碰0 杠0
+    ✔ Case 32: 不能胡牌: 吃1 碰0 杠0
+    ✔ Case 33: 能胡牌: 吃1 碰0 杠1
+    ✔ Case 34: 不能胡牌: 吃1 碰0 杠1
+    ✔ Case 35: 能胡牌: 吃1 碰0 杠2
+    ✔ Case 36: 不能胡牌: 吃1 碰0 杠2
+    ✔ Case 37: 能胡牌: 吃1 碰0 杠3
+    ✔ Case 38: 不能胡牌: 吃1 碰0 杠3
+    ✔ Case 39: 能胡牌: 吃1 碰1 杠0
+    ✔ Case 40: 不能胡牌: 吃1 碰1 杠0
+    ✔ Case 41: 能胡牌: 吃1 碰1 杠1
+    ✔ Case 42: 不能胡牌: 吃1 碰1 杠1
+    ✔ Case 43: 能胡牌: 吃1 碰1 杠2
+    ✔ Case 44: 不能胡牌: 吃1 碰1 杠2
+    ✔ Case 45: 能胡牌: 吃1 碰2 杠0
+    ✔ Case 46: 不能胡牌: 吃1 碰2 杠0
+    ✔ Case 47: 能胡牌: 吃1 碰2 杠1
+    ✔ Case 48: 不能胡牌: 吃1 碰2 杠1
+    ✔ Case 49: 能胡牌: 吃1 碰3 杠0
+    ✔ Case 50: 不能胡牌: 吃1 碰3 杠0
+    ✔ Case 51: 能胡牌: 吃2 碰0 杠0
+    ✔ Case 52: 不能胡牌: 吃2 碰0 杠0
+    ✔ Case 53: 能胡牌: 吃2 碰0 杠1
+    ✔ Case 54: 不能胡牌: 吃2 碰0 杠1
+    ✔ Case 55: 能胡牌: 吃2 碰0 杠2
+    ✔ Case 56: 不能胡牌: 吃2 碰0 杠2
+    ✔ Case 57: 能胡牌: 吃2 碰1 杠0
+    ✔ Case 58: 不能胡牌: 吃2 碰1 杠0
+    ✔ Case 59: 能胡牌: 吃2 碰1 杠1
+    ✔ Case 60: 不能胡牌: 吃2 碰1 杠1
+    ✔ Case 61: 能胡牌: 吃2 碰2 杠0
+    ✔ Case 62: 不能胡牌: 吃2 碰2 杠0
+    ✔ Case 63: 能胡牌: 吃3 碰0 杠0
+    ✔ Case 64: 不能胡牌: 吃3 碰0 杠0
+    ✔ Case 65: 能胡牌: 吃3 碰0 杠1
+    ✔ Case 66: 不能胡牌: 吃3 碰0 杠1
+    ✔ Case 67: 能胡牌: 吃3 碰1 杠0
+    ✔ Case 68: 不能胡牌: 吃3 碰1 杠0
+    ✔ Case 69: 能胡牌: 吃4 碰0 杠0
+    ✔ Case 70: 不能胡牌: 吃4 碰0 杠0
+
+  SevenStarsDetector
+    ✔ Case 1: 能胡牌: 吃0 碰0 杠0
+    ✔ Case 2: 不能胡牌: 吃0 碰0 杠0
+    ✔ Case 3: 能胡牌: 吃0 碰0 杠1
+    ✔ Case 4: 不能胡牌: 吃0 碰0 杠1
+    ✔ Case 5: 能胡牌: 吃0 碰0 杠2
+    ✔ Case 6: 不能胡牌: 吃0 碰0 杠2
+    ✔ Case 7: 能胡牌: 吃0 碰0 杠3
+    ✔ Case 8: 不能胡牌: 吃0 碰0 杠3
+    ✔ Case 9: 能胡牌: 吃0 碰0 杠4
+    ✔ Case 10: 不能胡牌: 吃0 碰0 杠4
+    ✔ Case 11: 能胡牌: 吃0 碰1 杠0
+    ✔ Case 12: 不能胡牌: 吃0 碰1 杠0
+    ✔ Case 13: 能胡牌: 吃0 碰1 杠1
+    ✔ Case 14: 不能胡牌: 吃0 碰1 杠1
+    ✔ Case 15: 能胡牌: 吃0 碰1 杠2
+    ✔ Case 16: 不能胡牌: 吃0 碰1 杠2
+    ✔ Case 17: 能胡牌: 吃0 碰1 杠3
+    ✔ Case 18: 不能胡牌: 吃0 碰1 杠3
+    ✔ Case 19: 能胡牌: 吃0 碰2 杠0
+    ✔ Case 20: 不能胡牌: 吃0 碰2 杠0
+    ✔ Case 21: 能胡牌: 吃0 碰2 杠1
+    ✔ Case 22: 不能胡牌: 吃0 碰2 杠1
+    ✔ Case 23: 能胡牌: 吃0 碰2 杠2
+    ✔ Case 24: 不能胡牌: 吃0 碰2 杠2
+    ✔ Case 25: 能胡牌: 吃0 碰3 杠0
+    ✔ Case 26: 不能胡牌: 吃0 碰3 杠0
+    ✔ Case 27: 能胡牌: 吃0 碰3 杠1
+    ✔ Case 28: 不能胡牌: 吃0 碰3 杠1
+    ✔ Case 29: 能胡牌: 吃0 碰4 杠0
+    ✔ Case 30: 不能胡牌: 吃0 碰4 杠0
+    ✔ Case 31: 能胡牌: 吃1 碰0 杠0
+    ✔ Case 32: 不能胡牌: 吃1 碰0 杠0
+    ✔ Case 33: 能胡牌: 吃1 碰0 杠1
+    ✔ Case 34: 不能胡牌: 吃1 碰0 杠1
+    ✔ Case 35: 能胡牌: 吃1 碰0 杠2
+    ✔ Case 36: 不能胡牌: 吃1 碰0 杠2
+    ✔ Case 37: 能胡牌: 吃1 碰0 杠3
+    ✔ Case 38: 不能胡牌: 吃1 碰0 杠3
+    ✔ Case 39: 能胡牌: 吃1 碰1 杠0
+    ✔ Case 40: 不能胡牌: 吃1 碰1 杠0
+    ✔ Case 41: 能胡牌: 吃1 碰1 杠1
+    ✔ Case 42: 不能胡牌: 吃1 碰1 杠1
+    ✔ Case 43: 能胡牌: 吃1 碰1 杠2
+    ✔ Case 44: 不能胡牌: 吃1 碰1 杠2
+    ✔ Case 45: 能胡牌: 吃1 碰2 杠0
+    ✔ Case 46: 不能胡牌: 吃1 碰2 杠0
+    ✔ Case 47: 能胡牌: 吃1 碰2 杠1
+    ✔ Case 48: 不能胡牌: 吃1 碰2 杠1
+    ✔ Case 49: 能胡牌: 吃1 碰3 杠0
+    ✔ Case 50: 不能胡牌: 吃1 碰3 杠0
+    ✔ Case 51: 能胡牌: 吃2 碰0 杠0
+    ✔ Case 52: 不能胡牌: 吃2 碰0 杠0
+    ✔ Case 53: 能胡牌: 吃2 碰0 杠1
+    ✔ Case 54: 不能胡牌: 吃2 碰0 杠1
+    ✔ Case 55: 能胡牌: 吃2 碰0 杠2
+    ✔ Case 56: 不能胡牌: 吃2 碰0 杠2
+    ✔ Case 57: 能胡牌: 吃2 碰1 杠0
+    ✔ Case 58: 不能胡牌: 吃2 碰1 杠0
+    ✔ Case 59: 能胡牌: 吃2 碰1 杠1
+    ✔ Case 60: 不能胡牌: 吃2 碰1 杠1
+    ✔ Case 61: 能胡牌: 吃2 碰2 杠0
+    ✔ Case 62: 不能胡牌: 吃2 碰2 杠0
+    ✔ Case 63: 能胡牌: 吃3 碰0 杠0
+    ✔ Case 64: 不能胡牌: 吃3 碰0 杠0
+    ✔ Case 65: 能胡牌: 吃3 碰0 杠1
+    ✔ Case 66: 不能胡牌: 吃3 碰0 杠1
+    ✔ Case 67: 能胡牌: 吃3 碰1 杠0
+    ✔ Case 68: 不能胡牌: 吃3 碰1 杠0
+    ✔ Case 69: 能胡牌: 吃4 碰0 杠0
+    ✔ Case 70: 不能胡牌: 吃4 碰0 杠0
+    ✔ 正确的七星不靠手牌应该能胡
+    ✔ 七星不靠手牌中有相邻数字时不能胡
+    ✔ 缺少风牌时不能胡
+    ✔ 缺少箭牌时不能胡
+    ✔ 相同花色数字超过3张时不能胡
+
+  SevenPairsDetector
+    ✔ should return correct name, description, and score
+    Valid seven pairs scenarios
+      ✔ should detect valid seven pairs with all WAN tiles
+      ✔ should detect valid seven pairs with all TIAO tiles
+      ✔ should detect valid seven pairs with all TONG tiles
+      ✔ should detect valid seven pairs with mixed suits
+      ✔ should detect valid seven pairs with wind tiles
+      ✔ should detect valid seven pairs with arrow tiles
+      ✔ should detect valid seven pairs with non-consecutive numbers
+    Invalid seven pairs scenarios
+      ✔ should not detect with less than seven pairs
+      ✔ should not detect with CHI revealed set
+      ✔ should not detect with PENG revealed set
+      ✔ should not detect with GANG revealed set
+      ✔ should not detect with multiple revealed sets
+      ✔ should not detect with one triplet
+      ✔ should not detect with multiple triplets
+      ✔ should not detect with one sequence
+      ✔ should not detect with multiple sequences
+      ✔ should not detect with eight pairs
+      ✔ should not detect with mixed pairs and singles
+      ✔ should not detect with 13 tiles
+      ✔ should not detect with 15 tiles
+
+  SevenConnectedPairsDetector
+    Valid seven connected pairs scenarios
+      ✔ should detect valid seven connected pairs with WAN 1-7
+      ✔ should detect valid seven connected pairs with WAN 2-8
+      ✔ should detect valid seven connected pairs with WAN 3-9
+      ✔ should detect valid seven connected pairs with TIAO 1-7
+      ✔ should detect valid seven connected pairs with TIAO 2-8
+      ✔ should detect valid seven connected pairs with TIAO 3-9
+      ✔ should detect valid seven connected pairs with TONG 1-7
+      ✔ should detect valid seven connected pairs with TONG 2-8
+      ✔ should detect valid seven connected pairs with TONG 3-9
+    Invalid seven connected pairs scenarios
+      ✔ should not detect with non-continuous pairs
+      ✔ should not detect with mixed suit pairs
+      ✔ should not detect with honor tiles
+      ✔ should not detect with less than seven pairs
+      ✔ should not detect with CHI revealed set
+      ✔ should not detect with PENG revealed set
+      ✔ should not detect with GANG revealed set
+      ✔ should not detect with one triplet
+      ✔ should not detect with one sequence in hand
+    Scenarios with multiple revealed sets
+      ✔ should not detect with 1 Chow
+      ✔ should not detect with 2 Chows
+      ✔ should not detect with 3 Chows
+      ✔ should not detect with 4 Chows
+      ✔ should not detect with 1 Pung
+      ✔ should not detect with 2 Pungs
+      ✔ should not detect with 3 Pungs
+      ✔ should not detect with 4 Pungs
+      ✔ should not detect with 1 Kong
+      ✔ should not detect with 2 Kongs
+      ✔ should not detect with 3 Kongs
+      ✔ should not detect with 1 Chow + 1 Pung
+      ✔ should not detect with 1 Chow + 1 Kong
+      ✔ should not detect with 1 Pung + 1 Kong
+      ✔ should not detect with 1 Chow + 1 Pung + 1 Kong
+      ✔ should not detect with 2 Chows + 1 Pung
+      ✔ should not detect with 2 Chows + 1 Kong
+      ✔ should not detect with 1 Chow + 2 Pungs
+      ✔ should not detect with 1 Pung + 2 Kongs
+      ✔ should not detect with 2 Chows + 1 Pung + 1 Kong
+    Edge cases
+      ✔ should not detect with too few tiles
+      ✔ should not detect with too many tiles
+      ✔ should not detect non-connected pairs even if all pairs are same suit
+      ✔ should not detect connected but with different suits
+      ✔ should not detect if any pair is not a pair
+
+  RobbingKongDetector
+    ✔ should return correct name, description, and score
+    Valid robbing kong scenarios
+      ✔ should detect valid robbing kong with 0 chow(s), 0 pung(s), and 0 kong(s)
+      ✔ should detect valid robbing kong with 0 chow(s), 0 pung(s), and 1 kong(s)
+      ✔ should detect valid robbing kong with 0 chow(s), 0 pung(s), and 2 kong(s)
+      ✔ should detect valid robbing kong with 0 chow(s), 0 pung(s), and 3 kong(s)
+      ✔ should detect valid robbing kong with 0 chow(s), 0 pung(s), and 4 kong(s)
+      ✔ should detect valid robbing kong with 0 chow(s), 1 pung(s), and 0 kong(s)
+      ✔ should detect valid robbing kong with 0 chow(s), 1 pung(s), and 1 kong(s)
+      ✔ should detect valid robbing kong with 0 chow(s), 1 pung(s), and 2 kong(s)
+      ✔ should detect valid robbing kong with 0 chow(s), 1 pung(s), and 3 kong(s)
+      ✔ should detect valid robbing kong with 0 chow(s), 2 pung(s), and 0 kong(s)
+      ✔ should detect valid robbing kong with 0 chow(s), 2 pung(s), and 1 kong(s)
+      ✔ should detect valid robbing kong with 0 chow(s), 2 pung(s), and 2 kong(s)
+      ✔ should detect valid robbing kong with 0 chow(s), 3 pung(s), and 0 kong(s)
+      ✔ should detect valid robbing kong with 0 chow(s), 3 pung(s), and 1 kong(s)
+      ✔ should detect valid robbing kong with 0 chow(s), 4 pung(s), and 0 kong(s)
+      ✔ should detect valid robbing kong with 1 chow(s), 0 pung(s), and 0 kong(s)
+      ✔ should detect valid robbing kong with 1 chow(s), 0 pung(s), and 1 kong(s)
+      ✔ should detect valid robbing kong with 1 chow(s), 0 pung(s), and 2 kong(s)
+      ✔ should detect valid robbing kong with 1 chow(s), 0 pung(s), and 3 kong(s)
+      ✔ should detect valid robbing kong with 1 chow(s), 1 pung(s), and 0 kong(s)
+      ✔ should detect valid robbing kong with 1 chow(s), 1 pung(s), and 1 kong(s)
+      ✔ should detect valid robbing kong with 1 chow(s), 1 pung(s), and 2 kong(s)
+      ✔ should detect valid robbing kong with 1 chow(s), 2 pung(s), and 0 kong(s)
+      ✔ should detect valid robbing kong with 1 chow(s), 2 pung(s), and 1 kong(s)
+      ✔ should detect valid robbing kong with 1 chow(s), 3 pung(s), and 0 kong(s)
+      ✔ should detect valid robbing kong with 2 chow(s), 0 pung(s), and 0 kong(s)
+      ✔ should detect valid robbing kong with 2 chow(s), 0 pung(s), and 1 kong(s)
+      ✔ should detect valid robbing kong with 2 chow(s), 0 pung(s), and 2 kong(s)
+      ✔ should detect valid robbing kong with 2 chow(s), 1 pung(s), and 0 kong(s)
+      ✔ should detect valid robbing kong with 2 chow(s), 1 pung(s), and 1 kong(s)
+      ✔ should detect valid robbing kong with 2 chow(s), 2 pung(s), and 0 kong(s)
+      ✔ should detect valid robbing kong with 3 chow(s), 0 pung(s), and 0 kong(s)
+      ✔ should detect valid robbing kong with 3 chow(s), 0 pung(s), and 1 kong(s)
+      ✔ should detect valid robbing kong with 3 chow(s), 1 pung(s), and 0 kong(s)
+      ✔ should detect valid robbing kong with 4 chow(s), 0 pung(s), and 0 kong(s)
+    Invalid robbing kong scenarios
+      ✔ should not detect robbing kong with 0 chow(s), 0 pung(s), and 0 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 0 chow(s), 0 pung(s), and 1 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 0 chow(s), 0 pung(s), and 2 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 0 chow(s), 0 pung(s), and 3 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 0 chow(s), 0 pung(s), and 4 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 0 chow(s), 1 pung(s), and 0 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 0 chow(s), 1 pung(s), and 1 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 0 chow(s), 1 pung(s), and 2 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 0 chow(s), 1 pung(s), and 3 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 0 chow(s), 2 pung(s), and 0 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 0 chow(s), 2 pung(s), and 1 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 0 chow(s), 2 pung(s), and 2 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 0 chow(s), 3 pung(s), and 0 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 0 chow(s), 3 pung(s), and 1 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 0 chow(s), 4 pung(s), and 0 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 1 chow(s), 0 pung(s), and 0 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 1 chow(s), 0 pung(s), and 1 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 1 chow(s), 0 pung(s), and 2 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 1 chow(s), 0 pung(s), and 3 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 1 chow(s), 1 pung(s), and 0 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 1 chow(s), 1 pung(s), and 1 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 1 chow(s), 1 pung(s), and 2 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 1 chow(s), 2 pung(s), and 0 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 1 chow(s), 2 pung(s), and 1 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 1 chow(s), 3 pung(s), and 0 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 2 chow(s), 0 pung(s), and 0 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 2 chow(s), 0 pung(s), and 1 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 2 chow(s), 0 pung(s), and 2 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 2 chow(s), 1 pung(s), and 0 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 2 chow(s), 1 pung(s), and 1 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 2 chow(s), 2 pung(s), and 0 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 3 chow(s), 0 pung(s), and 0 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 3 chow(s), 0 pung(s), and 1 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 3 chow(s), 1 pung(s), and 0 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong with 4 chow(s), 0 pung(s), and 0 kong(s) when not in robbing kong state
+      ✔ should not detect robbing kong when gameState is undefined
+      ✔ should not detect robbing kong when isRobbingKong is undefined
+
+  ReversibleTilesDetector
+    ✔ Case 1: 能胡牌: 吃0 碰0 杠0
+    ✔ Case 2: 不能胡牌: 吃0 碰0 杠0
+    ✔ Case 3: 能胡牌: 吃0 碰0 杠1
+    ✔ Case 4: 不能胡牌: 吃0 碰0 杠1
+    ✔ Case 5: 能胡牌: 吃0 碰0 杠2
+    ✔ Case 6: 不能胡牌: 吃0 碰0 杠2
+    ✔ Case 7: 能胡牌: 吃0 碰0 杠3
+    ✔ Case 8: 不能胡牌: 吃0 碰0 杠3
+    ✔ Case 9: 能胡牌: 吃0 碰0 杠4
+    ✔ Case 10: 不能胡牌: 吃0 碰0 杠4
+    ✔ Case 11: 能胡牌: 吃0 碰1 杠0
+    ✔ Case 12: 不能胡牌: 吃0 碰1 杠0
+    ✔ Case 13: 能胡牌: 吃0 碰1 杠1
+    ✔ Case 14: 不能胡牌: 吃0 碰1 杠1
+    ✔ Case 15: 能胡牌: 吃0 碰1 杠2
+    ✔ Case 16: 不能胡牌: 吃0 碰1 杠2
+    ✔ Case 17: 能胡牌: 吃0 碰1 杠3
+    ✔ Case 18: 不能胡牌: 吃0 碰1 杠3
+    ✔ Case 19: 能胡牌: 吃0 碰2 杠0
+    ✔ Case 20: 不能胡牌: 吃0 碰2 杠0
+    ✔ Case 21: 能胡牌: 吃0 碰2 杠1
+    ✔ Case 22: 不能胡牌: 吃0 碰2 杠1
+    ✔ Case 23: 能胡牌: 吃0 碰2 杠2
+    ✔ Case 24: 不能胡牌: 吃0 碰2 杠2
+    ✔ Case 25: 能胡牌: 吃0 碰3 杠0
+    ✔ Case 26: 不能胡牌: 吃0 碰3 杠0
+    ✔ Case 27: 能胡牌: 吃0 碰3 杠1
+    ✔ Case 28: 不能胡牌: 吃0 碰3 杠1
+    ✔ Case 29: 能胡牌: 吃0 碰4 杠0
+    ✔ Case 30: 不能胡牌: 吃0 碰4 杠0
+    ✔ Case 31: 能胡牌: 吃1 碰0 杠0
+    ✔ Case 32: 不能胡牌: 吃1 碰0 杠0
+    ✔ Case 33: 能胡牌: 吃1 碰0 杠1
+    ✔ Case 34: 不能胡牌: 吃1 碰0 杠1
+    ✔ Case 35: 能胡牌: 吃1 碰0 杠2
+    ✔ Case 36: 不能胡牌: 吃1 碰0 杠2
+    ✔ Case 37: 能胡牌: 吃1 碰0 杠3
+    ✔ Case 38: 不能胡牌: 吃1 碰0 杠3
+    ✔ Case 39: 能胡牌: 吃1 碰1 杠0
+    ✔ Case 40: 不能胡牌: 吃1 碰1 杠0
+    ✔ Case 41: 能胡牌: 吃1 碰1 杠1
+    ✔ Case 42: 不能胡牌: 吃1 碰1 杠1
+    ✔ Case 43: 能胡牌: 吃1 碰1 杠2
+    ✔ Case 44: 不能胡牌: 吃1 碰1 杠2
+    ✔ Case 45: 能胡牌: 吃1 碰2 杠0
+    ✔ Case 46: 不能胡牌: 吃1 碰2 杠0
+    ✔ Case 47: 能胡牌: 吃1 碰2 杠1
+    ✔ Case 48: 不能胡牌: 吃1 碰2 杠1
+    ✔ Case 49: 能胡牌: 吃1 碰3 杠0
+    ✔ Case 50: 不能胡牌: 吃1 碰3 杠0
+    ✔ Case 51: 能胡牌: 吃2 碰0 杠0
+    ✔ Case 52: 不能胡牌: 吃2 碰0 杠0
+    ✔ Case 53: 能胡牌: 吃2 碰0 杠1
+    ✔ Case 54: 不能胡牌: 吃2 碰0 杠1
+    ✔ Case 55: 能胡牌: 吃2 碰0 杠2
+    ✔ Case 56: 不能胡牌: 吃2 碰0 杠2
+    ✔ Case 57: 能胡牌: 吃2 碰1 杠0
+    ✔ Case 58: 不能胡牌: 吃2 碰1 杠0
+    ✔ Case 59: 能胡牌: 吃2 碰1 杠1
+    ✔ Case 60: 不能胡牌: 吃2 碰1 杠1
+    ✔ Case 61: 能胡牌: 吃2 碰2 杠0
+    ✔ Case 62: 不能胡牌: 吃2 碰2 杠0
+    ✔ Case 63: 能胡牌: 吃3 碰0 杠0
+    ✔ Case 64: 不能胡牌: 吃3 碰0 杠0
+    ✔ Case 65: 能胡牌: 吃3 碰0 杠1
+    ✔ Case 66: 不能胡牌: 吃3 碰0 杠1
+    ✔ Case 67: 能胡牌: 吃3 碰1 杠0
+    ✔ Case 68: 不能胡牌: 吃3 碰1 杠0
+    ✔ Case 69: 能胡牌: 吃4 碰0 杠0
+    ✔ Case 70: 不能胡牌: 吃4 碰0 杠0
+
+  QingYiSeDetector
+    ✔ should detect with all tiles of the same suit in hand
+    ✔ should detect with all tiles of the same suit in hand and revealed sets
+    ✔ should not detect with mixed suits in hand
+    ✔ should not detect with honor tiles
+    ✔ should not detect with mixed suits in revealed sets
+    ✔ should return correct name, description, and score
+
+  PureTerminalChowDetector
+    ✔ Case 1: 能胡牌: 吃0 碰0 杠0
+    ✔ Case 2: 不能胡牌: 吃0 碰0 杠0
+    ✔ Case 3: 能胡牌: 吃0 碰0 杠1
+    ✔ Case 4: 不能胡牌: 吃0 碰0 杠1
+    ✔ Case 5: 能胡牌: 吃0 碰0 杠2
+    ✔ Case 6: 不能胡牌: 吃0 碰0 杠2
+    ✔ Case 7: 能胡牌: 吃0 碰0 杠3
+    ✔ Case 8: 不能胡牌: 吃0 碰0 杠3
+    ✔ Case 9: 能胡牌: 吃0 碰0 杠4
+    ✔ Case 10: 不能胡牌: 吃0 碰0 杠4
+    ✔ Case 11: 能胡牌: 吃0 碰1 杠0
+    ✔ Case 12: 不能胡牌: 吃0 碰1 杠0
+    ✔ Case 13: 能胡牌: 吃0 碰1 杠1
+    ✔ Case 14: 不能胡牌: 吃0 碰1 杠1
+    ✔ Case 15: 能胡牌: 吃0 碰1 杠2
+    ✔ Case 16: 不能胡牌: 吃0 碰1 杠2
+    ✔ Case 17: 能胡牌: 吃0 碰1 杠3
+    ✔ Case 18: 不能胡牌: 吃0 碰1 杠3
+    ✔ Case 19: 能胡牌: 吃0 碰2 杠0
+    ✔ Case 20: 不能胡牌: 吃0 碰2 杠0
+    ✔ Case 21: 能胡牌: 吃0 碰2 杠1
+    ✔ Case 22: 不能胡牌: 吃0 碰2 杠1
+    ✔ Case 23: 能胡牌: 吃0 碰2 杠2
+    ✔ Case 24: 不能胡牌: 吃0 碰2 杠2
+    ✔ Case 25: 能胡牌: 吃0 碰3 杠0
+    ✔ Case 26: 不能胡牌: 吃0 碰3 杠0
+    ✔ Case 27: 能胡牌: 吃0 碰3 杠1
+    ✔ Case 28: 不能胡牌: 吃0 碰3 杠1
+    ✔ Case 29: 能胡牌: 吃0 碰4 杠0
+    ✔ Case 30: 不能胡牌: 吃0 碰4 杠0
+    ✔ Case 31: 能胡牌: 吃1 碰0 杠0
+    ✔ Case 32: 不能胡牌: 吃1 碰0 杠0
+    ✔ Case 33: 能胡牌: 吃1 碰0 杠1
+    ✔ Case 34: 不能胡牌: 吃1 碰0 杠1
+    ✔ Case 35: 能胡牌: 吃1 碰0 杠2
+    ✔ Case 36: 不能胡牌: 吃1 碰0 杠2
+    ✔ Case 37: 能胡牌: 吃1 碰0 杠3
+    ✔ Case 38: 不能胡牌: 吃1 碰0 杠3
+    ✔ Case 39: 能胡牌: 吃1 碰1 杠0
+    ✔ Case 40: 不能胡牌: 吃1 碰1 杠0
+    ✔ Case 41: 能胡牌: 吃1 碰1 杠1
+    ✔ Case 42: 不能胡牌: 吃1 碰1 杠1
+    ✔ Case 43: 能胡牌: 吃1 碰1 杠2
+    ✔ Case 44: 不能胡牌: 吃1 碰1 杠2
+    ✔ Case 45: 能胡牌: 吃1 碰2 杠0
+    ✔ Case 46: 不能胡牌: 吃1 碰2 杠0
+    ✔ Case 47: 能胡牌: 吃1 碰2 杠1
+    ✔ Case 48: 不能胡牌: 吃1 碰2 杠1
+    ✔ Case 49: 能胡牌: 吃1 碰3 杠0
+    ✔ Case 50: 不能胡牌: 吃1 碰3 杠0
+    ✔ Case 51: 能胡牌: 吃2 碰0 杠0
+    ✔ Case 52: 不能胡牌: 吃2 碰0 杠0
+    ✔ Case 53: 能胡牌: 吃2 碰0 杠1
+    ✔ Case 54: 不能胡牌: 吃2 碰0 杠1
+    ✔ Case 55: 能胡牌: 吃2 碰0 杠2
+    ✔ Case 56: 不能胡牌: 吃2 碰0 杠2
+    ✔ Case 57: 能胡牌: 吃2 碰1 杠0
+    ✔ Case 58: 不能胡牌: 吃2 碰1 杠0
+    ✔ Case 59: 能胡牌: 吃2 碰1 杠1
+    ✔ Case 60: 不能胡牌: 吃2 碰1 杠1
+    ✔ Case 61: 能胡牌: 吃2 碰2 杠0
+    ✔ Case 62: 不能胡牌: 吃2 碰2 杠0
+    ✔ Case 63: 能胡牌: 吃3 碰0 杠0
+    ✔ Case 64: 不能胡牌: 吃3 碰0 杠0
+    ✔ Case 65: 能胡牌: 吃3 碰0 杠1
+    ✔ Case 66: 不能胡牌: 吃3 碰0 杠1
+    ✔ Case 67: 能胡牌: 吃3 碰1 杠0
+    ✔ Case 68: 不能胡牌: 吃3 碰1 杠0
+    ✔ Case 69: 能胡牌: 吃4 碰0 杠0
+    ✔ Case 70: 不能胡牌: 吃4 碰0 杠0
+
+  PureStraightDetector
+    ✔ Case 1: 能胡牌: 吃0 碰0 杠0
+    ✔ Case 2: 不能胡牌: 吃0 碰0 杠0
+    ✔ Case 3: 能胡牌: 吃0 碰0 杠1
+    ✔ Case 4: 不能胡牌: 吃0 碰0 杠1
+    ✔ Case 5: 能胡牌: 吃0 碰0 杠2
+    ✔ Case 6: 不能胡牌: 吃0 碰0 杠2
+    ✔ Case 7: 能胡牌: 吃0 碰0 杠3
+    ✔ Case 8: 不能胡牌: 吃0 碰0 杠3
+    ✔ Case 9: 能胡牌: 吃0 碰0 杠4
+    ✔ Case 10: 不能胡牌: 吃0 碰0 杠4
+    ✔ Case 11: 能胡牌: 吃0 碰1 杠0
+    ✔ Case 12: 不能胡牌: 吃0 碰1 杠0
+    ✔ Case 13: 能胡牌: 吃0 碰1 杠1
+    ✔ Case 14: 不能胡牌: 吃0 碰1 杠1
+    ✔ Case 15: 能胡牌: 吃0 碰1 杠2
+    ✔ Case 16: 不能胡牌: 吃0 碰1 杠2
+    ✔ Case 17: 能胡牌: 吃0 碰1 杠3
+    ✔ Case 18: 不能胡牌: 吃0 碰1 杠3
+    ✔ Case 19: 能胡牌: 吃0 碰2 杠0
+    ✔ Case 20: 不能胡牌: 吃0 碰2 杠0
+    ✔ Case 21: 能胡牌: 吃0 碰2 杠1
+    ✔ Case 22: 不能胡牌: 吃0 碰2 杠1
+    ✔ Case 23: 能胡牌: 吃0 碰2 杠2
+    ✔ Case 24: 不能胡牌: 吃0 碰2 杠2
+    ✔ Case 25: 能胡牌: 吃0 碰3 杠0
+    ✔ Case 26: 不能胡牌: 吃0 碰3 杠0
+    ✔ Case 27: 能胡牌: 吃0 碰3 杠1
+    ✔ Case 28: 不能胡牌: 吃0 碰3 杠1
+    ✔ Case 29: 能胡牌: 吃0 碰4 杠0
+    ✔ Case 30: 不能胡牌: 吃0 碰4 杠0
+    ✔ Case 31: 能胡牌: 吃1 碰0 杠0
+    ✔ Case 32: 不能胡牌: 吃1 碰0 杠0
+    ✔ Case 33: 能胡牌: 吃1 碰0 杠1
+    ✔ Case 34: 不能胡牌: 吃1 碰0 杠1
+    ✔ Case 35: 能胡牌: 吃1 碰0 杠2
+    ✔ Case 36: 不能胡牌: 吃1 碰0 杠2
+    ✔ Case 37: 能胡牌: 吃1 碰0 杠3
+    ✔ Case 38: 不能胡牌: 吃1 碰0 杠3
+    ✔ Case 39: 能胡牌: 吃1 碰1 杠0
+    ✔ Case 40: 不能胡牌: 吃1 碰1 杠0
+    ✔ Case 41: 能胡牌: 吃1 碰1 杠1
+    ✔ Case 42: 不能胡牌: 吃1 碰1 杠1
+    ✔ Case 43: 能胡牌: 吃1 碰1 杠2
+    ✔ Case 44: 不能胡牌: 吃1 碰1 杠2
+    ✔ Case 45: 能胡牌: 吃1 碰2 杠0
+    ✔ Case 46: 不能胡牌: 吃1 碰2 杠0
+    ✔ Case 47: 能胡牌: 吃1 碰2 杠1
+    ✔ Case 48: 不能胡牌: 吃1 碰2 杠1
+    ✔ Case 49: 能胡牌: 吃1 碰3 杠0
+    ✔ Case 50: 不能胡牌: 吃1 碰3 杠0
+    ✔ Case 51: 能胡牌: 吃2 碰0 杠0
+    ✔ Case 52: 不能胡牌: 吃2 碰0 杠0
+    ✔ Case 53: 能胡牌: 吃2 碰0 杠1
+    ✔ Case 54: 不能胡牌: 吃2 碰0 杠1
+    ✔ Case 55: 能胡牌: 吃2 碰0 杠2
+    ✔ Case 56: 不能胡牌: 吃2 碰0 杠2
+    ✔ Case 57: 能胡牌: 吃2 碰1 杠0
+    ✔ Case 58: 不能胡牌: 吃2 碰1 杠0
+    ✔ Case 59: 能胡牌: 吃2 碰1 杠1
+    ✔ Case 60: 不能胡牌: 吃2 碰1 杠1
+    ✔ Case 61: 能胡牌: 吃2 碰2 杠0
+    ✔ Case 62: 不能胡牌: 吃2 碰2 杠0
+    ✔ Case 63: 能胡牌: 吃3 碰0 杠0
+    ✔ Case 64: 不能胡牌: 吃3 碰0 杠0
+    ✔ Case 65: 能胡牌: 吃3 碰0 杠1
+    ✔ Case 66: 不能胡牌: 吃3 碰0 杠1
+    ✔ Case 67: 能胡牌: 吃3 碰1 杠0
+    ✔ Case 68: 不能胡牌: 吃3 碰1 杠0
+    ✔ Case 69: 能胡牌: 吃4 碰0 杠0
+    ✔ Case 70: 不能胡牌: 吃4 碰0 杠0
+
+  PureShiftedPungsDetector
+    ✔ Case 1: 能胡牌: 吃0 碰0 杠0
+    ✔ Case 2: 不能胡牌: 吃0 碰0 杠0
+    ✔ Case 3: 能胡牌: 吃0 碰0 杠1
+    ✔ Case 4: 不能胡牌: 吃0 碰0 杠1
+    ✔ Case 5: 能胡牌: 吃0 碰0 杠2
+    ✔ Case 6: 不能胡牌: 吃0 碰0 杠2
+    ✔ Case 7: 能胡牌: 吃0 碰0 杠3
+    ✔ Case 8: 不能胡牌: 吃0 碰0 杠3
+    ✔ Case 9: 能胡牌: 吃0 碰0 杠4
+    ✔ Case 10: 不能胡牌: 吃0 碰0 杠4
+    ✔ Case 11: 能胡牌: 吃0 碰1 杠0
+    ✔ Case 12: 不能胡牌: 吃0 碰1 杠0
+    ✔ Case 13: 能胡牌: 吃0 碰1 杠1
+    ✔ Case 14: 不能胡牌: 吃0 碰1 杠1
+    ✔ Case 15: 能胡牌: 吃0 碰1 杠2
+    ✔ Case 16: 不能胡牌: 吃0 碰1 杠2
+    ✔ Case 17: 能胡牌: 吃0 碰1 杠3
+    ✔ Case 18: 不能胡牌: 吃0 碰1 杠3
+    ✔ Case 19: 能胡牌: 吃0 碰2 杠0
+    ✔ Case 20: 不能胡牌: 吃0 碰2 杠0
+    ✔ Case 21: 能胡牌: 吃0 碰2 杠1
+    ✔ Case 22: 不能胡牌: 吃0 碰2 杠1
+    ✔ Case 23: 能胡牌: 吃0 碰2 杠2
+    ✔ Case 24: 不能胡牌: 吃0 碰2 杠2
+    ✔ Case 25: 能胡牌: 吃0 碰3 杠0
+    ✔ Case 26: 不能胡牌: 吃0 碰3 杠0
+    ✔ Case 27: 能胡牌: 吃0 碰3 杠1
+    ✔ Case 28: 不能胡牌: 吃0 碰3 杠1
+    ✔ Case 29: 能胡牌: 吃0 碰4 杠0
+    ✔ Case 30: 不能胡牌: 吃0 碰4 杠0
+    ✔ Case 31: 能胡牌: 吃1 碰0 杠0
+    ✔ Case 32: 不能胡牌: 吃1 碰0 杠0
+    ✔ Case 33: 能胡牌: 吃1 碰0 杠1
+    ✔ Case 34: 不能胡牌: 吃1 碰0 杠1
+    ✔ Case 35: 能胡牌: 吃1 碰0 杠2
+    ✔ Case 36: 不能胡牌: 吃1 碰0 杠2
+    ✔ Case 37: 能胡牌: 吃1 碰0 杠3
+    ✔ Case 38: 不能胡牌: 吃1 碰0 杠3
+    ✔ Case 39: 能胡牌: 吃1 碰1 杠0
+    ✔ Case 40: 不能胡牌: 吃1 碰1 杠0
+    ✔ Case 41: 能胡牌: 吃1 碰1 杠1
+    ✔ Case 42: 不能胡牌: 吃1 碰1 杠1
+    ✔ Case 43: 能胡牌: 吃1 碰1 杠2
+    ✔ Case 44: 不能胡牌: 吃1 碰1 杠2
+    ✔ Case 45: 能胡牌: 吃1 碰2 杠0
+    ✔ Case 46: 不能胡牌: 吃1 碰2 杠0
+    ✔ Case 47: 能胡牌: 吃1 碰2 杠1
+    ✔ Case 48: 不能胡牌: 吃1 碰2 杠1
+    ✔ Case 49: 能胡牌: 吃1 碰3 杠0
+    ✔ Case 50: 不能胡牌: 吃1 碰3 杠0
+    ✔ Case 51: 能胡牌: 吃2 碰0 杠0
+    ✔ Case 52: 不能胡牌: 吃2 碰0 杠0
+    ✔ Case 53: 能胡牌: 吃2 碰0 杠1
+    ✔ Case 54: 不能胡牌: 吃2 碰0 杠1
+    ✔ Case 55: 能胡牌: 吃2 碰0 杠2
+    ✔ Case 56: 不能胡牌: 吃2 碰0 杠2
+    ✔ Case 57: 能胡牌: 吃2 碰1 杠0
+    ✔ Case 58: 不能胡牌: 吃2 碰1 杠0
+    ✔ Case 59: 能胡牌: 吃2 碰1 杠1
+    ✔ Case 60: 不能胡牌: 吃2 碰1 杠1
+    ✔ Case 61: 能胡牌: 吃2 碰2 杠0
+    ✔ Case 62: 不能胡牌: 吃2 碰2 杠0
+    ✔ Case 63: 能胡牌: 吃3 碰0 杠0
+    ✔ Case 64: 不能胡牌: 吃3 碰0 杠0
+    ✔ Case 65: 能胡牌: 吃3 碰0 杠1
+    ✔ Case 66: 不能胡牌: 吃3 碰0 杠1
+    ✔ Case 67: 能胡牌: 吃3 碰1 杠0
+    ✔ Case 68: 不能胡牌: 吃3 碰1 杠0
+    ✔ Case 69: 能胡牌: 吃4 碰0 杠0
+    ✔ Case 70: 不能胡牌: 吃4 碰0 杠0
+
+  PureShiftedPungsDetector Fix Test
+    ✔ should correctly identify number tiles
+
+  PureShiftedChowsDetector
+    ✔ Case 1: 能胡牌: 吃0 碰0 杠0 - 一步高
+    ✔ Case 2: 能胡牌: 吃0 碰0 杠0 - 二步高
+    ✔ Case 3: 不能胡牌: 吃0 碰0 杠0 - 打破一步高
+    ✔ Case 4: 不能胡牌: 吃0 碰0 杠0 - 打破二步高
+    ✔ Case 5: 能胡牌: 吃0 碰0 杠1 - 一步高
+    ✔ Case 6: 能胡牌: 吃0 碰0 杠1 - 二步高
+    ✔ Case 7: 不能胡牌: 吃0 碰0 杠1 - 打破一步高
+    ✔ Case 8: 不能胡牌: 吃0 碰0 杠1 - 打破二步高
+    ✔ Case 9: 能胡牌: 吃0 碰0 杠2 - 一步高
+    ✔ Case 10: 能胡牌: 吃0 碰0 杠2 - 二步高
+    ✔ Case 11: 不能胡牌: 吃0 碰0 杠2 - 打破一步高
+    ✔ Case 12: 不能胡牌: 吃0 碰0 杠2 - 打破二步高
+    ✔ Case 13: 能胡牌: 吃0 碰0 杠3 - 一步高
+    ✔ Case 14: 能胡牌: 吃0 碰0 杠3 - 二步高
+    ✔ Case 15: 不能胡牌: 吃0 碰0 杠3 - 打破一步高
+    ✔ Case 16: 不能胡牌: 吃0 碰0 杠3 - 打破二步高
+    ✔ Case 17: 能胡牌: 吃0 碰0 杠4 - 一步高
+    ✔ Case 18: 能胡牌: 吃0 碰0 杠4 - 二步高
+    ✔ Case 19: 不能胡牌: 吃0 碰0 杠4 - 打破一步高
+    ✔ Case 20: 不能胡牌: 吃0 碰0 杠4 - 打破二步高
+    ✔ Case 21: 能胡牌: 吃0 碰1 杠0 - 一步高
+    ✔ Case 22: 能胡牌: 吃0 碰1 杠0 - 二步高
+    ✔ Case 23: 不能胡牌: 吃0 碰1 杠0 - 打破一步高
+    ✔ Case 24: 不能胡牌: 吃0 碰1 杠0 - 打破二步高
+    ✔ Case 25: 能胡牌: 吃0 碰1 杠1 - 一步高
+    ✔ Case 26: 能胡牌: 吃0 碰1 杠1 - 二步高
+    ✔ Case 27: 不能胡牌: 吃0 碰1 杠1 - 打破一步高
+    ✔ Case 28: 不能胡牌: 吃0 碰1 杠1 - 打破二步高
+    ✔ Case 29: 能胡牌: 吃0 碰1 杠2 - 一步高
+    ✔ Case 30: 能胡牌: 吃0 碰1 杠2 - 二步高
+    ✔ Case 31: 不能胡牌: 吃0 碰1 杠2 - 打破一步高
+    ✔ Case 32: 不能胡牌: 吃0 碰1 杠2 - 打破二步高
+    ✔ Case 33: 能胡牌: 吃0 碰1 杠3 - 一步高
+    ✔ Case 34: 能胡牌: 吃0 碰1 杠3 - 二步高
+    ✔ Case 35: 不能胡牌: 吃0 碰1 杠3 - 打破一步高
+    ✔ Case 36: 不能胡牌: 吃0 碰1 杠3 - 打破二步高
+    ✔ Case 37: 能胡牌: 吃0 碰2 杠0 - 一步高
+    ✔ Case 38: 能胡牌: 吃0 碰2 杠0 - 二步高
+    ✔ Case 39: 不能胡牌: 吃0 碰2 杠0 - 打破一步高
+    ✔ Case 40: 不能胡牌: 吃0 碰2 杠0 - 打破二步高
+    ✔ Case 41: 能胡牌: 吃0 碰2 杠1 - 一步高
+    ✔ Case 42: 能胡牌: 吃0 碰2 杠1 - 二步高
+    ✔ Case 43: 不能胡牌: 吃0 碰2 杠1 - 打破一步高
+    ✔ Case 44: 不能胡牌: 吃0 碰2 杠1 - 打破二步高
+    ✔ Case 45: 能胡牌: 吃0 碰2 杠2 - 一步高
+    ✔ Case 46: 能胡牌: 吃0 碰2 杠2 - 二步高
+    ✔ Case 47: 不能胡牌: 吃0 碰2 杠2 - 打破一步高
+    ✔ Case 48: 不能胡牌: 吃0 碰2 杠2 - 打破二步高
+    ✔ Case 49: 能胡牌: 吃0 碰3 杠0 - 一步高
+    ✔ Case 50: 能胡牌: 吃0 碰3 杠0 - 二步高
+    ✔ Case 51: 不能胡牌: 吃0 碰3 杠0 - 打破一步高
+    ✔ Case 52: 不能胡牌: 吃0 碰3 杠0 - 打破二步高
+    ✔ Case 53: 能胡牌: 吃0 碰3 杠1 - 一步高
+    ✔ Case 54: 能胡牌: 吃0 碰3 杠1 - 二步高
+    ✔ Case 55: 不能胡牌: 吃0 碰3 杠1 - 打破一步高
+    ✔ Case 56: 不能胡牌: 吃0 碰3 杠1 - 打破二步高
+    ✔ Case 57: 能胡牌: 吃0 碰4 杠0 - 一步高
+    ✔ Case 58: 能胡牌: 吃0 碰4 杠0 - 二步高
+    ✔ Case 59: 不能胡牌: 吃0 碰4 杠0 - 打破一步高
+    ✔ Case 60: 不能胡牌: 吃0 碰4 杠0 - 打破二步高
+    ✔ Case 61: 能胡牌: 吃1 碰0 杠0 - 一步高
+    ✔ Case 62: 能胡牌: 吃1 碰0 杠0 - 二步高
+    ✔ Case 63: 不能胡牌: 吃1 碰0 杠0 - 打破一步高
+    ✔ Case 64: 不能胡牌: 吃1 碰0 杠0 - 打破二步高
+    ✔ Case 65: 能胡牌: 吃1 碰0 杠1 - 一步高
+    ✔ Case 66: 能胡牌: 吃1 碰0 杠1 - 二步高
+    ✔ Case 67: 不能胡牌: 吃1 碰0 杠1 - 打破一步高
+    ✔ Case 68: 不能胡牌: 吃1 碰0 杠1 - 打破二步高
+    ✔ Case 69: 能胡牌: 吃1 碰0 杠2 - 一步高
+    ✔ Case 70: 能胡牌: 吃1 碰0 杠2 - 二步高
+    ✔ Case 71: 不能胡牌: 吃1 碰0 杠2 - 打破一步高
+    ✔ Case 72: 不能胡牌: 吃1 碰0 杠2 - 打破二步高
+    ✔ Case 73: 能胡牌: 吃1 碰0 杠3 - 一步高
+    ✔ Case 74: 能胡牌: 吃1 碰0 杠3 - 二步高
+    ✔ Case 75: 不能胡牌: 吃1 碰0 杠3 - 打破一步高
+    ✔ Case 76: 不能胡牌: 吃1 碰0 杠3 - 打破二步高
+    ✔ Case 77: 能胡牌: 吃1 碰1 杠0 - 一步高
+    ✔ Case 78: 能胡牌: 吃1 碰1 杠0 - 二步高
+    ✔ Case 79: 不能胡牌: 吃1 碰1 杠0 - 打破一步高
+    ✔ Case 80: 不能胡牌: 吃1 碰1 杠0 - 打破二步高
+    ✔ Case 81: 能胡牌: 吃1 碰1 杠1 - 一步高
+    ✔ Case 82: 能胡牌: 吃1 碰1 杠1 - 二步高
+    ✔ Case 83: 不能胡牌: 吃1 碰1 杠1 - 打破一步高
+    ✔ Case 84: 不能胡牌: 吃1 碰1 杠1 - 打破二步高
+    ✔ Case 85: 能胡牌: 吃1 碰1 杠2 - 一步高
+    ✔ Case 86: 能胡牌: 吃1 碰1 杠2 - 二步高
+    ✔ Case 87: 不能胡牌: 吃1 碰1 杠2 - 打破一步高
+    ✔ Case 88: 不能胡牌: 吃1 碰1 杠2 - 打破二步高
+    ✔ Case 89: 能胡牌: 吃1 碰2 杠0 - 一步高
+    ✔ Case 90: 能胡牌: 吃1 碰2 杠0 - 二步高
+    ✔ Case 91: 不能胡牌: 吃1 碰2 杠0 - 打破一步高
+    ✔ Case 92: 不能胡牌: 吃1 碰2 杠0 - 打破二步高
+    ✔ Case 93: 能胡牌: 吃1 碰2 杠1 - 一步高
+    ✔ Case 94: 能胡牌: 吃1 碰2 杠1 - 二步高
+    ✔ Case 95: 不能胡牌: 吃1 碰2 杠1 - 打破一步高
+    ✔ Case 96: 不能胡牌: 吃1 碰2 杠1 - 打破二步高
+    ✔ Case 97: 能胡牌: 吃1 碰3 杠0 - 一步高
+    ✔ Case 98: 能胡牌: 吃1 碰3 杠0 - 二步高
+    ✔ Case 99: 不能胡牌: 吃1 碰3 杠0 - 打破一步高
+    ✔ Case 100: 不能胡牌: 吃1 碰3 杠0 - 打破二步高
+    ✔ Case 101: 能胡牌: 吃2 碰0 杠0 - 一步高
+    ✔ Case 102: 能胡牌: 吃2 碰0 杠0 - 二步高
+    ✔ Case 103: 不能胡牌: 吃2 碰0 杠0 - 打破一步高
+    ✔ Case 104: 不能胡牌: 吃2 碰0 杠0 - 打破二步高
+    ✔ Case 105: 能胡牌: 吃2 碰0 杠1 - 一步高
+    ✔ Case 106: 能胡牌: 吃2 碰0 杠1 - 二步高
+    ✔ Case 107: 不能胡牌: 吃2 碰0 杠1 - 打破一步高
+    ✔ Case 108: 不能胡牌: 吃2 碰0 杠1 - 打破二步高
+    ✔ Case 109: 能胡牌: 吃2 碰0 杠2 - 一步高
+    ✔ Case 110: 能胡牌: 吃2 碰0 杠2 - 二步高
+    ✔ Case 111: 不能胡牌: 吃2 碰0 杠2 - 打破一步高
+    ✔ Case 112: 不能胡牌: 吃2 碰0 杠2 - 打破二步高
+    ✔ Case 113: 能胡牌: 吃2 碰1 杠0 - 一步高
+    ✔ Case 114: 能胡牌: 吃2 碰1 杠0 - 二步高
+    ✔ Case 115: 不能胡牌: 吃2 碰1 杠0 - 打破一步高
+    ✔ Case 116: 不能胡牌: 吃2 碰1 杠0 - 打破二步高
+    ✔ Case 117: 能胡牌: 吃2 碰1 杠1 - 一步高
+    ✔ Case 118: 能胡牌: 吃2 碰1 杠1 - 二步高
+    ✔ Case 119: 不能胡牌: 吃2 碰1 杠1 - 打破一步高
+    ✔ Case 120: 不能胡牌: 吃2 碰1 杠1 - 打破二步高
+    ✔ Case 121: 能胡牌: 吃2 碰2 杠0 - 一步高
+    ✔ Case 122: 能胡牌: 吃2 碰2 杠0 - 二步高
+    ✔ Case 123: 不能胡牌: 吃2 碰2 杠0 - 打破一步高
+    ✔ Case 124: 不能胡牌: 吃2 碰2 杠0 - 打破二步高
+    ✔ Case 125: 能胡牌: 吃3 碰0 杠0 - 一步高
+    ✔ Case 126: 能胡牌: 吃3 碰0 杠0 - 二步高
+    ✔ Case 127: 不能胡牌: 吃3 碰0 杠0 - 打破一步高
+    ✔ Case 128: 不能胡牌: 吃3 碰0 杠0 - 打破二步高
+    ✔ Case 129: 能胡牌: 吃3 碰0 杠1 - 一步高
+    ✔ Case 130: 能胡牌: 吃3 碰0 杠1 - 二步高
+    ✔ Case 131: 不能胡牌: 吃3 碰0 杠1 - 打破一步高
+    ✔ Case 132: 不能胡牌: 吃3 碰0 杠1 - 打破二步高
+    ✔ Case 133: 能胡牌: 吃3 碰1 杠0 - 一步高
+    ✔ Case 134: 能胡牌: 吃3 碰1 杠0 - 二步高
+    ✔ Case 135: 不能胡牌: 吃3 碰1 杠0 - 打破一步高
+    ✔ Case 136: 不能胡牌: 吃3 碰1 杠0 - 打破二步高
+    ✔ Case 137: 能胡牌: 吃4 碰0 杠0 - 一步高
+    ✔ Case 138: 能胡牌: 吃4 碰0 杠0 - 二步高
+    ✔ Case 139: 不能胡牌: 吃4 碰0 杠0 - 打破一步高
+    ✔ Case 140: 不能胡牌: 吃4 碰0 杠0 - 打破二步高
+
+  PureSameChowDetector
+    ✔ should return correct name, description, and score
+    Hand tiles only (no revealed sets)
+测试案例：手牌中有四组1-2-3万的顺子
+手牌: 万1, 万1, 万1, 万1, 万2, 万2, 万2, 万2, 万3, 万3, 万3, 万3, 万9, 万9
+检测结果: true
+      ✔ should detect with four identical chows in hand
+      ✔ should not detect with only three identical chows in hand
+      ✔ should not detect with four identical chows of different suits
+    Revealed sets only
+测试案例：明牌中有四组1-2-3万的顺子
+手牌: 万9, 万9
+明牌组合:
+  组合1 (CHI): 万1, 万2, 万3
+  组合2 (CHI): 万1, 万2, 万3
+  组合3 (CHI): 万1, 万2, 万3
+  组合4 (CHI): 万1, 万2, 万3
+检测结果: true
+      ✔ should detect with four identical chows in revealed sets
+      ✔ should not detect with only three identical chows in revealed sets
+      ✔ should not detect with four identical chows of different suits
+    Mixed hand tiles and revealed sets
+测试案例：手牌和明牌组合有四组1-2-3万的顺子
+手牌: 万1, 万1, 万2, 万2, 万3, 万3, 万9, 万9
+明牌组合:
+  组合1 (CHI): 万1, 万2, 万3
+  组合2 (CHI): 万1, 万2, 万3
+检测结果: true
+      ✔ should detect with four identical chows split between hand and revealed sets
+      ✔ should not detect with three identical chows split between hand and revealed sets
+    Various combinations of chows, pungs, and kongs
+      ✔ should detect with 4 chows, 0 pungs, 0 kongs - all identical chows
+      ✔ should not detect with 3 chows, 1 pung, 0 kongs - only three identical chows
+      ✔ should not detect with 3 chows, 0 pungs, 1 kong - only three identical chows
+      ✔ should not detect with 2 chows, 2 pungs, 0 kongs - only two identical chows
+      ✔ should not detect with 2 chows, 1 pung, 1 kong - only two identical chows
+      ✔ should not detect with 1 chow, 3 pungs, 0 kongs - only one chow
+      ✔ should not detect with 0 chows, 4 pungs, 0 kongs - no chows
+    Edge cases
+      ✔ should not detect without any tiles
+      ✔ should detect with exactly four identical chows
+      ✔ should detect with more than four identical chows
+      ✔ should not detect with honor tiles trying to form chows
+    Complete combinations of chows, pungs, and kongs
+      Valid winning combinations (with exactly four identical chows)
+        ✔ should not detect with 2 chows, 0 pungs, 2 kongs - only two identical chows
+        ✔ should not detect with 1 chow, 2 pungs, 1 kong - only one chow
+        ✔ should not detect with 1 chow, 1 pung, 2 kongs - only one chow
+        ✔ should not detect with 1 chow, 0 pungs, 3 kongs - only one chow
+        ✔ should not detect with 0 chows, 3 pungs, 1 kong - no chows
+        ✔ should not detect with 0 chows, 2 pungs, 2 kongs - no chows
+        ✔ should not detect with 0 chows, 1 pung, 3 kongs - no chows
+        ✔ should not detect with 0 chows, 0 pungs, 4 kongs - no chows
+      Combinations with fewer than 4 sets
+        ✔ should detect with 2 revealed chows and 2 identical chows in hand
+        ✔ should detect with 4 identical chows all in hand, no revealed sets
+        ✔ should not detect with 3 identical chows, no revealed sets
+        ✔ should not detect with 2 identical chows, no revealed sets
+        ✔ should not detect with 1 chow, no revealed sets
+        ✔ should not detect with 0 chows, no revealed sets
+        ✔ should not detect with 3 identical chows, 0 pungs, 0 kongs
+        ✔ should not detect with 2 identical chows, 1 pung, 0 kongs
+        ✔ should not detect with 2 identical chows, 0 pungs, 1 kong
+        ✔ should not detect with 1 chow, 2 pungs, 0 kongs
+        ✔ should not detect with 1 chow, 1 pung, 1 kong
+        ✔ should not detect with 1 chow, 0 pungs, 2 kongs
+        ✔ should not detect with 0 chows, 3 pungs, 0 kongs
+        ✔ should not detect with 0 chows, 2 pungs, 1 kong
+        ✔ should not detect with 0 chows, 1 pung, 2 kongs
+        ✔ should not detect with 0 chows, 0 pungs, 3 kongs
+        ✔ should not detect with 2 identical chows, 0 pungs, 0 kongs
+        ✔ should not detect with 1 chow, 1 pung, 0 kongs
+        ✔ should not detect with 1 chow, 0 pungs, 1 kong
+        ✔ should not detect with 0 chows, 2 pungs, 0 kongs
+        ✔ should not detect with 0 chows, 1 pung, 1 kong
+        ✔ should not detect with 0 chows, 0 pungs, 2 kongs
+        ✔ should not detect with 1 chow, 0 pungs, 0 kongs
+        ✔ should not detect with 0 chows, 1 pung, 0 kongs
+        ✔ should not detect with 0 chows, 0 pungs, 1 kong
+      Valid winning combinations with four identical chows
+        ✔ should detect with 4 identical chows, 0 pungs, 0 kongs
+        ✔ should detect with 4 identical chows at different positions (2-3-4)
+        ✔ should detect with 4 identical chows of TIAO suit
+        ✔ should detect with 4 identical chows of TONG suit
+        ✔ should detect with 2 identical chows in hand and 2 identical chows in revealed sets
+        ✔ should detect with 3 identical chows in hand and 1 identical chow in revealed sets
+        ✔ should detect with 1 chow in hand and 3 identical chows in revealed sets
+
+  一色双龙会测试
+    可以胡牌的情况
+      ✔ 场景1：手牌中有两组完整的万子龙
+      ✔ 场景2：手牌中有一组万子龙，已亮出一组万子龙
+      ✔ 场景3：手牌中有两组完整的条子龙
+      ✔ 场景4：手牌中有两组完整的筒子龙
+      ✔ 场景5：手牌中有一组万子龙，已亮出一组万子龙，外加一个对子
+      ✔ 场景6：手牌中有一组万子龙，已亮出一组万子龙，外加一个刻子
+      ✔ 场景7：手牌中有一组万子龙，已亮出一组万子龙，外加一个杠
+      ✔ 场景8：手牌中有一组万子龙，已亮出一组万子龙，外加两个对子
+      ✔ 场景9：手牌中有一组万子龙，已亮出一组万子龙，外加一个刻子和一个对子
+      ✔ 场景10：手牌中有一组万子龙，已亮出一组万子龙，外加两个刻子
+      ✔ 场景11：手牌中有一组万子龙，已亮出一组万子龙，外加一个杠和一个对子
+      ✔ 场景12：手牌中有一组万子龙，已亮出一组万子龙，外加两个杠
+      ✔ 场景13：手牌中有一组万子龙，已亮出一组万子龙，外加三个对子
+      ✔ 场景14：手牌中有一组万子龙，已亮出一组万子龙，外加一个刻子和两个对子
+      ✔ 场景15：手牌中有一组万子龙，已亮出一组万子龙，外加两个刻子和一个对子
+      ✔ 场景16：手牌中有一组万子龙，已亮出一组万子龙，外加三个刻子
+      ✔ 场景17：手牌中有一组万子龙，已亮出一组万子龙，外加三个杠
+      ✔ 场景18：手牌中有一组万子龙，已亮出一组万子龙，外加四个对子
+      ✔ 场景19：手牌中有一组万子龙，已亮出一组万子龙，外加一个刻子和三个对子
+      ✔ 场景20：手牌中有一组万子龙，已亮出一组万子龙，外加两个刻子和两个对子
+      ✔ 场景21：手牌中有一组万子龙，已亮出一组万子龙，外加三个刻子和一个对子
+      ✔ 场景22：手牌中有一组万子龙，已亮出一组万子龙，外加一个杠和三个对子
+      ✔ 场景23：手牌中有一组万子龙，已亮出一组万子龙，外加两个杠和两个对子
+      ✔ 场景24：手牌中有一组万子龙，已亮出一组万子龙，外加三个杠和一个对子
+      ✔ 场景25：手牌中有一组万子龙，已亮出一组万子龙，外加一个刻子、一个杠和两个对子
+      ✔ 场景26：手牌中有一组万子龙，已亮出一组万子龙，外加两个刻子、一个杠和一个对子
+      ✔ 场景27：手牌中有一组万子龙，已亮出一组万子龙，外加一个刻子、两个杠和一个对子
+      ✔ 场景28：手牌中有一组万子龙，已亮出一组万子龙，外加两个刻子、两个杠和一个对子
+      ✔ 场景29：手牌中有一组万子龙，已亮出一组万子龙，外加三个刻子、一个杠和一个对子
+      ✔ 场景30：手牌中有一组万子龙，已亮出一组万子龙，外加一个刻子、三个杠和一个对子
+      ✔ 场景31：手牌中有一组万子龙，已亮出一组万子龙，外加两个刻子、三个杠和一个对子
+      ✔ 场景32：手牌中有一组万子龙，已亮出一组万子龙，外加三个刻子、两个杠和一个对子
+      ✔ 场景33：手牌中有一组万子龙，已亮出一组万子龙，外加一个刻子、四个杠和一个对子
+      ✔ 场景34：手牌中有一组万子龙，已亮出一组万子龙，外加两个刻子、四个杠和一个对子
+      ✔ 场景35：手牌中有一组万子龙，已亮出一组万子龙，外加三个刻子、三个杠和一个对子
+    不能胡牌的情况
+      ✔ 场景36：只有一组完整的龙
+      ✔ 场景37：两组不完整的龙
+      ✔ 场景38：不同花色的龙
+      ✔ 场景39：有刻子的情况
+      ✔ 场景40：有杠的情况
+      ✔ 场景41：有不同花色的刻子
+      ✔ 场景42：有不同花色的杠
+      ✔ 场景43：有不同花色的对子
+      ✔ 场景44：有不同花色的顺子
+      ✔ 场景45：有不同花色的刻子和对子
+      ✔ 场景46：有不同花色的杠和对子
+      ✔ 场景47：有不同花色的刻子和杠
+      ✔ 场景48：有不同花色的两个刻子
+      ✔ 场景49：有不同花色的两个杠
+      ✔ 场景50：有不同花色的两个对子
+      ✔ 场景51：有不同花色的三个刻子
+      ✔ 场景52：有不同花色的三个杠
+      ✔ 场景53：有不同花色的三个对子
+      ✔ 场景54：有不同花色的三个顺子
+      ✔ 场景55：有不同花色的三个刻子和一个对子
+      ✔ 场景56：有不同花色的三个杠和一个对子
+      ✔ 场景57：有不同花色的三个刻子和一个杠
+      ✔ 场景58：有不同花色的三个杠和一个刻子
+      ✔ 场景59：有不同花色的三个刻子和两个对子
+      ✔ 场景60：有不同花色的三个杠和两个对子
+      ✔ 场景61：有不同花色的三个刻子和两个杠
+      ✔ 场景62：有不同花色的三个杠和两个刻子
+      ✔ 场景63：有不同花色的三个刻子和三个对子
+      ✔ 场景64：有不同花色的三个杠和三个对子
+      ✔ 场景65：有不同花色的三个刻子和三个杠
+      ✔ 场景66：有不同花色的三个杠和三个刻子
+      ✔ 场景67：有不同花色的三个刻子、三个杠和三个对子
+      ✔ 场景68：有不同花色的三个杠、三个刻子和三个对子
+      ✔ 场景69：有不同花色的三个刻子、四个杠和三个对子
+      ✔ 场景70：有不同花色的四个杠、三个刻子和三个对子
+
+  PingHuDetector
+    ✔ Case 1: 能胡牌: 吃0 碰0 杠0
+    ✔ Case 2: 不能胡牌: 吃0 碰0 杠0
+    ✔ Case 3: 能胡牌: 吃0 碰0 杠1
+    ✔ Case 4: 不能胡牌: 吃0 碰0 杠1
+    ✔ Case 5: 能胡牌: 吃0 碰0 杠2
+    ✔ Case 6: 不能胡牌: 吃0 碰0 杠2
+    ✔ Case 7: 能胡牌: 吃0 碰0 杠3
+    ✔ Case 8: 不能胡牌: 吃0 碰0 杠3
+    ✔ Case 9: 能胡牌: 吃0 碰0 杠4
+    ✔ Case 10: 不能胡牌: 吃0 碰0 杠4
+    ✔ Case 11: 能胡牌: 吃0 碰1 杠0
+    ✔ Case 12: 不能胡牌: 吃0 碰1 杠0
+    ✔ Case 13: 能胡牌: 吃0 碰1 杠1
+    ✔ Case 14: 不能胡牌: 吃0 碰1 杠1
+    ✔ Case 15: 能胡牌: 吃0 碰1 杠2
+    ✔ Case 16: 不能胡牌: 吃0 碰1 杠2
+    ✔ Case 17: 能胡牌: 吃0 碰1 杠3
+    ✔ Case 18: 不能胡牌: 吃0 碰1 杠3
+    ✔ Case 19: 能胡牌: 吃0 碰2 杠0
+    ✔ Case 20: 不能胡牌: 吃0 碰2 杠0
+    ✔ Case 21: 能胡牌: 吃0 碰2 杠1
+    ✔ Case 22: 不能胡牌: 吃0 碰2 杠1
+    ✔ Case 23: 能胡牌: 吃0 碰2 杠2
+    ✔ Case 24: 不能胡牌: 吃0 碰2 杠2
+    ✔ Case 25: 能胡牌: 吃0 碰3 杠0
+    ✔ Case 26: 不能胡牌: 吃0 碰3 杠0
+    ✔ Case 27: 能胡牌: 吃0 碰3 杠1
+    ✔ Case 28: 不能胡牌: 吃0 碰3 杠1
+    ✔ Case 29: 能胡牌: 吃0 碰4 杠0
+    ✔ Case 30: 不能胡牌: 吃0 碰4 杠0
+    ✔ Case 31: 能胡牌: 吃1 碰0 杠0
+    ✔ Case 32: 不能胡牌: 吃1 碰0 杠0
+    ✔ Case 33: 能胡牌: 吃1 碰0 杠1
+    ✔ Case 34: 不能胡牌: 吃1 碰0 杠1
+    ✔ Case 35: 能胡牌: 吃1 碰0 杠2
+    ✔ Case 36: 不能胡牌: 吃1 碰0 杠2
+    ✔ Case 37: 能胡牌: 吃1 碰0 杠3
+    ✔ Case 38: 不能胡牌: 吃1 碰0 杠3
+    ✔ Case 39: 能胡牌: 吃1 碰1 杠0
+    ✔ Case 40: 不能胡牌: 吃1 碰1 杠0
+    ✔ Case 41: 能胡牌: 吃1 碰1 杠1
+    ✔ Case 42: 不能胡牌: 吃1 碰1 杠1
+    ✔ Case 43: 能胡牌: 吃1 碰1 杠2
+    ✔ Case 44: 不能胡牌: 吃1 碰1 杠2
+    ✔ Case 45: 能胡牌: 吃1 碰2 杠0
+    ✔ Case 46: 不能胡牌: 吃1 碰2 杠0
+    ✔ Case 47: 能胡牌: 吃1 碰2 杠1
+    ✔ Case 48: 不能胡牌: 吃1 碰2 杠1
+    ✔ Case 49: 能胡牌: 吃1 碰3 杠0
+    ✔ Case 50: 不能胡牌: 吃1 碰3 杠0
+    ✔ Case 51: 能胡牌: 吃2 碰0 杠0
+    ✔ Case 52: 不能胡牌: 吃2 碰0 杠0
+    ✔ Case 53: 能胡牌: 吃2 碰0 杠1
+    ✔ Case 54: 不能胡牌: 吃2 碰0 杠1
+    ✔ Case 55: 能胡牌: 吃2 碰0 杠2
+    ✔ Case 56: 不能胡牌: 吃2 碰0 杠2
+    ✔ Case 57: 能胡牌: 吃2 碰1 杠0
+    ✔ Case 58: 不能胡牌: 吃2 碰1 杠0
+    ✔ Case 59: 能胡牌: 吃2 碰1 杠1
+    ✔ Case 60: 不能胡牌: 吃2 碰1 杠1
+    ✔ Case 61: 能胡牌: 吃2 碰2 杠0
+    ✔ Case 62: 不能胡牌: 吃2 碰2 杠0
+    ✔ Case 63: 能胡牌: 吃3 碰0 杠0
+    ✔ Case 64: 不能胡牌: 吃3 碰0 杠0
+    ✔ Case 65: 能胡牌: 吃3 碰0 杠1
+    ✔ Case 66: 不能胡牌: 吃3 碰0 杠1
+    ✔ Case 67: 能胡牌: 吃3 碰1 杠0
+    ✔ Case 68: 不能胡牌: 吃3 碰1 杠0
+    ✔ Case 69: 能胡牌: 吃4 碰0 杠0
+    ✔ Case 70: 不能胡牌: 吃4 碰0 杠0
+
+  PengPengHuDetector
+    ✔ Case 1: 能胡牌: 吃0 碰0 杠0
+    ✔ Case 2: 不能胡牌: 吃0 碰0 杠0
+    ✔ Case 3: 能胡牌: 吃0 碰0 杠1
+    ✔ Case 4: 不能胡牌: 吃0 碰0 杠1
+    ✔ Case 5: 能胡牌: 吃0 碰0 杠2
+    ✔ Case 6: 不能胡牌: 吃0 碰0 杠2
+    ✔ Case 7: 能胡牌: 吃0 碰0 杠3
+    ✔ Case 8: 不能胡牌: 吃0 碰0 杠3
+    ✔ Case 9: 能胡牌: 吃0 碰0 杠4
+    ✔ Case 10: 不能胡牌: 吃0 碰0 杠4
+    ✔ Case 11: 能胡牌: 吃0 碰1 杠0
+    ✔ Case 12: 不能胡牌: 吃0 碰1 杠0
+    ✔ Case 13: 能胡牌: 吃0 碰1 杠1
+    ✔ Case 14: 不能胡牌: 吃0 碰1 杠1
+    ✔ Case 15: 能胡牌: 吃0 碰1 杠2
+    ✔ Case 16: 不能胡牌: 吃0 碰1 杠2
+    ✔ Case 17: 能胡牌: 吃0 碰1 杠3
+    ✔ Case 18: 不能胡牌: 吃0 碰1 杠3
+    ✔ Case 19: 能胡牌: 吃0 碰2 杠0
+    ✔ Case 20: 不能胡牌: 吃0 碰2 杠0
+    ✔ Case 21: 能胡牌: 吃0 碰2 杠1
+    ✔ Case 22: 不能胡牌: 吃0 碰2 杠1
+    ✔ Case 23: 能胡牌: 吃0 碰2 杠2
+    ✔ Case 24: 不能胡牌: 吃0 碰2 杠2
+    ✔ Case 25: 能胡牌: 吃0 碰3 杠0
+    ✔ Case 26: 不能胡牌: 吃0 碰3 杠0
+    ✔ Case 27: 能胡牌: 吃0 碰3 杠1
+    ✔ Case 28: 不能胡牌: 吃0 碰3 杠1
+    ✔ Case 29: 能胡牌: 吃0 碰4 杠0
+    ✔ Case 30: 不能胡牌: 吃0 碰4 杠0
+    ✔ Case 31: 能胡牌: 吃1 碰0 杠0
+    ✔ Case 32: 不能胡牌: 吃1 碰0 杠0
+    ✔ Case 33: 能胡牌: 吃1 碰0 杠1
+    ✔ Case 34: 不能胡牌: 吃1 碰0 杠1
+    ✔ Case 35: 能胡牌: 吃1 碰0 杠2
+    ✔ Case 36: 不能胡牌: 吃1 碰0 杠2
+    ✔ Case 37: 能胡牌: 吃1 碰0 杠3
+    ✔ Case 38: 不能胡牌: 吃1 碰0 杠3
+    ✔ Case 39: 能胡牌: 吃1 碰1 杠0
+    ✔ Case 40: 不能胡牌: 吃1 碰1 杠0
+    ✔ Case 41: 能胡牌: 吃1 碰1 杠1
+    ✔ Case 42: 不能胡牌: 吃1 碰1 杠1
+    ✔ Case 43: 能胡牌: 吃1 碰1 杠2
+    ✔ Case 44: 不能胡牌: 吃1 碰1 杠2
+    ✔ Case 45: 能胡牌: 吃1 碰2 杠0
+    ✔ Case 46: 不能胡牌: 吃1 碰2 杠0
+    ✔ Case 47: 能胡牌: 吃1 碰2 杠1
+    ✔ Case 48: 不能胡牌: 吃1 碰2 杠1
+    ✔ Case 49: 能胡牌: 吃1 碰3 杠0
+    ✔ Case 50: 不能胡牌: 吃1 碰3 杠0
+    ✔ Case 51: 能胡牌: 吃2 碰0 杠0
+    ✔ Case 52: 不能胡牌: 吃2 碰0 杠0
+    ✔ Case 53: 能胡牌: 吃2 碰0 杠1
+    ✔ Case 54: 不能胡牌: 吃2 碰0 杠1
+    ✔ Case 55: 能胡牌: 吃2 碰0 杠2
+    ✔ Case 56: 不能胡牌: 吃2 碰0 杠2
+    ✔ Case 57: 能胡牌: 吃2 碰1 杠0
+    ✔ Case 58: 不能胡牌: 吃2 碰1 杠0
+    ✔ Case 59: 能胡牌: 吃2 碰1 杠1
+    ✔ Case 60: 不能胡牌: 吃2 碰1 杠1
+    ✔ Case 61: 能胡牌: 吃2 碰2 杠0
+    ✔ Case 62: 不能胡牌: 吃2 碰2 杠0
+    ✔ Case 63: 能胡牌: 吃3 碰0 杠0
+    ✔ Case 64: 不能胡牌: 吃3 碰0 杠0
+    ✔ Case 65: 能胡牌: 吃3 碰0 杠1
+    ✔ Case 66: 不能胡牌: 吃3 碰0 杠1
+    ✔ Case 67: 能胡牌: 吃3 碰1 杠0
+    ✔ Case 68: 不能胡牌: 吃3 碰1 杠0
+    ✔ Case 69: 能胡牌: 吃4 碰0 杠0
+    ✔ Case 70: 不能胡牌: 吃4 碰0 杠0
+
+  OutsideHandDetector
+    ✔ should return correct name, description, and score
+    Valid Hu Cases
+      ✔ Case 1: A chi with terminal tiles should return true
+      ✔ Case 2: A peng with honor tiles should return true
+      ✔ Case 3: A gang with terminal tiles should return true
+      ✔ Case 4: Mixed chi, peng, and pair, all with terminal or honor tiles should return true
+      ✔ Case 5: Multiple chi and pair, all with terminal or honor tiles should return true
+    Invalid Hu Cases
+      ✔ Case 1: A hand with terminal tiles but not all sets have them should return false
+      ✔ Case 2: A chi not containing terminal or honor tiles should return false
+      ✔ Case 3: A pair not containing terminal or honor tiles should return false
+      ✔ Case 4: A complex hand with one set not containing terminal or honor tiles should return false
+      ✔ Case 5: A hand with no terminal or honor tiles should return false
+
+  缺一门检测器测试
+    能胡牌的情况
+      ✔ 只有万子和条子，没有吃碰杠
+      ✔ 只有万子和条子，有一个吃
+      ✔ 只有万子和条子，有一个碰
+      ✔ 只有万子和条子，有一个杠
+      ✔ 只有万子和筒子，没有吃碰杠
+      ✔ 只有万子和条子，有两个吃
+      ✔ 只有万子和条子，有两个碰
+      ✔ 只有万子和条子，有两个杠
+
+  NineGatesDetector
+    ✔ should return correct name, description, and score
+    Valid Nine Gates patterns
+      ✔ should detect with 0 chows, 0 pungs, 0 kongs - standard pattern
+      ✔ should detect with 0 chows, 0 pungs, 0 kongs - variants with different extra tiles
+      ✔ should detect with 0 chows, 0 pungs, 0 kongs - different suits
+    Invalid Nine Gates patterns
+      ✔ should not detect when containing honor tiles
+      ✔ should not detect when tile count is incorrect
+      Invalid combinations with revealed sets
+        ✔ should not detect with 1 chow, 0 pungs, 0 kongs
+        ✔ should not detect with 0 chows, 1 pung, 0 kongs
+        ✔ should not detect with 0 chows, 0 pungs, 1 kong
+        ✔ should not detect with 1 chow, 1 pung, 1 kong
+      Invalid combinations with mixed suits
+        ✔ should not detect with mixed suits
+      Invalid combinations missing key tiles
+        ✔ should not detect when missing a key tile
+    All possible combinations (x chows, y pungs, z kongs, where x+y+z<=4)
+      Invalid combinations with 0 chows
+        ✔ should detect with 0 chows, 0 pungs, 0 kongs - the only valid case
+        ✔ should not detect with 0 chows, 0 pungs, 1 kongs
+        ✔ should not detect with 0 chows, 0 pungs, 2 kongs
+        ✔ should not detect with 0 chows, 0 pungs, 3 kongs
+        ✔ should not detect with 0 chows, 0 pungs, 4 kongs
+        ✔ should not detect with 0 chows, 1 pungs, 0 kongs
+        ✔ should not detect with 0 chows, 1 pungs, 1 kongs
+        ✔ should not detect with 0 chows, 1 pungs, 2 kongs
+        ✔ should not detect with 0 chows, 1 pungs, 3 kongs
+        ✔ should not detect with 0 chows, 2 pungs, 0 kongs
+        ✔ should not detect with 0 chows, 2 pungs, 1 kongs
+        ✔ should not detect with 0 chows, 2 pungs, 2 kongs
+        ✔ should not detect with 0 chows, 3 pungs, 0 kongs
+        ✔ should not detect with 0 chows, 3 pungs, 1 kongs
+        ✔ should not detect with 0 chows, 4 pungs, 0 kongs
+      Invalid combinations with 1 chow
+        ✔ should not detect with 1 chow, 0 pungs, 0 kongs
+        ✔ should not detect with 1 chow, 0 pungs, 1 kongs
+        ✔ should not detect with 1 chow, 0 pungs, 2 kongs
+        ✔ should not detect with 1 chow, 0 pungs, 3 kongs
+        ✔ should not detect with 1 chow, 1 pungs, 0 kongs
+        ✔ should not detect with 1 chow, 1 pungs, 1 kongs
+        ✔ should not detect with 1 chow, 1 pungs, 2 kongs
+        ✔ should not detect with 1 chow, 2 pungs, 0 kongs
+        ✔ should not detect with 1 chow, 2 pungs, 1 kongs
+        ✔ should not detect with 1 chow, 3 pungs, 0 kongs
+      Invalid combinations with 2 chows
+        ✔ should not detect with 2 chows, 0 pungs, 0 kongs
+        ✔ should not detect with 2 chows, 0 pungs, 1 kongs
+        ✔ should not detect with 2 chows, 0 pungs, 2 kongs
+        ✔ should not detect with 2 chows, 1 pungs, 0 kongs
+        ✔ should not detect with 2 chows, 1 pungs, 1 kongs
+        ✔ should not detect with 2 chows, 2 pungs, 0 kongs
+      Invalid combinations with 3 chows
+        ✔ should not detect with 3 chows, 0 pungs, 0 kongs
+        ✔ should not detect with 3 chows, 0 pungs, 1 kongs
+        ✔ should not detect with 3 chows, 1 pungs, 0 kongs
+      Invalid combinations with 4 chows
+        ✔ should not detect with 4 chows, 0 pungs, 0 kongs
+      Valid combinations with basic Nine Gates pattern
+        ✔ should detect standard Nine Gates pattern with 0 chows, 0 pungs, 0 kongs
+        ✔ should detect Nine Gates pattern in different suits
+        ✔ should detect Nine Gates pattern with different extra tiles
+
+  MixedTerminalsDetector
+    ✔ should return correct name, description, and score
+    Valid Mixed Terminals patterns
+      Valid combinations with 0 chows
+        ✔ should detect with 0 chows, 0 pungs, 0 kongs
+        ✔ should detect with 0 chows, 0 pungs, 1 kongs
+        ✔ should detect with 0 chows, 0 pungs, 2 kongs
+        ✔ should detect with 0 chows, 0 pungs, 3 kongs
+        ✔ should detect with 0 chows, 0 pungs, 4 kongs
+        ✔ should detect with 0 chows, 1 pungs, 0 kongs
+        ✔ should detect with 0 chows, 1 pungs, 1 kongs
+        ✔ should detect with 0 chows, 1 pungs, 2 kongs
+        ✔ should detect with 0 chows, 1 pungs, 3 kongs
+        ✔ should detect with 0 chows, 2 pungs, 0 kongs
+        ✔ should detect with 0 chows, 2 pungs, 1 kongs
+        ✔ should detect with 0 chows, 2 pungs, 2 kongs
+        ✔ should detect with 0 chows, 3 pungs, 0 kongs
+        ✔ should detect with 0 chows, 3 pungs, 1 kongs
+        ✔ should detect with 0 chows, 4 pungs, 0 kongs
+      Valid combinations with 1 chow
+        ✔ should detect with 1 chow, 0 pungs, 0 kongs
+        ✔ should detect with 1 chow, 0 pungs, 1 kongs
+        ✔ should detect with 1 chow, 0 pungs, 2 kongs
+        ✔ should detect with 1 chow, 0 pungs, 3 kongs
+        ✔ should detect with 1 chow, 1 pungs, 0 kongs
+        ✔ should detect with 1 chow, 1 pungs, 1 kongs
+        ✔ should detect with 1 chow, 1 pungs, 2 kongs
+        ✔ should detect with 1 chow, 2 pungs, 0 kongs
+        ✔ should detect with 1 chow, 2 pungs, 1 kongs
+        ✔ should detect with 1 chow, 3 pungs, 0 kongs
+      Valid combinations with 2 chows
+        ✔ should detect with 2 chows, 0 pungs, 0 kongs
+        ✔ should detect with 2 chows, 0 pungs, 1 kongs
+        ✔ should detect with 2 chows, 0 pungs, 2 kongs
+        ✔ should detect with 2 chows, 1 pungs, 0 kongs
+        ✔ should detect with 2 chows, 1 pungs, 1 kongs
+        ✔ should detect with 2 chows, 2 pungs, 0 kongs
+      Valid combinations with 3 chows
+        ✔ should detect with 3 chows, 0 pungs, 0 kongs
+        ✔ should detect with 3 chows, 0 pungs, 1 kongs
+        ✔ should detect with 3 chows, 1 pungs, 0 kongs
+      Valid combinations with 4 chows
+        ✔ should detect with 4 chows, 0 pungs, 0 kongs
+    Invalid Mixed Terminals patterns
+      ✔ should not detect when only having honor tiles
+      ✔ should not detect when only having terminal tiles
+      ✔ should not detect when containing middle number tiles
+      Invalid combinations with 0 chows
+        ✔ should not detect with 0 chows, 0 pungs, 0 kongs when containing middle number tiles
+        ✔ should not detect with 0 chows, 0 pungs, 1 kongs when containing middle number tiles
+        ✔ should not detect with 0 chows, 0 pungs, 2 kongs when containing middle number tiles
+        ✔ should not detect with 0 chows, 0 pungs, 3 kongs when containing middle number tiles
+        ✔ should not detect with 0 chows, 0 pungs, 4 kongs when containing middle number tiles
+        ✔ should not detect with 0 chows, 1 pungs, 0 kongs when containing middle number tiles
+        ✔ should not detect with 0 chows, 1 pungs, 1 kongs when containing middle number tiles
+        ✔ should not detect with 0 chows, 1 pungs, 2 kongs when containing middle number tiles
+        ✔ should not detect with 0 chows, 1 pungs, 3 kongs when containing middle number tiles
+        ✔ should not detect with 0 chows, 2 pungs, 0 kongs when containing middle number tiles
+        ✔ should not detect with 0 chows, 2 pungs, 1 kongs when containing middle number tiles
+        ✔ should not detect with 0 chows, 2 pungs, 2 kongs when containing middle number tiles
+        ✔ should not detect with 0 chows, 3 pungs, 0 kongs when containing middle number tiles
+        ✔ should not detect with 0 chows, 3 pungs, 1 kongs when containing middle number tiles
+        ✔ should not detect with 0 chows, 4 pungs, 0 kongs when containing middle number tiles
+      Invalid combinations with 1 chow
+        ✔ should not detect with 1 chow, 0 pungs, 0 kongs when containing only middle number tiles in chow
+        ✔ should not detect with 1 chow, 0 pungs, 1 kongs when containing only middle number tiles in chow
+        ✔ should not detect with 1 chow, 0 pungs, 2 kongs when containing only middle number tiles in chow
+        ✔ should not detect with 1 chow, 0 pungs, 3 kongs when containing only middle number tiles in chow
+        ✔ should not detect with 1 chow, 1 pungs, 0 kongs when containing only middle number tiles in chow
+        ✔ should not detect with 1 chow, 1 pungs, 1 kongs when containing only middle number tiles in chow
+        ✔ should not detect with 1 chow, 1 pungs, 2 kongs when containing only middle number tiles in chow
+        ✔ should not detect with 1 chow, 2 pungs, 0 kongs when containing only middle number tiles in chow
+        ✔ should not detect with 1 chow, 2 pungs, 1 kongs when containing only middle number tiles in chow
+        ✔ should not detect with 1 chow, 3 pungs, 0 kongs when containing only middle number tiles in chow
+      Invalid combinations with 2 chows
+        ✔ should not detect with 2 chows, 0 pungs, 0 kongs when one chow contains only middle number tiles
+        ✔ should not detect with 2 chows, 0 pungs, 1 kongs when one chow contains only middle number tiles
+        ✔ should not detect with 2 chows, 0 pungs, 2 kongs when one chow contains only middle number tiles
+        ✔ should not detect with 2 chows, 1 pungs, 0 kongs when one chow contains only middle number tiles
+        ✔ should not detect with 2 chows, 1 pungs, 1 kongs when one chow contains only middle number tiles
+        ✔ should not detect with 2 chows, 2 pungs, 0 kongs when one chow contains only middle number tiles
+      Invalid combinations with 3 chows
+        ✔ should not detect with 3 chows, 0 pungs, 0 kongs when all chows contain middle number tiles
+        ✔ should not detect with 3 chows, 0 pungs, 1 kongs when all chows contain middle number tiles
+        ✔ should not detect with 3 chows, 1 pungs, 0 kongs when all chows contain middle number tiles
+      Invalid combinations with 4 chows
+        ✔ should not detect with 4 chows, 0 pungs, 0 kongs when most chows contain only middle number tiles
+
+  MixedStraightDetector
+    ✔ should return correct name, description, and score
+    Valid Mixed Straight patterns (including 1-9 across three suits)
+      ✔ should detect pattern 1: WAN 1-3, TIAO 4-6, TONG 7-9
+      ✔ should detect pattern 2: WAN 1-3, TIAO 5-7, TONG 9-11
+      ✔ should detect pattern 3: WAN 2-4, TIAO 5-7, TONG 8-10
+      ✔ should detect pattern 4: WAN 2-4, TIAO 6-8, TONG 9-11
+      ✔ should detect pattern 5: WAN 3-5, TIAO 6-8, TONG 9-11
+      ✔ should detect pattern 6: WAN 3-5, TIAO 7-9, TONG 10-12
+      Valid combinations with different hand/revealed ratios
+        ✔ should detect with 0 chows, 0 pungs, 0 kongs (mixed straight in hand with seven pairs)
+        ✔ should detect with 0 chows, 0 pungs, 1 kongs (mixed straight in hand)
+        ✔ should detect with 0 chows, 0 pungs, 2 kongs (mixed straight in hand)
+        ✔ should detect with 0 chows, 0 pungs, 3 kongs (mixed straight in hand)
+        ✔ should detect with 0 chows, 0 pungs, 4 kongs (mixed straight in hand)
+        ✔ should detect with 0 chows, 1 pungs, 0 kongs (mixed straight in hand)
+        ✔ should detect with 0 chows, 1 pungs, 1 kongs (mixed straight in hand)
+        ✔ should detect with 0 chows, 1 pungs, 2 kongs (mixed straight in hand)
+        ✔ should detect with 0 chows, 1 pungs, 3 kongs (mixed straight in hand)
+        ✔ should detect with 0 chows, 2 pungs, 0 kongs (mixed straight in hand)
+        ✔ should detect with 0 chows, 2 pungs, 1 kongs (mixed straight in hand)
+        ✔ should detect with 0 chows, 2 pungs, 2 kongs (mixed straight in hand)
+        ✔ should detect with 0 chows, 3 pungs, 0 kongs (mixed straight in hand)
+        ✔ should detect with 0 chows, 3 pungs, 1 kongs (mixed straight in hand)
+        ✔ should detect with 0 chows, 4 pungs, 0 kongs (mixed straight in hand)
+        ✔ should detect with 1 chow, 0 pungs, 0 kongs (mixed straight partially in hand)
+        ✔ should detect with 1 chow, 0 pungs, 1 kongs (mixed straight partially in hand)
+        ✔ should detect with 1 chow, 0 pungs, 2 kongs (mixed straight partially in hand)
+        ✔ should detect with 1 chow, 0 pungs, 3 kongs (mixed straight partially in hand)
+        ✔ should detect with 1 chow, 1 pungs, 0 kongs (mixed straight partially in hand)
+        ✔ should detect with 1 chow, 1 pungs, 1 kongs (mixed straight partially in hand)
+        ✔ should detect with 1 chow, 1 pungs, 2 kongs (mixed straight partially in hand)
+        ✔ should detect with 1 chow, 2 pungs, 0 kongs (mixed straight partially in hand)
+        ✔ should detect with 1 chow, 2 pungs, 1 kongs (mixed straight partially in hand)
+        ✔ should detect with 1 chow, 3 pungs, 0 kongs (mixed straight partially in hand)
+        ✔ should detect with 2 chows, 0 pungs, 0 kongs (mixed straight partially in hand)
+        ✔ should detect with 2 chows, 0 pungs, 1 kongs (mixed straight partially in hand)
+        ✔ should detect with 2 chows, 0 pungs, 2 kongs (mixed straight partially in hand)
+        ✔ should detect with 2 chows, 1 pungs, 0 kongs (mixed straight partially in hand)
+        ✔ should detect with 2 chows, 1 pungs, 1 kongs (mixed straight partially in hand)
+        ✔ should detect with 2 chows, 2 pungs, 0 kongs (mixed straight partially in hand)
+        ✔ should detect with 3 chows, 0 pungs, 0 kongs (mixed straight in revealed sets)
+        ✔ should detect with 3 chows, 0 pungs, 1 kongs (mixed straight in revealed sets)
+        ✔ should detect with 3 chows, 1 pungs, 0 kongs (mixed straight in revealed sets)
+        ✔ should detect with 4 chows, 0 pungs, 0 kongs (mixed straight in revealed sets + extra chow)
+    Invalid Mixed Straight patterns
+      ✔ should not detect when missing 1-3 wan
+      ✔ should not detect when missing 4-6 tiao
+      ✔ should not detect when missing 7-9 tong
+      ✔ should not detect when pattern is in wrong order (7-9 wan, 1-3 tiao, 4-6 tong)
+      ✔ should not detect when all tiles are same suit
+      Invalid combinations for various sets
+        ✔ should not detect with 0 chows, 0 pungs, 1 kongs (invalid mixed straight in hand)
+        ✔ should not detect with 0 chows, 0 pungs, 2 kongs (invalid mixed straight in hand)
+        ✔ should not detect with 0 chows, 0 pungs, 3 kongs (invalid mixed straight in hand)
+        ✔ should not detect with 0 chows, 0 pungs, 4 kongs (invalid mixed straight in hand)
+        ✔ should not detect with 0 chows, 1 pungs, 0 kongs (invalid mixed straight in hand)
+        ✔ should not detect with 0 chows, 1 pungs, 1 kongs (invalid mixed straight in hand)
+        ✔ should not detect with 0 chows, 1 pungs, 2 kongs (invalid mixed straight in hand)
+        ✔ should not detect with 0 chows, 1 pungs, 3 kongs (invalid mixed straight in hand)
+        ✔ should not detect with 0 chows, 2 pungs, 0 kongs (invalid mixed straight in hand)
+        ✔ should not detect with 0 chows, 2 pungs, 1 kongs (invalid mixed straight in hand)
+        ✔ should not detect with 0 chows, 2 pungs, 2 kongs (invalid mixed straight in hand)
+        ✔ should not detect with 0 chows, 3 pungs, 0 kongs (invalid mixed straight in hand)
+        ✔ should not detect with 0 chows, 3 pungs, 1 kongs (invalid mixed straight in hand)
+        ✔ should not detect with 0 chows, 4 pungs, 0 kongs (invalid mixed straight in hand)
+        ✔ should not detect with 1 chow, 0 pungs, 0 kongs (invalid mixed straight partially in hand)
+        ✔ should not detect with 1 chow, 0 pungs, 1 kongs (invalid mixed straight partially in hand)
+        ✔ should not detect with 1 chow, 0 pungs, 2 kongs (invalid mixed straight partially in hand)
+        ✔ should not detect with 1 chow, 0 pungs, 3 kongs (invalid mixed straight partially in hand)
+        ✔ should not detect with 1 chow, 1 pungs, 0 kongs (invalid mixed straight partially in hand)
+        ✔ should not detect with 1 chow, 1 pungs, 1 kongs (invalid mixed straight partially in hand)
+        ✔ should not detect with 1 chow, 1 pungs, 2 kongs (invalid mixed straight partially in hand)
+        ✔ should not detect with 1 chow, 2 pungs, 0 kongs (invalid mixed straight partially in hand)
+        ✔ should not detect with 1 chow, 2 pungs, 1 kongs (invalid mixed straight partially in hand)
+        ✔ should not detect with 1 chow, 3 pungs, 0 kongs (invalid mixed straight partially in hand)
+        ✔ should not detect with 2 chows, 0 pungs, 0 kongs (invalid mixed straight partially in hand)
+        ✔ should not detect with 2 chows, 0 pungs, 1 kongs (invalid mixed straight partially in hand)
+        ✔ should not detect with 2 chows, 0 pungs, 2 kongs (invalid mixed straight partially in hand)
+        ✔ should not detect with 2 chows, 1 pungs, 0 kongs (invalid mixed straight partially in hand)
+        ✔ should not detect with 2 chows, 1 pungs, 1 kongs (invalid mixed straight partially in hand)
+        ✔ should not detect with 2 chows, 2 pungs, 0 kongs (invalid mixed straight partially in hand)
+        ✔ should not detect with 3 chows, 0 pungs, 0 kongs (invalid mixed straight in revealed sets)
+        ✔ should not detect with 3 chows, 0 pungs, 1 kongs (invalid mixed straight in revealed sets)
+        ✔ should not detect with 3 chows, 1 pungs, 0 kongs (invalid mixed straight in revealed sets)
+        ✔ should not detect with 4 chows, 0 pungs, 0 kongs (invalid mixed straight in revealed sets)
+
+  LastTileDetector
+    ✔ should return correct name, description, and score
+    Basic functionality
+      ✔ should detect when isLastTile is true and isDrawn is not true
+      ✔ should not detect when isLastTile is true but isDrawn is also true
+      ✔ should not detect when isLastTile is false
+      ✔ should not detect when gameState is undefined
+    Valid combinations for Last Tile (isLastTile = true, isDrawn = false)
+      0 Chows combinations
+        ✔ should detect with 0 chows, 0 pungs, 0 kongs (seven pairs)
+        ✔ should detect with 0 chows, 1 pungs, 0 kongs
+        ✔ should detect with 0 chows, 2 pungs, 0 kongs
+        ✔ should detect with 0 chows, 3 pungs, 0 kongs
+        ✔ should detect with 0 chows, 4 pungs, 0 kongs
+        ✔ should detect with 0 chows, 0 pungs, 1 kongs
+        ✔ should detect with 0 chows, 0 pungs, 2 kongs
+        ✔ should detect with 0 chows, 0 pungs, 3 kongs
+        ✔ should detect with 0 chows, 0 pungs, 4 kongs
+        ✔ should detect with 0 chows, 1 pung, 1 kong
+        ✔ should detect with 0 chows, 2 pungs, 1 kong
+        ✔ should detect with 0 chows, 3 pungs, 1 kong
+        ✔ should detect with 0 chows, 1 pung, 2 kongs
+        ✔ should detect with 0 chows, 2 pungs, 2 kongs
+        ✔ should detect with 0 chows, 1 pung, 3 kongs
+      1 Chow combinations
+        ✔ should detect with 1 chow, 0 pungs, 0 kongs
+        ✔ should detect with 1 chow, 1 pungs, 0 kongs
+        ✔ should detect with 1 chow, 2 pungs, 0 kongs
+        ✔ should detect with 1 chow, 3 pungs, 0 kongs
+        ✔ should detect with 1 chow, 0 pungs, 1 kongs
+        ✔ should detect with 1 chow, 0 pungs, 2 kongs
+        ✔ should detect with 1 chow, 0 pungs, 3 kongs
+        ✔ should detect with 1 chow, 1 pung, 1 kong
+        ✔ should detect with 1 chow, 2 pungs, 1 kong
+        ✔ should detect with 1 chow, 1 pung, 2 kongs
+      2 Chows combinations
+        ✔ should detect with 2 chows, 0 pungs, 0 kongs
+        ✔ should detect with 2 chows, 1 pung, 0 kongs
+        ✔ should detect with 2 chows, 2 pungs, 0 kongs
+        ✔ should detect with 2 chows, 0 pungs, 1 kong
+        ✔ should detect with 2 chows, 1 pung, 1 kong
+        ✔ should detect with 2 chows, 0 pungs, 2 kongs
+      3 Chows combinations
+        ✔ should detect with 3 chows, 0 pungs, 0 kongs
+        ✔ should detect with 3 chows, 1 pung, 0 kongs
+        ✔ should detect with 3 chows, 0 pungs, 1 kong
+      4 Chows combinations
+        ✔ should detect with 4 chows, 0 pungs, 0 kongs
+    Invalid combinations for Last Tile (isLastTile = false or isDrawn = true)
+      Various combinations (isLastTile = false)
+        ✔ should not detect with seven pairs
+        ✔ should not detect with 4 pungs
+        ✔ should not detect with 4 chows
+        ✔ should not detect with 4 kongs
+        ✔ should not detect with mixed combinations (1 chow, 1 pung, 2 kongs)
+        ✔ should not detect with 0 chows and complementary sets
+        ✔ should not detect with 1 chows and complementary sets
+        ✔ should not detect with 2 chows and complementary sets
+        ✔ should not detect with 3 chows and complementary sets
+      Various combinations (isDrawn = true)
+        ✔ should not detect with seven pairs
+        ✔ should not detect with 4 pungs
+        ✔ should not detect with 4 chows
+        ✔ should not detect with 4 kongs
+        ✔ should not detect with mixed combinations (2 chows, 1 pung, 1 kong)
+        ✔ should not detect with mixed combinations (3 chows, 1 pung)
+        ✔ should not detect with 1 kongs and complementary sets
+        ✔ should not detect with 2 kongs and complementary sets
+        ✔ should not detect with 3 kongs and complementary sets
+
+  KongFlowerDetector
+    ✔ should return correct name, description, and score
+    Basic functionality
+      ✔ should detect when isAfterKong is true
+      ✔ should not detect when isAfterKong is false
+      ✔ should not detect when gameState is undefined
+    Valid combinations for Kong Flower (isAfterKong = true)
+      0 Chows combinations
+        ✔ should detect with 0 chows, 0 pungs, 0 kongs (seven pairs)
+        ✔ should detect with 0 chows, 1 pungs, 0 kongs
+        ✔ should detect with 0 chows, 2 pungs, 0 kongs
+        ✔ should detect with 0 chows, 3 pungs, 0 kongs
+        ✔ should detect with 0 chows, 4 pungs, 0 kongs
+        ✔ should detect with 0 chows, 0 pungs, 1 kongs
+        ✔ should detect with 0 chows, 0 pungs, 2 kongs
+        ✔ should detect with 0 chows, 0 pungs, 3 kongs
+        ✔ should detect with 0 chows, 0 pungs, 4 kongs
+        ✔ should detect with 0 chows, 1 pung, 1 kong
+        ✔ should detect with 0 chows, 2 pungs, 1 kong
+        ✔ should detect with 0 chows, 3 pungs, 1 kong
+        ✔ should detect with 0 chows, 1 pung, 2 kongs
+        ✔ should detect with 0 chows, 2 pungs, 2 kongs
+        ✔ should detect with 0 chows, 1 pung, 3 kongs
+      1 Chow combinations
+        ✔ should detect with 1 chow, 0 pungs, 0 kongs
+        ✔ should detect with 1 chow, 1 pungs, 0 kongs
+        ✔ should detect with 1 chow, 2 pungs, 0 kongs
+        ✔ should detect with 1 chow, 3 pungs, 0 kongs
+        ✔ should detect with 1 chow, 0 pungs, 1 kongs
+        ✔ should detect with 1 chow, 0 pungs, 2 kongs
+        ✔ should detect with 1 chow, 0 pungs, 3 kongs
+        ✔ should detect with 1 chow, 1 pung, 1 kong
+        ✔ should detect with 1 chow, 2 pungs, 1 kong
+        ✔ should detect with 1 chow, 1 pung, 2 kongs
+      2 Chows combinations
+        ✔ should detect with 2 chows, 0 pungs, 0 kongs
+        ✔ should detect with 2 chows, 1 pung, 0 kongs
+        ✔ should detect with 2 chows, 2 pungs, 0 kongs
+        ✔ should detect with 2 chows, 0 pungs, 1 kong
+        ✔ should detect with 2 chows, 1 pung, 1 kong
+        ✔ should detect with 2 chows, 0 pungs, 2 kongs
+      3 Chows combinations
+        ✔ should detect with 3 chows, 0 pungs, 0 kongs
+        ✔ should detect with 3 chows, 1 pung, 0 kongs
+        ✔ should detect with 3 chows, 0 pungs, 1 kong
+      4 Chows combinations
+        ✔ should detect with 4 chows, 0 pungs, 0 kongs
+    Invalid combinations for Kong Flower (isAfterKong = false)
+      Various combinations
+        ✔ should not detect with seven pairs
+        ✔ should not detect with 4 pungs
+        ✔ should not detect with 4 chows
+        ✔ should not detect with 4 kongs
+        ✔ should not detect with mixed combinations (1 chow, 1 pung, 2 kongs)
+        ✔ should not detect with mixed combinations (2 chows, 1 pung, 1 kong)
+        ✔ should not detect with mixed combinations (3 chows, 1 pung)
+        ✔ should not detect with 0 chows and complementary sets
+        ✔ should not detect with 1 chows and complementary sets
+        ✔ should not detect with 2 chows and complementary sets
+        ✔ should not detect with 3 chows and complementary sets
+        ✔ should not detect with 1 kongs and complementary sets
+        ✔ should not detect with 2 kongs and complementary sets
+        ✔ should not detect with 3 kongs and complementary sets
+
+  KnittedStraightDetector
+    ✔ should return correct name, description, and score
+    Basic Knitted Straight patterns
+      ✔ should detect Pattern 1: WAN(1,4,7) + TIAO(2,5,8) + TONG(3,6,9)
+      ✔ should detect Pattern 2: WAN(2,5,8) + TIAO(3,6,9) + TONG(1,4,7)
+      ✔ should detect Pattern 3: WAN(3,6,9) + TIAO(1,4,7) + TONG(2,5,8)
+      ✔ should detect Pattern 1 with pair in different position
+      ✔ should detect Pattern 2 with shuffled tiles
+      ✔ should detect Pattern 3 with duplicate tiles
+      ✔ should not detect non-knitted straight pattern
+      ✔ should not detect with revealed sets
+    Different pairs with knitted straight
+      ✔ should detect with a numbered pair (WAN)
+      ✔ should detect with a numbered pair (TIAO)
+      ✔ should detect with a numbered pair (TONG)
+      ✔ should detect with a wind pair
+      ✔ should detect with a dragon pair
+    Additional pair variations
+      ✔ should detect with different numbered pairs in same suit (WAN)
+      ✔ should detect with different wind pairs
+      ✔ should detect with different dragon pairs
+      ✔ should detect with pair from knitted straight (WAN 1)
+      ✔ should detect with pair from knitted straight (TIAO 5)
+      ✔ should detect with pair from knitted straight (TONG 9)
+    Missing tiles tests
+      ✔ should not detect with one missing tile
+      ✔ should not detect with multiple missing tiles
+    Additional mixed pattern tests
+      ✔ should detect with extra pung (WAN)
+      ✔ should detect with extra pung (TIAO)
+      ✔ should detect with extra pung (TONG)
+      ✔ should detect with extra pung (wind)
+      ✔ should detect with extra pung (dragon)
+      ✔ should detect with extra chow (WAN 1-2-3)
+      ✔ should detect with extra chow (TIAO 4-5-6)
+      ✔ should detect with extra chow (TONG 7-8-9)
+    Additional invalid patterns (should not detect)
+      ✔ should not detect with partial knitted straight and unrelated tiles
+      ✔ should not detect with wrong pattern but correct count
+      ✔ should not detect with wrong suit arrangement
+      ✔ should not detect with wrong number sequence
+      ✔ should not detect with duplicate suits
+      ✔ should not detect with missing suit
+      ✔ should not detect with multiple pairs
+      ✔ should not detect with too many tiles
+      ✔ should not detect with multiple missing tiles in different suits
+      ✔ should not detect with missing parts replaced by chow
+      ✔ should not detect with insufficient tiles
+      ✔ should not detect with 1 revealed added kong
+      ✔ should not detect with 1 revealed concealed kong
+      ✔ should not detect with mixed kong types
+      ✔ should not detect with 4 revealed sets
+    Special cases and edge conditions
+      ✔ should not detect with empty hand tiles
+      ✔ should detect with only knitted straight tiles and no pair
+      ✔ should detect with duplicate knitted straight tiles
+      ✔ should detect knitted straight with tiles in special order
+      ✔ should detect with extra concealed kong in hand tiles
+    Additional win scenarios
+      ✔ should detect with concealed kong (numbered tile) in hand
+      ✔ should detect with chow and pair
+      ✔ should detect with pung and pair
+      ✔ should detect with pair in the middle
+      ✔ should detect with alternating suit order
+    Additional invalid scenarios
+      ✔ should not detect with partial knitted straight and partial other pattern
+      ✔ should not detect with wrong values in pattern 1
+      ✔ should not detect with wrong values in pattern 2
+      ✔ should not detect with wrong values in pattern 3
+      ✔ should not detect with mixed incomplete patterns
+      ✔ should not detect with completely wrong suits
+      ✔ should not detect with partially wrong suits
+      ✔ should not detect with single tiles of correct pattern
+      ✔ should not detect with completely random tiles
+      ✔ should not detect with correct suits but all wrong values
+      ✔ should not detect with mix of numbered and honor tiles instead of knitted straight
+      ✔ should not detect invalid pattern with a revealed kong
+      ✔ should not detect with replacement tiles
+      ✔ should not detect with seven pairs style
+      ✔ should not detect with pure suit
+      ✔ should not detect with too many honor tiles
+
+  HalfFlushDetector
+    有效半混场景
+      ✔ 应检测出基本半混牌型 - 万子+字牌
+      ✔ 应检测出基本半混牌型 - 条子+字牌
+      ✔ 应检测出基本半混牌型 - 筒子+字牌
+      ✔ 应检测出半混牌型 - 带1副吃
+      ✔ 应检测出半混牌型 - 带2副吃
+      ✔ 应检测出半混牌型 - 带3副吃
+      ✔ 应检测出半混牌型 - 带4副吃
+      ✔ 应检测出半混牌型 - 带1副碰
+      ✔ 应检测出半混牌型 - 带2副碰
+      ✔ 应检测出半混牌型 - 带3副碰
+      ✔ 应检测出半混牌型 - 带4副碰
+      ✔ 应检测出半混牌型 - 带1副杠
+      ✔ 应检测出半混牌型 - 带2副杠
+      ✔ 应检测出半混牌型 - 带3副杠
+      ✔ 应检测出半混牌型 - 带4副杠
+      ✔ 应检测出半混牌型 - 1副吃1副碰
+      ✔ 应检测出半混牌型 - 1副吃1副杠
+      ✔ 应检测出半混牌型 - 1副碰1副杠
+      ✔ 应检测出半混牌型 - 2副吃1副碰
+      ✔ 应检测出半混牌型 - 2副吃1副杠
+      ✔ 应检测出半混牌型 - 2副碰1副杠
+      ✔ 应检测出半混牌型 - 3副吃1副碰
+      ✔ 应检测出半混牌型 - 3副碰1副吃
+      ✔ 应检测出半混牌型 - 2副吃2副碰
+      ✔ 应检测出半混牌型 - 2副碰2副杠
+      ✔ 应检测出半混牌型 - 2副吃2副杠
+      ✔ 应检测出半混牌型 - 带字牌刻子
+      ✔ 应检测出半混牌型 - 带字牌杠
+      ✔ 应检测出半混牌型 - 带多种字牌
+      ✔ 应检测出半混牌型 - 万子七对
+      ✔ 应检测出半混牌型 - 条子混合牌型
+      ✔ 应检测出半混牌型 - 筒子龙七对
+      ✔ 应检测出半混牌型 - 1-9筒
+      ✔ 应检测出半混牌型 - 带风牌碰和箭牌杠
+      ✔ 应检测出半混牌型 - 字牌多且数牌少
+    无效半混场景
+      ✔ 不应检测出清一色牌型（没有字牌）
+      ✔ 不应检测出多种花色数牌的情况
+      ✔ 不应检测出三种花色数牌的情况
+      ✔ 不应检测出万子和条子混合的情况
+      ✔ 不应检测出万子和筒子混合的情况
+      ✔ 不应检测出条子和筒子混合的情况
+      ✔ 不应检测出只有风牌的情况
+      ✔ 不应检测出只有箭牌的情况
+      ✔ 不应检测出风牌和箭牌混合的情况
+      ✔ 不应检测出带吃的多花色数牌的情况
+      ✔ 不应检测出带碰的多花色数牌的情况
+      ✔ 不应检测出带杠的多花色数牌的情况
+      ✔ 不应检测出多种花色明牌的情况
+      ✔ 不应检测出三种花色明牌的情况
+      ✔ 不应检测出清一色明牌的情况
+      ✔ 不应检测出三种花色组合的情况
+      ✔ 不应检测出两种花色搭配无字牌的情况
+      ✔ 不应检测出四副吃多种花色的情况
+      ✔ 不应检测出四副碰多种花色的情况
+      ✔ 不应检测出四副杠多种花色的情况
+      ✔ 不应检测出混合型明暗牌多花色的情况
+      ✔ 不应检测出万筒+字牌，明牌为条的情况
+      ✔ 不应检测出字一色的情况
+      ✔ 不应检测出混合风箭牌七对的情况
+      ✔ 不应检测出混合碰杠多种花色的情况
+      ✔ 不应检测出七对子多花色的情况
+      ✔ 不应检测出多种花色暗杠的情况
+      ✔ 不应检测出多种花色不同点数的刻子的情况
+      ✔ 不应检测出三色同顺的情况
+      ✔ 不应检测出三色同刻的情况
+      ✔ 不应检测出混合风牌和多种花色数牌的情况
+      ✔ 不应检测出混合箭牌和多种花色数牌的情况
+      ✔ 不应检测出混合风箭牌和多种花色数牌的情况
+      ✔ 不应检测出极端混合多花色牌型的情况
+      ✔ 不应检测出十三幺牌型的情况
+
+  FullyIsolatedDetector
+    有效全不靠场景
+      ✔ 应检测出全不靠牌型 - 只有箭牌
+      ✔ 应检测出全不靠牌型 - 字牌最少数量
+      ✔ 应检测出全不靠牌型 - 间隔为3的组合
+      ✔ 应检测出全不靠牌型 - 间隔为4的组合
+      ✔ 应检测出全不靠牌型 - 只使用偶数牌
+      ✔ 应检测出全不靠牌型 - 大数牌组合
+      ✔ 应检测出全不靠牌型 - 小数牌组合
+      ✔ 应检测出全不靠牌型 - 混合各种点数
+      ✔ 应检测出全不靠牌型 - 混合万子组合
+      ✔ 应检测出全不靠牌型 - 混合条子组合
+      ✔ 应检测出全不靠牌型 - 混合筒子组合
+      ✔ 应检测出全不靠牌型 - 全风牌字牌
+      ✔ 应检测出全不靠牌型 - 混合字牌最多
+      ✔ 应检测出全不靠牌型 - 混合数牌最多
+      ✔ 应检测出全不靠牌型 - 特殊间隔组合
+    无效全不靠场景
+      ✔ 不应检测出牌数不足13张的情况
+      ✔ 不应检测出含有重复牌的情况
+      ✔ 不应检测出某一花色超过3张的情况
+      ✔ 不应检测出没有字牌的情况
+      ✔ 不应检测出万子相邻的情况
+      ✔ 不应检测出条子相邻的情况
+      ✔ 不应检测出筒子相邻的情况
+      ✔ 不应检测出含有明牌的情况
+      ✔ 不应检测出有刻子的情况
+      ✔ 不应检测出有对子的情况
+      ✔ 不应检测出包含顺子组合的情况
+      ✔ 不应检测出牌数超过13张的情况
+      ✔ 不应检测出字牌数为0的情况
+      ✔ 不应检测出七对子牌型
+      ✔ 不应检测出清一色牌型
+      ✔ 不应检测出标准胡牌牌型
+      ✔ 不应检测出每种花色只有1张的情况
+      ✔ 不应检测出部分牌值连续的情况
+      ✔ 不应检测出字牌超过限制的情况
+      ✔ 不应检测出14张牌的情况
+
+  FourOfAKindDetector
+    有效四归一场景
+      ✔ 应检测出手牌中有4组四归一 - 万子
+      ✔ 应检测出手牌中有4组四归一 - 条子
+      ✔ 应检测出手牌中有4组四归一 - 筒子
+      ✔ 应检测出手牌中有4组四归一 - 混合花色
+      ✔ 应检测出手牌中有4组四归一 - 包含箭牌
+      ✔ 应检测出手牌和杠中有4组四归一
+      ✔ 应检测出手牌和杠中有5组四归一
+      ✔ 应检测出手牌中有3组四归一和1个杠
+      ✔ 应检测出手牌中有2组四归一和2个杠
+      ✔ 应检测出手牌中有1组四归一和3个杠
+      ✔ 应检测出手牌中有0组四归一和4个杠
+      ✔ 应检测出手牌中有4组四归一 - 包含额外的刻子
+      ✔ 应检测出手牌中有4组四归一 - 包含额外的顺子
+      ✔ 应检测出手牌有2组四归一，明牌有2组四归一和1个刻子
+      ✔ 应检测出手牌有2组四归一，明牌有2组四归一和1个顺子
+      ✔ 应检测出手牌有2组四归一，明牌有2个杠，1个刻子和1个顺子
+      ✔ 应检测出超过4组四归一
+      ✔ 应检测出四归一 - 全万子不同点数
+      ✔ 应检测出四归一 - 全筒子不同点数
+      ✔ 应检测出四归一 - 全条子不同点数
+      ✔ 应检测出四归一 - 全风牌
+      ✔ 应检测出四归一 - 全箭牌
+      ✔ 应检测出四归一 - 字牌和数牌混合
+      ✔ 应检测出四归一 - 2个暗杠和2个明杠
+      ✔ 应检测出四归一 - 4个明杠
+      ✔ 应检测出四归一 - 恰好4组
+      ✔ 应检测出四归一 - 超过4组(5组)
+      ✔ 应检测出四归一 - 手牌2组明牌2组复杂组合
+      ✔ 应检测出四归一 - 手牌1组明牌3组复杂组合
+      ✔ 应检测出四归一 - 全部1点
+      ✔ 应检测出四归一 - 全部9点
+      ✔ 应检测出四归一 - 手牌中连续数字四归一
+      ✔ 应检测出四归一 - 手牌中跳跃数字四归一
+      ✔ 应检测出四归一 - 混合杠顺子刻子但符合四归一
+    无效四归一场景
+      ✔ 不应检测出只有3组四归一
+      ✔ 不应检测出只有2组四归一
+      ✔ 不应检测出只有1组四归一
+      ✔ 不应检测出没有四归一
+      ✔ 不应检测出3组四归一和1组刻子
+      ✔ 不应检测出2组四归一和2组刻子
+      ✔ 不应检测出1组四归一和3组刻子
+      ✔ 不应检测出手牌有2组四归一和1个杠
+      ✔ 不应检测出手牌有1组四归一和2个杠
+      ✔ 不应检测出手牌有0组四归一和3个杠
+      ✔ 不应检测出手牌有2组四归一，明牌有1个杠，1个刻子和1个顺子
+      ✔ 不应检测出手牌有1组四归一，明牌有1个杠，2个刻子
+      ✔ 不应检测出手牌全是刻子
+      ✔ 不应检测出手牌全是顺子
+      ✔ 不应检测出手牌是七对
+      ✔ 不应检测出手牌是普通和牌
+      ✔ 不应检测出手牌有3组四归一，明牌有1个刻子
+      ✔ 不应检测出手牌有3组四归一，明牌有1个顺子
+      ✔ 不应检测出全部花色但只有3组四归一
+      ✔ 不应检测出混合刻子和四归一但不足4组
+      ✔ 不应检测出1组四归一，1个杠，2个刻子和1个顺子
+      ✔ 不应检测出2组四归一，2个刻子
+      ✔ 不应检测出只有3组四归一但一组三张
+      ✔ 不应检测出有3组四归一但还有单张
+      ✔ 不应检测出3组风牌四归一
+      ✔ 不应检测出3组箭牌四归一
+      ✔ 不应检测出混合多种牌型但四归一不足
+      ✔ 不应检测出普通麻将和牌型
+      ✔ 不应检测出清一色顺子型
+      ✔ 不应检测出混一色顺子刻子组合
+      ✔ 不应检测出13幺九牌型
+      ✔ 不应检测出全双刻子
+      ✔ 不应检测出不同种类的牌恰好都有4张
+      ✔ 不应检测出有3组四归一但其余牌不成套
+      ✔ 不应检测出手牌有2组四归一，明牌有1个杠和各种碰
+      ✔ 不应检测出手牌有1组四归一，明牌有0个杠和4个碰
+      ✔ 不应检测出手牌含有3组三归一和1个单张
+      ✔ 不应检测出含有3组三张加1组对子的组合
+      ✔ 不应检测出手牌有1组四归一，明牌有2组非四归一组合
+      ✔ 不应检测出手牌有0组四归一，明牌有复杂组合但无四归一
+
+  FourKongsDetector
+    Valid Four Kongs scenarios
+      ✔ should detect four revealed kongs with all WAN tiles
+      ✔ should detect four revealed kongs with all TIAO tiles
+      ✔ should detect four revealed kongs with all TONG tiles
+      ✔ should detect four revealed kongs with mixed suits
+      ✔ should detect four revealed kongs with all wind tiles
+      ✔ should detect four revealed kongs with all dragon tiles
+      ✔ should detect four revealed kongs with mixed wind and dragon tiles
+      ✔ should detect four revealed kongs with mixed number and honor tiles
+      ✔ should detect four revealed kongs with same values across different suits
+      ✔ should detect four revealed kongs with consecutive values
+      ✔ should detect three revealed kongs and one concealed kong
+      ✔ should detect two revealed kongs and two concealed kongs
+      ✔ should detect one revealed kong and three concealed kongs
+      ✔ should not detect four concealed kongs as four kongs
+      ✔ should detect four revealed kongs with minimum values
+      ✔ should detect four revealed kongs with maximum values
+      ✔ should detect four revealed kongs with a mix of pungs and kongs
+      ✔ should not detect three revealed kongs and one pung as four kongs
+      ✔ should not detect three revealed kongs and one chow as four kongs
+      ✔ should not detect two revealed kongs and two pungs as four kongs
+      ✔ should not detect two kongs, one pung and one chow as four kongs
+      ✔ should not detect two kongs and two chows as four kongs
+      ✔ should not detect one kong and three pungs as four kongs
+      ✔ should not detect one kong, two pungs and one chow as four kongs
+      ✔ should not detect one kong, one pung and two chows as four kongs
+      ✔ should not detect one kong and three chows as four kongs
+      ✔ should not detect four pungs as four kongs
+      ✔ should not detect three pungs and one chow as four kongs
+      ✔ should not detect two pungs and two chows as four kongs
+      ✔ should not detect one pung and three chows as four kongs
+      ✔ should not detect four chows as four kongs
+      ✔ should detect more than four kongs as valid
+      ✔ should detect four different types of kongs
+      ✔ should detect four revealed kongs with empty hand
+      ✔ should detect four kongs of same type like big three dragons
+    Invalid Four Kongs scenarios
+      ✔ should not detect three kongs as four kongs
+      ✔ should not detect two kongs as four kongs
+      ✔ should not detect one kong as four kongs
+      ✔ should not detect with no kongs
+      ✔ should not detect three kongs and one concealed pung
+      ✔ should not detect three kongs and one concealed kong in hand
+      ✔ should not detect three kongs and one revealed pung
+      ✔ should not detect two kongs and two revealed pungs
+      ✔ should not detect one kong and three revealed pungs
+      ✔ should not detect four revealed pungs
+      ✔ should not detect three kongs and one chow
+      ✔ should not detect two kongs and two chows
+      ✔ should not detect one kong and three chows
+      ✔ should not detect four chows
+      ✔ should not detect two kongs, one pung and one chow
+      ✔ should not detect one kong, two pungs and one chow
+      ✔ should not detect one kong, one pung and two chows
+      ✔ should not detect three pungs and one chow
+      ✔ should not detect two pungs and two chows
+      ✔ should not detect one pung and three chows
+      ✔ should not detect with empty tiles
+      ✔ should handle more than four sets
+      ✔ should not detect with five kongs
+      ✔ should not detect with kong pattern in hand but not revealed
+      ✔ should not detect with mixed patterns but less than four kongs
+      ✔ should not detect three kongs of same suit but different values
+      ✔ should not detect three kongs of same value but different suits
+      ✔ should not detect big three dragons as four kongs when they are pungs
+      ✔ should not detect big four winds as four kongs when they are pungs
+      ✔ should not detect three kongs and one concealed pung that looks like kong
+      ✔ should not detect with only hand tiles and no revealed sets
+      ✔ should not detect one kong and seven pairs
+      ✔ should not detect three kongs and thirteen orphans
+      ✔ should not detect three kongs and one chow even if it looks valid
+      ✔ should not detect with four sets but not all kongs
+
+  FourFlowersDetector
+    ✔ should return correct name, description, and score
+    Valid Four Flowers Patterns
+      ✔ should detect with four same flowers and a pair (via extraOptions)
+      ✔ should detect with four same flowers and a pair (via Player)
+      ✔ should detect with four same flowers (value 1), two pairs and a pung
+      ✔ should detect with four same flowers (value 2), a pair and a chow
+      ✔ should detect with four same flowers (value 3), a pair and a revealed pung
+      ✔ should detect with four same flowers (value 4), a pair and a revealed chow
+      ✔ should detect with four same flowers (value 5), a pair and a revealed kong
+      ✔ should detect with four same flowers (value 6), a pair and two revealed chows
+      ✔ should detect with four same flowers (value 7), a pair and two revealed pungs
+      ✔ should detect with four same flowers (value 8), a pair and two revealed kongs
+      ✔ should detect with four same flowers (value 1), a pair, a chow and a pung
+      ✔ should detect with four same flowers (value 2), a pair, a chow, a pung and a kong
+      ✔ should detect with four same flowers (value 3), a pair, a pung and a kong
+      ✔ should detect with four same flowers (value 4), a pair and three chows
+      ✔ should detect with four same flowers (value 5), a pair and three pungs
+      ✔ should detect with four same flowers (value 6), a pair and three kongs
+      ✔ should detect with four same flowers (value 7), a pair, two chows and a pung
+      ✔ should detect with four same flowers (value 8), a pair, two chows and a kong
+      ✔ should detect with four same flowers (value 1), a pair, two pungs and a kong
+      ✔ should detect with four same flowers (value 2), a pair, a chow, a pung and a kong
+      ✔ should detect with four same flowers (value 3), a pair and four chows
+      ✔ should detect with four same flowers (value 4), a pair and four pungs
+      ✔ should detect with four same flowers (value 5), a pair and four kongs
+      ✔ should detect with four same flowers (value 6), a pair, three chows and a pung
+      ✔ should detect with four same flowers (value 7), a pair, three chows and a kong
+      ✔ should detect with four same flowers (value 8), a pair, two chows and two pungs
+      ✔ should detect with four same flowers (value 1), a pair, two chows and two kongs
+      ✔ should detect with four same flowers (value 2), a pair, two pungs and two kongs
+      ✔ should detect with four same flowers (value 3), a pair, a chow, two pungs and a kong
+      ✔ should detect with four same flowers (value 4), a pair, a chow, a pung and two kongs
+      ✔ should detect with four same flowers (value 5), a pair, two chows, a pung and a kong
+      ✔ should detect with more than 8 flowers but 4 same flowers (value 6)
+      ✔ should detect with multiple sets of four same flowers (values 7 and 8)
+      ✔ should detect with empty hand but four same flowers (value 1)
+      ✔ should detect with game state and four same flowers (value 2)
+    Invalid Four Flowers Patterns
+      ✔ should not detect with no flowers
+      ✔ should not detect with only one flower
+      ✔ should not detect with only two flowers
+      ✔ should not detect with only three flowers
+      ✔ should not detect with four different flowers
+      ✔ should not detect with three same flowers and one different
+      ✔ should not detect with two pairs of different flowers
+      ✔ should not detect with null player and no flowers option
+      ✔ should not detect with five flowers but no four of same value
+      ✔ should not detect with six flowers but no four of same value
+      ✔ should not detect with seven flowers but no four of same value
+      ✔ should not detect with eight flowers but only pairs
+      ✔ should not detect with empty extraOptions
+      ✔ should not detect with empty flowers array in extraOptions
+      ✔ should not detect with null flowers array
+      ✔ should not detect with undefined player.flowerTiles
+      ✔ should not detect with exactly eight different flowers
+      ✔ should not detect with uneven distribution but no four of same value
+      ✔ should not detect with empty hand and empty flowers
+      ✔ should not detect with null hand and empty flowers
+      ✔ should not detect with nine flowers but no four of same value
+      ✔ should not detect with four different flower types
+      ✔ should not detect with eight flowers split into two different types
+      ✔ should not detect with exactly four flowers of different values
+      ✔ should not detect with four flowers of different suits
+      ✔ should not detect with five flowers but two pairs and one different
+      ✔ should not detect with four groups of different flower types
+      ✔ should detect with non-flower tiles if they have same value
+      ✔ should not detect with hand tiles but no player
+      ✔ should not detect with one of each flower value
+      ✔ should not detect with various tile sets but not enough flowers
+      ✔ should not detect with various revealed sets but not enough flowers
+      ✔ should not detect with four same tiles in hand, not as flowers
+      ✔ should not detect with four same tiles in revealed sets, not as flowers
+      ✔ should not detect with undefined flowers array
+
+  FourConcealedPungsDetector
+    Valid Four Concealed Pungs scenarios
+      ✔ should detect four concealed pungs with all WAN tiles
+      ✔ should detect four concealed pungs with all TIAO tiles
+      ✔ should detect four concealed pungs with all TONG tiles
+      ✔ should detect four concealed pungs with mixed suits
+      ✔ should detect four concealed pungs with wind tiles
+      ✔ should detect four concealed pungs with dragon tiles
+      ✔ should detect standard form of four pungs and one pair
+      ✔ should detect four pungs with extra tiles
+      ✔ should detect four pungs of different types
+      ✔ should detect four pungs of same type
+      ✔ should detect four pungs plus one more pung
+      ✔ should detect when there are five pungs
+      ✔ should detect four pungs with extra pairs
+      ✔ should detect exactly 14 tiles with four pungs and a pair
+      ✔ should detect more than 14 tiles with four pungs
+      ✔ should detect four pungs with overlapping values across suits
+      ✔ should detect mix of number and honor tile pungs
+      ✔ should detect pungs of same value across different suits
+      ✔ should detect four pungs of different values and one pair
+      ✔ should detect four pungs with both dragon and wind tiles
+      ✔ should detect four pungs with consecutive numbers
+      ✔ should detect four pungs with non-consecutive numbers
+      ✔ should detect with four pungs of completely different types
+      ✔ should detect four wind pungs (Big Four Winds)
+      ✔ should detect three dragon pungs and one more pung
+    Invalid Four Concealed Pungs scenarios
+      ✔ should not detect when there are revealed sets
+      ✔ should not detect with only three pungs
+      ✔ should not detect with revealed kong
+      ✔ should not detect with revealed chow
+      ✔ should not detect with multiple types of revealed sets
+      ✔ should not detect with three concealed pungs and one revealed pung
+      ✔ should not detect with seven pairs
+      ✔ should not detect with only sequences
+      ✔ should not detect with mix of pungs and sequences but less than 4 pungs
+      ✔ should not detect with only two pungs
+      ✔ should not detect with only one pung
+      ✔ should not detect with no pungs at all
+      ✔ should not detect with one chow and three pungs
+      ✔ should not detect with empty hand
+      ✔ should not detect with only four wind tiles
+      ✔ should not detect with only 13 tiles
+      ✔ should not detect with only pairs and singles
+      ✔ should not detect with one revealed kong and three concealed pungs
+      ✔ should not detect with two revealed sets and two concealed pungs
+      ✔ should not detect with three revealed sets and one concealed pung
+      ✔ should not detect with all revealed sets and no concealed pungs
+      ✔ should not detect with mix of revealed kongs, pungs and one concealed pung
+      ✔ should not detect with four revealed pungs
+      ✔ should not detect with mix of various revealed sets
+      ✔ should not detect with more than four pungs but some are revealed
+      ✔ should not detect with no pair in extra tiles
+      ✔ should detect with three pungs and one concealed kong
+      ✔ should detect with four pungs and one single tile
+      ✔ should not detect with mixed patterns and less than four pungs
+      ✔ should not detect with illegal pattern (too many tiles)
+      ✔ should not detect with three pungs and one sequence
+      ✔ should not detect with two pungs and two sequences
+      ✔ should not detect with one pung and three sequences
+      ✔ should not detect with four sequences
+      ✔ should not detect with all single tiles
+      ✔ should not detect with one pung and multiple pairs
+      ✔ should not detect with two pungs and multiple single tiles
+      ✔ should not detect with all pairs in hand and one revealed pung
+      ✔ should not detect with three incomplete pungs
+      ✔ should not detect with four pairs of different suits
+      ✔ should not detect with three pungs of mixed suits
+      ✔ should not detect with concealed kong but one revealed pung
+      ✔ should not detect with thirteen orphans special hand
+      ✔ should not detect with three pungs in hand and one revealed pung in different suit
+      ✔ should not detect with obvious mix of chows and pungs
+      ✔ should not detect with single pung of each different suit
+      ✔ should not detect with multiple incomplete pungs of similar values
+      ✔ should not detect with multiple different types of revealed sets
+      ✔ should not detect with all wind pungs but less than four
+      ✔ should not detect with all dragon pungs but less than four
+      ✔ should not detect with mixed wind and number tiles but less than four pungs
+      ✔ should not detect with four pungs but one is revealed
+      ✔ should not detect with three pungs and three pairs
+      ✔ should not detect with all pungs in hand but one revealed kong
+      ✔ should not detect with all pungs in hand but multiple revealed sets
+      ✔ should not detect with a total of four pungs but some are revealed
+      ✔ should not detect with pungs distributed among different players
+      ✔ should not detect with three concealed pungs and one concealed chow
+      ✔ should not detect with two concealed pungs and two concealed chows
+      ✔ should not detect with only two concealed pungs attempting to form four pungs
+      ✔ should not detect with four concealed pungs including invalid tiles
+      ✔ should detect with more than normal limit of tiles but with four concealed pungs
+      ✔ should detect with four concealed pungs in incomplete hand pattern
+      ✔ should detect with exactly four concealed pungs and one single tile
+      ✔ should detect with exactly four concealed pungs and no extra tiles
+      ✔ should detect with four concealed pungs and three extra single tiles
+      ✔ should detect with four concealed pungs and one chow
+      ✔ should detect with two concealed pungs in form of concealed kongs
+      ✔ should detect with all tiles in form of concealed kongs, more than four pungs
+      ✔ should detect with four concealed pungs of same value but different suits
+
+  EightFlowersDetector
+    ✔ should return correct name, description, and score
+    Valid Eight Flowers Patterns
+      ✔ should detect with eight flowers and a pair (via extraOptions)
+      ✔ should detect with eight flowers and a pair (via Player)
+      ✔ should detect with eight flowers, two pairs and a pung
+      ✔ should detect with eight flowers, a pair and a chow
+      ✔ should detect with eight flowers, a pair and a revealed pung
+      ✔ should detect with eight flowers, a pair and a revealed chow
+      ✔ should detect with eight flowers, a pair and a revealed kong
+      ✔ should detect with eight flowers, a pair and two revealed chows
+      ✔ should detect with eight flowers, a pair and two revealed pungs
+      ✔ should detect with eight flowers, a pair and two revealed kongs
+      ✔ should detect with eight flowers, a pair, a chow and a pung
+      ✔ should detect with eight flowers, a pair, a chow and a kong
+      ✔ should detect with eight flowers, a pair, a pung and a kong
+      ✔ should detect with eight flowers, a pair and three chows
+      ✔ should detect with eight flowers, a pair and three pungs
+      ✔ should detect with eight flowers, a pair and three kongs
+      ✔ should detect with eight flowers, a pair, two chows and a pung
+      ✔ should detect with eight flowers, a pair, two chows and a kong
+      ✔ should detect with eight flowers, a pair, a chow and two pungs
+      ✔ should detect with eight flowers, a pair, a chow, a pung and a kong
+      ✔ should detect with eight flowers, a pair, a chow and two kongs
+      ✔ should detect with eight flowers, a pair, two pungs and a kong
+      ✔ should detect with eight flowers, a pair and four chows
+      ✔ should detect with eight flowers, a pair and four pungs
+      ✔ should detect with eight flowers, a pair and four kongs
+      ✔ should detect with eight flowers, a pair, three chows and a pung
+      ✔ should detect with eight flowers, a pair, three chows and a kong
+      ✔ should detect with eight flowers, a pair, two chows and two pungs
+      ✔ should detect with eight flowers, a pair, two chows and two kongs
+      ✔ should detect with eight flowers, a pair, a chow and three pungs
+      ✔ should detect with eight flowers, a pair, a chow, a pung and two kongs
+      ✔ should detect with eight flowers, a pair, a chow and three kongs
+      ✔ should detect with eight flowers, a pair, three pungs and a kong
+      ✔ should detect with eight flowers, a pair, two pungs and two kongs
+      ✔ should detect with eight flowers, a pair, a pung and three kongs
+    Invalid Eight Flowers Patterns
+      ✔ should not detect with no flowers
+      ✔ should not detect with only one flower
+      ✔ should not detect with only seven flowers
+      ✔ should not detect with eight flowers but only four different types
+      ✔ should not detect with eight flowers but only seven different types
+      ✔ should not detect without player or extraOptions
+      ✔ should not detect with nine flowers but only six different types
+      ✔ should detect with more than eight flowers that include all eight different types
+      ✔ should not detect with extraOptions flowers that are not eight different types
+      ✔ should not detect if player has no flowerTiles property
+      ✔ should not detect with many flowers but less than eight different types
+      ✔ should not detect with empty flowerTiles array
+      ✔ should not detect with null flowerTiles
+      ✔ should not detect with extraOptions flowers as empty array
+      ✔ should not detect with extraOptions flowers as null
+      ✔ should detect with empty handTiles and revealedSets but eight different flowers
+      ✔ should not detect with special game state but not enough flowers
+      ✔ should not detect with only two flowers
+      ✔ should not detect with only three flowers
+      ✔ should not detect with only four flowers
+      ✔ should not detect with only five flowers
+      ✔ should not detect with only six flowers
+      ✔ should not detect with eight identical flowers
+      ✔ should not detect with sixteen flowers but only seven different types
+      ✔ should detect with different pair types and eight flowers
+      ✔ should detect with eight flowers and concealed kong instead of revealed kong
+      ✔ should not detect with extraOptions missing flowers field
+      ✔ should detect with invalid revealedSets but eight flowers
+      ✔ should detect with no pair but a chow and eight flowers
+      ✔ should detect with eight different flowers using mixed TileTypes
+      ✔ should not detect with flowers array containing null values
+      ✔ should not detect with flowers array containing non-Tile objects
+      ✔ should detect with eight flowers at the last tile
+      ✔ should detect with eight flowers after kong
+      ✔ should detect with eight flowers when robbing kong
+
+  DoubleConcealedKongsDetector
+    ✔ should return correct name, description, and score
+    Valid Double Concealed Kongs Patterns
+      ✔ should detect with two concealed kongs and a pair
+      ✔ should detect with two concealed kongs, one exposed kong, and a pair
+      ✔ should detect with two concealed kongs, one pung, and a pair
+      ✔ should detect with two concealed kongs, one chow, and a pair
+      ✔ should detect with three concealed kongs and a pair
+      ✔ should detect with four concealed kongs and a pair
+      ✔ should detect with two concealed kongs, two pungs, and a pair
+      ✔ should detect with two concealed kongs, two chows, and a pair
+      ✔ should detect with two concealed kongs, one pung, one chow, and a pair
+      ✔ should detect with two concealed kongs of different suits and a pair
+      ✔ should detect with two concealed kongs and a wind pair
+      ✔ should detect with two concealed wind kongs and a pair
+      ✔ should detect with two concealed kongs, one added kong, and a pair
+      ✔ should detect with two concealed kongs, mixed combinations, and a pair
+      ✔ should detect with two concealed kongs of same value but different suits and a pair
+      ✔ should detect with two concealed kongs with mixed suits and values and a pair
+      ✔ should detect with two concealed dragon kongs and a pair
+      ✔ should detect with one wind concealed kong, one dragon concealed kong, and a pair
+      ✔ should detect with two concealed kongs of mixed suits and a pair
+      ✔ should detect with two concealed kongs and a pair on the last tile
+      ✔ should detect with two concealed kongs and a pair with self-drawn win
+      ✔ should detect with two concealed kongs and a pair with robbing kong
+      ✔ should detect with two concealed kongs and a pair with win after kong
+      ✔ should detect with two consecutive value concealed kongs and a pair
+      ✔ should detect with two terminal value concealed kongs and a pair
+      ✔ should detect with two concealed kongs and a pair with special arrangement
+      ✔ should detect with two concealed kongs and three pairs of different suits
+      ✔ should detect with two concealed kongs and seven pairs hand
+      ✔ should detect with three concealed kongs of different suits and a pair
+      ✔ should detect with four concealed kongs of different suits and a pair
+      ✔ should detect with two concealed kongs, one exposed kong, one concealed pung, and a pair
+      ✔ should detect with two concealed kongs all terminal values and a pair
+      ✔ should detect with two concealed kongs, two pairs, and two single tiles
+      ✔ should detect with two concealed kongs and a mixed hand
+      ✔ should detect with two concealed kongs in sequence from 1 to 9 and a pair
+    Invalid Double Concealed Kongs Patterns
+      ✔ should not detect without any kongs, with one pair and four pungs
+      ✔ should not detect without any kongs, with one pair and four chows
+      ✔ should not detect without any kongs, with mixed combinations
+      ✔ should not detect with only one concealed kong, one pair, and three pungs
+      ✔ should not detect with only one concealed kong, one pair, and three chows
+      ✔ should not detect with only one concealed kong and mixed combinations
+      ✔ should not detect with two exposed kongs (not concealed), one pair, and one pung
+      ✔ should not detect with two exposed kongs (not concealed), one pair, and one chow
+      ✔ should not detect with one concealed kong, one exposed kong, one pair, and one pung
+      ✔ should not detect with one concealed kong, one exposed kong, one pair, and one chow
+      ✔ should not detect with one concealed kong, one added kong, one pair, and one pung
+      ✔ should not detect with one concealed kong, one added kong, one pair, and one chow
+      ✔ should not detect with two added kongs (not concealed), one pair, and one pung
+      ✔ should not detect with two added kongs (not concealed), one pair, and one chow
+      ✔ should not detect with one exposed kong, one added kong, one pair, and one pung
+      ✔ should not detect with one exposed kong, one added kong, one pair, and one chow
+      ✔ should not detect with one concealed kong, one pair, and other unformed sets
+      ✔ should not detect with empty hand and empty revealed sets
+      ✔ should not detect with only a pair and no kongs
+      ✔ should not detect with only some tiles and no kongs
+      ✔ should not detect with one each of concealed, exposed, and added kongs and a pair
+      ✔ should not detect with one concealed kong, three exposed kongs, and a pair
+      ✔ should not detect with one concealed kong, one pung, one chow, and a pair
+      ✔ should not detect with a pair and single tiles but no kongs
+      ✔ should not detect with four exposed kongs (not concealed) and a pair
+      ✔ should not detect with four added kongs (not concealed) and a pair
+      ✔ should not detect with one concealed kong, three added kongs, and a pair
+      ✔ should not detect with two exposed kongs, two added kongs, and a pair
+      ✔ should not detect with only single tiles and no sets
+      ✔ should not detect with only pungs and no kongs
+      ✔ should not detect with only chows and no kongs
+      ✔ should not detect with one concealed kong, four pungs, and a pair
+      ✔ should not detect with one concealed kong, one exposed kong, three pungs, and a pair
+      ✔ should not detect with one concealed kong, one added kong, three pungs, and a pair
+      ✔ should not detect with concealed pungs that are not kongs and a pair
+
+  ConcealedHandDetector
+    Valid Concealed Hand scenarios
+      ✔ should detect standard concealed hand with sequences and pair
+      ✔ should detect concealed all-pungs hand
+      ✔ should detect concealed mixed suits with one chow in hand only
+      ✔ should detect when drawn tile completes concealed wait
+      ✔ should detect with honor tiles in concealed hand
+      ✔ should detect seven pairs as concealed winning shape
+    Invalid Concealed Hand scenarios
+      ✔ should not detect with revealed pung
+      ✔ should not detect with revealed chow
+      ✔ should not detect with revealed kong
+      ✔ should not detect with only thirteen tiles
+      ✔ should not detect with fifteen tiles
+      ✔ should not detect broken hand pattern without valid melds
+      ✔ should not detect empty hand
+
+  BigThreeDragonsDetector
+    Valid Big Three Dragons scenarios
+      ✔ should detect with all dragon pungs in hand
+      ✔ should detect with all dragon pungs revealed
+      ✔ should detect with some dragon pungs in hand and some revealed
+      ✔ should detect with one dragon pung and two dragon kongs
+      ✔ should detect with all dragon kongs
+      ✔ should detect with dragon pungs in hand and chow revealed
+      ✔ should detect with big three dragons and additional kong
+      ✔ should detect with big three dragons and wind pung
+      ✔ should detect with big three dragons and multiple chows
+      ✔ should detect with mix of dragon pungs and kongs
+      ✔ should detect with one pung, two kongs and a pair
+      ✔ should detect with three dragon pungs and one pung, one chow
+      ✔ should detect with three dragon pungs and pure suited tiles
+      ✔ should detect with three dragon pungs and a waiting tile
+      ✔ should detect with zhong and fa in hand, bai in kong
+      ✔ should detect with zhong in hand, fa and bai in kongs
+      ✔ should detect with zhong and fa in revealed pungs, bai in hand
+      ✔ should detect with big three dragons and edge waiting
+      ✔ should detect with big three dragons and middle waiting
+      ✔ should detect with big three dragons and tiles of two suits
+      ✔ should detect with big three dragons and tiles of three suits
+      ✔ should detect with big three dragons in hand and four revealed sets
+      ✔ should detect with big three dragons and half flush
+      ✔ should detect with big three dragons and three identical chows
+      ✔ should detect with big three dragons and all pungs
+      ✔ should detect with big three dragons and all wind pungs
+      ✔ should detect with big three dragons and concealed hand
+      ✔ should detect with big three dragons and four identical chows
+      ✔ should detect with big three dragons and little three dragons
+      ✔ should detect with big three dragons and all big numbers
+      ✔ should detect with big three dragons and all middle numbers
+      ✔ should detect with big three dragons and all small numbers
+      ✔ should detect with big three dragons and three step chows
+      ✔ should detect with big three dragons and all terminal tiles
+      ✔ should detect with big three dragons and four kongs
+    Invalid Big Three Dragons scenarios
+      ✔ should not detect with only two dragon pungs
+      ✔ should not detect with only one dragon pung
+      ✔ should not detect with no dragon pungs
+      ✔ should not detect with dragon pairs instead of pungs
+      ✔ should not detect with zhong and fa pungs but no bai pung
+      ✔ should not detect with zhong and bai pungs but no fa pung
+      ✔ should not detect with fa and bai pungs but no zhong pung
+      ✔ should not detect with two dragon pungs and one dragon pair
+      ✔ should not detect with one dragon pung and two dragon pairs
+      ✔ should not detect with one dragon pung, one dragon pair and one single dragon
+      ✔ should not detect with two dragon pungs in hand and no third dragon in revealed sets
+      ✔ should not detect with two dragon pungs and one single dragon
+      ✔ should not detect with insufficient dragon tiles
+      ✔ should not detect with only one of each dragon
+      ✔ should not detect with two zhong, two fa, one bai
+      ✔ should not detect with two dragon kongs but no third dragon pung
+      ✔ should not detect with two dragon pungs and one wind pung
+      ✔ should not detect with no dragons in hand and only two types in revealed sets
+      ✔ should not detect with all three dragons as pairs
+      ✔ should not detect with no dragon tiles at all
+      ✔ should not detect with only one dragon pung and one dragon kong
+      ✔ should not detect with one dragon pung and two single dragons
+      ✔ should not detect with only one of each dragon type
+      ✔ should not detect with one dragon kong but no other dragons
+      ✔ should not detect with eight dragon tiles but not forming three pungs
+      ✔ should not detect with scattered dragon tiles between hand and revealed sets
+      ✔ should not detect with six dragon tiles (two of each type)
+      ✔ should not detect with two dragon kongs but missing the third type
+      ✔ should not detect with one dragon type scattered between hand and revealed sets
+      ✔ should not detect with dragon kongs split into different combinations
+      ✔ should not detect with only pairs of all three dragons
+      ✔ should not detect with one, two, and three tiles of each dragon type
+      ✔ should not detect with only one zhong but fa and bai pungs
+      ✔ should not detect with only one fa but zhong and bai pungs
+      ✔ should not detect with only one bai but zhong and fa pungs
+
+  BigFourWindsDetector
+    Valid Big Four Winds scenarios
+      ✔ should detect three wind pungs in hand plus fourth wind pair and extra pair
+      ✔ should detect four wind melds when one wind has meld and pair
+      ✔ should detect with three wind pungs revealed and north pair in hand
+      ✔ should detect with four wind kongs in revealed sets and pair in hand
+      ✔ should detect three hand wind melds fourth wind pair and extra number pair
+      ✔ should detect mixed pungs and kongs across four winds in hand
+      ✔ should detect one revealed wind kong and three wind melds in hand
+    Invalid Big Four Winds scenarios
+      ✔ should not detect with only two wind pungs
+      ✔ should not detect with three wind pungs but missing fourth wind
+      ✔ should not detect duplicate wind pung in revealed sets
+      ✔ should not detect with three revealed wind pungs and no fourth wind tile
+      ✔ should not detect four equal wind pungs without spare pair
+      ✔ should not detect three wind melds one wind pair but only number tiles left
+      ✔ should not detect two revealed wind pungs with two other wind pairs only
+      ✔ should not detect with only one wind pung
+      ✔ should not detect empty hand and no revealed winds
+
+  五门齐规则测试
+    吃碰杠组合测试
+      ✔ 应该能胡牌：0副吃，0副碰，0副杠 - 标准和牌
+      ✔ 应该不能胡牌：0副吃，0副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：1副吃，0副碰，0副杠
+      ✔ 应该不能胡牌：1副吃，0副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，1副碰，0副杠
+      ✔ 应该不能胡牌：0副吃，1副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，0副碰，1副杠
+      ✔ 应该不能胡牌：0副吃，0副碰，1副杠 - 不完整牌型
+      ✔ 应该能胡牌：1副吃，1副碰，0副杠
+      ✔ 应该不能胡牌：1副吃，1副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：1副吃，0副碰，1副杠
+      ✔ 应该不能胡牌：1副吃，0副碰，1副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，1副碰，1副杠
+      ✔ 应该不能胡牌：0副吃，1副碰，1副杠 - 不完整牌型
+      ✔ 应该能胡牌：1副吃，1副碰，1副杠
+      ✔ 应该不能胡牌：1副吃，1副碰，1副杠 - 不完整牌型
+      ✔ 应该能胡牌：2副吃，0副碰，0副杠
+      ✔ 应该不能胡牌：2副吃，0副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，2副碰，0副杠
+      ✔ 应该不能胡牌：0副吃，2副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，0副碰，2副杠
+      ✔ 应该不能胡牌：0副吃，0副碰，2副杠 - 不完整牌型
+      ✔ 应该能胡牌：2副吃，1副碰，0副杠
+      ✔ 应该不能胡牌：2副吃，1副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：2副吃，0副碰，1副杠
+      ✔ 应该不能胡牌：2副吃，0副碰，1副杠 - 不完整牌型
+      ✔ 应该能胡牌：1副吃，2副碰，0副杠
+      ✔ 应该不能胡牌：1副吃，2副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：1副吃，0副碰，2副杠
+      ✔ 应该不能胡牌：1副吃，0副碰，2副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，2副碰，1副杠
+      ✔ 应该不能胡牌：0副吃，2副碰，1副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，1副碰，2副杠
+      ✔ 应该不能胡牌：0副吃，1副碰，2副杠 - 不完整牌型
+      ✔ 应该能胡牌：3副吃，0副碰，0副杠
+      ✔ 应该不能胡牌：3副吃，0副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：2副吃，1副碰，1副杠
+      ✔ 应该不能胡牌：2副吃，1副碰，1副杠 - 不完整牌型
+      ✔ 应该能胡牌：1副吃，2副碰，1副杠
+      ✔ 应该不能胡牌：1副吃，2副碰，1副杠 - 不完整牌型
+      ✔ 应该能胡牌：1副吃，1副碰，2副杠
+      ✔ 应该不能胡牌：1副吃，1副碰，2副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，3副碰，1副杠
+      ✔ 应该不能胡牌：0副吃，3副碰，1副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，2副碰，2副杠
+      ✔ 应该不能胡牌：0副吃，2副碰，2副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，1副碰，3副杠
+      ✔ 应该不能胡牌：0副吃，1副碰，3副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，0副碰，4副杠
+      ✔ 应该不能胡牌：0副吃，0副碰，4副杠 - 不完整牌型
+    特殊牌型测试
+      ✔ 应该能识别七对子五门齐
+      ✔ 应该能识别清一色五门齐
+      ✔ 应该能识别混一色五门齐
+      ✔ 应该能识别字一色五门齐
+      ✔ 应该能识别全带幺五门齐
+      ✔ 应该能识别全带五五门齐
+    边界场景测试
+      ✔ 应该能识别只有一张牌的五门齐胡牌
+      ✔ 不应该识别重复牌型的五门齐胡牌
+      ✔ 应该能识别全风牌五门齐
+      ✔ 应该能识别全箭牌五门齐
+      ✔ 应该能识别全数字牌五门齐
+      ✔ 应该能识别全字牌五门齐
+
+  全幺九检测器
+    ✔ 应该返回正确的名称、描述和分数
+    ✔ 应该能识别4副刻子+1对子的全幺九组合
+    ✔ 应该能识别3副刻子+1副刻子吃+1对子的全幺九组合
+    ✔ 应该能识别3副刻子+1副杠+1对子的全幺九组合
+    ✔ 应该能识别2副刻子+2副刻子吃+1对子的全幺九组合
+    ✔ 应该能识别2副刻子+1副刻子吃+1副杠+1对子的全幺九组合
+    ✔ 应该能识别2副刻子+2副杠+1对子的全幺九组合
+    ✔ 应该能识别1副刻子+3副刻子吃+1对子的全幺九组合
+    ✔ 应该能识别1副刻子+2副刻子吃+1副杠+1对子的全幺九组合
+    ✔ 应该能识别1副刻子+1副刻子吃+2副杠+1对子的全幺九组合
+    ✔ 应该能识别1副刻子+3副杠+1对子的全幺九组合
+    ✔ 应该能识别4副杠+1对子的全幺九组合
+    ✔ 应该能识别混合花色的全幺九组合
+    ✔ 应该能识别纯字牌的全幺九组合
+    ✔ 应该能识别七对子的全幺九组合
+    ✔ 不应该识别含有非幺九牌的4副刻子+1对子组合
+    ✔ 不应该识别含有非幺九牌的3副刻子+1副刻子吃+1对子组合
+    ✔ 不应该识别含有非幺九牌的3副刻子+1副杠+1对子组合
+    ✔ 不应该识别含有非幺九牌的2副刻子+2副刻子吃+1对子组合
+    ✔ 不应该识别含有非幺九牌的2副刻子+1副刻子吃+1副杠+1对子组合
+    ✔ 不应该识别含有非幺九牌的2副刻子+2副杠+1对子组合
+    ✔ 不应该识别含有非幺九牌的1副刻子+3副刻子吃+1对子组合
+    ✔ 不应该识别含有非幺九牌的1副刻子+2副刻子吃+1副杠+1对子组合
+    ✔ 不应该识别含有非幺九牌的1副刻子+1副刻子吃+2副杠+1对子组合
+    ✔ 不应该识别含有非幺九牌的1副刻子+3副杠+1对子组合
+    ✔ 不应该识别含有非幺九牌的4副杠+1对子组合
+    ✔ 不应该识别含有非幺九牌的混合花色组合
+    ✔ 不应该识别含有顺子的组合
+    ✔ 不应该识别含有非幺九牌的七对子组合
+    ✔ 不应该识别空手牌
+    ✔ 不应该识别只有对子的非完整牌型
+    ✔ 不应该识别1-9连续数牌的组合
+    ✔ 不应该识别非幺九牌全刻子的组合
+    ✔ 应该能识别混合花色的全幺九组合(变体)
+    ✔ 不应该识别混合花色中含有非幺九牌的组合(变体)
+    ✔ 应该能识别所有花色的1和9的全幺九组合
+    ✔ 不应该识别所有花色中含有非1和9的组合
+    ✔ 应该能识别幺九牌结合字牌的组合
+    ✔ 不应该识别幺九牌结合字牌但包含非幺九数牌的组合
+    ✔ 应该能识别含有明杠的全幺九组合
+    ✔ 应该能识别含有暗杠的全幺九组合
+    ✔ 应该能识别含有补杠的全幺九组合
+    ✔ 应该能识别刻子和杠的组合方式的全幺九
+    ✔ 不应该识别刻子和杠的组合但包含非幺九牌
+    ✔ 应该能识别含有多种杠的全幺九组合
+    ✔ 不应该识别含有多种杠但包含非幺九牌的组合
+    ✔ 应该能识别全部为数字1的刻子组合
+    ✔ 应该能识别全部为数字9的刻子组合
+    ✔ 应该能识别全部为风牌的刻子组合
+    ✔ 应该能识别全部为数字1的七对子组合
+    ✔ 应该能识别全部为数字9的七对子组合
+    ✔ 应该能识别全部为字牌的七对子组合
+    ✔ 不应该识别包含顺子的手牌
+    ✔ 不应该识别包含非传统麻将牌的组合
+    ✔ 应该能识别刚好满足条件的全幺九组合
+    ✔ 不应该识别只差一张牌满足条件的组合
+    基本牌型测试
+      ✔ 应该能识别纯幺九牌型 - 七对子
+      ✔ 不应该识别非幺九牌型 - 七对子
+    带吃碰杠的牌型测试
+      ✔ 应该能识别带一个吃的幺九牌型
+      ✔ 不应该识别带非幺九吃的牌型
+      ✔ 应该能识别带一个碰的幺九牌型
+      ✔ 不应该识别带非幺九碰的牌型
+      ✔ 应该能识别带一个杠的幺九牌型
+      ✔ 不应该识别带非幺九杠的牌型
+    复杂牌型测试
+      ✔ 应该能识别带多个吃碰杠的幺九牌型
+      ✔ 不应该识别带非幺九牌的组合
+    更多复杂牌型测试
+      ✔ 应该能识别带两个吃的幺九牌型
+      ✔ 不应该识别带两个非幺九吃的牌型
+      ✔ 应该能识别带两个碰的幺九牌型
+      ✔ 不应该识别带两个非幺九碰的牌型
+      ✔ 应该能识别带两个杠的幺九牌型
+      ✔ 不应该识别带两个非幺九杠的牌型
+      ✔ 应该能识别带一个碰一个杠的幺九牌型
+      ✔ 不应该识别带一个非幺九碰一个非幺九杠的牌型
+    三个碰杠组合测试
+      ✔ 应该能识别带三个碰的幺九牌型
+      ✔ 不应该识别带三个非幺九碰的牌型
+      ✔ 应该能识别带三个杠的幺九牌型
+      ✔ 不应该识别带三个非幺九杠的牌型
+      ✔ 应该能识别带两个碰一个杠的幺九牌型
+      ✔ 不应该识别带两个非幺九碰一个非幺九杠的牌型
+    四个碰杠组合测试
+      ✔ 应该能识别带四个碰的幺九牌型
+      ✔ 不应该识别带四个非幺九碰的牌型
+      ✔ 应该能识别带四个杠的幺九牌型
+      ✔ 不应该识别带四个非幺九杠的牌型
+      ✔ 应该能识别带三个碰一个杠的幺九牌型
+      ✔ 不应该识别带三个非幺九碰一个非幺九杠的牌型
+
+  AllLowNumbersDetector
+    ✔ should return correct name, description, and score
+    ✔ should detect with 4 chows and 1 pair of low numbers
+    ✔ should detect with 3 chows, 1 pung and 1 pair of low numbers
+    ✔ should detect with 3 chows, 1 kong and 1 pair of low numbers
+    ✔ should detect with 2 chows, 2 pungs and 1 pair of low numbers
+    ✔ should detect with 2 chows, 1 pung, 1 kong and 1 pair of low numbers
+    ✔ should detect with 2 chows, 2 kongs and 1 pair of low numbers
+    ✔ should detect with 1 chow, 3 pungs and 1 pair of low numbers
+    ✔ should detect with 1 chow, 2 pungs, 1 kong and 1 pair of low numbers
+    ✔ should detect with 1 chow, 1 pung, 2 kongs and 1 pair of low numbers
+    ✔ should detect with 1 chow, 3 kongs and 1 pair of low numbers
+    ✔ should detect with 4 pungs and 1 pair of low numbers
+    ✔ should detect with 3 pungs, 1 kong and 1 pair of low numbers
+    ✔ should detect with 2 pungs, 2 kongs and 1 pair of low numbers
+    ✔ should detect with 1 pung, 3 kongs and 1 pair of low numbers
+    ✔ should detect with 4 kongs and 1 pair of low numbers
+    ✔ should detect with mixed suits of low numbers
+    ✔ should not detect with 4 chows and 1 pair of non-low numbers
+    ✔ should not detect with 3 chows, 1 pung and 1 pair of non-low numbers
+    ✔ should not detect with 3 chows, 1 kong and 1 pair of non-low numbers
+    ✔ should not detect with 2 chows, 2 pungs and 1 pair of non-low numbers
+    ✔ should not detect with 2 chows, 1 pung, 1 kong and 1 pair of non-low numbers
+    ✔ should not detect with 2 chows, 2 kongs and 1 pair of non-low numbers
+    ✔ should not detect with 1 chow, 3 pungs and 1 pair of non-low numbers
+    ✔ should not detect with 1 chow, 2 pungs, 1 kong and 1 pair of non-low numbers
+    ✔ should not detect with 1 chow, 1 pung, 2 kongs and 1 pair of non-low numbers
+    ✔ should not detect with 1 chow, 3 kongs and 1 pair of non-low numbers
+    ✔ should not detect with 4 pungs and 1 pair of non-low numbers
+    ✔ should not detect with 3 pungs, 1 kong and 1 pair of non-low numbers
+    ✔ should not detect with 2 pungs, 2 kongs and 1 pair of non-low numbers
+    ✔ should not detect with 1 pung, 3 kongs and 1 pair of non-low numbers
+    ✔ should not detect with 4 kongs and 1 pair of non-low numbers
+    ✔ should not detect with mixed suits containing non-low numbers
+    ✔ should not detect with mixed suits and mixed values
+    ✔ should detect all low numbers even with invalid winning pattern
+    ✔ should not detect without any tiles
+    ✔ should not detect with only pairs
+    ✔ should not detect with mix of honor tiles and low number tiles
+
+  AllHonorsDetector
+    ✔ should return correct name, description, and score
+    ✔ should detect with 4 pungs and 1 pair of honor tiles
+    ✔ should not detect with 4 pungs and 1 pair of non-honor tiles
+    ✔ should detect with 3 pungs, 1 kong and 1 pair of honor tiles
+    ✔ should detect with 2 pungs, 2 kongs and 1 pair of honor tiles
+    ✔ should detect with 1 pung, 3 kongs and 1 pair of honor tiles
+    ✔ should detect with 4 kongs and 1 pair of honor tiles
+    ✔ should detect with mixed honor tiles (winds and dragons)
+    ✔ should not detect with mixed honor and non-honor tiles
+    ✔ should not detect without any tiles
+    ✔ should not detect with only pairs
+    ✔ should not detect with 3 pungs, 1 kong and 1 pair with some non-honor tiles
+    ✔ should not detect with 2 pungs, 2 kongs and 1 pair with some non-honor tiles
+    ✔ should not detect with 1 pung, 3 kongs and 1 pair with some non-honor tiles
+    ✔ should not detect with 4 kongs and 1 pair with some non-honor tiles
+    ✔ should detect with mixed types of honor tiles pungs and kongs
+
+  AllHighNumbersDetector
+    ✔ should return correct name, description, and score
+    ✔ should detect with 4 chows and 1 pair of high numbers
+    ✔ should not detect with 4 chows and 1 pair of non-high numbers
+    ✔ should detect with 3 chows, 1 pung and 1 pair of high numbers
+    ✔ should detect with 2 chows, 2 pungs and 1 pair of high numbers
+    ✔ should detect with 1 chow, 3 pungs and 1 pair of high numbers
+    ✔ should detect with 4 pungs and 1 pair of high numbers
+    ✔ should detect with 3 chows, 1 kong and 1 pair of high numbers
+    ✔ should detect with 2 chows, 1 pung, 1 kong and 1 pair of high numbers
+    ✔ should detect with 1 chow, 2 pungs, 1 kong and 1 pair of high numbers
+    ✔ should detect with 3 pungs, 1 kong and 1 pair of high numbers
+    ✔ should detect with 2 chows, 2 kongs and 1 pair of high numbers
+    ✔ should detect with 1 chow, 1 pung, 2 kongs and 1 pair of high numbers
+    ✔ should detect with 2 pungs, 2 kongs and 1 pair of high numbers
+    ✔ should detect with 1 chow, 3 kongs and 1 pair of high numbers
+    ✔ should detect with 1 pung, 3 kongs and 1 pair of high numbers
+    ✔ should detect with 4 kongs and 1 pair of high numbers
+    ✔ should not detect without any tiles
+    ✔ should not detect with honor tiles
+    ✔ should detect with mixed suits of high numbers
+    ✔ should not detect with mixed suits containing non-high numbers
+    ✔ should detect with 4 chows and 1 pair (variant 1) - all high numbers
+    ✔ should not detect with 4 chows and 1 pair (variant 2) - not all high numbers
+    ✔ should detect with 3 chows and 1 pung (variant) - all high numbers
+    ✔ should not detect with 3 chows and 1 pung (variant) - not all high numbers
+    ✔ should detect with 2 chows and 2 pungs (variant) - all high numbers
+    ✔ should not detect with 2 chows and 2 pungs (variant) - not all high numbers
+    ✔ should detect with 1 chow and 3 pungs (variant) - all high numbers
+    ✔ should not detect with 1 chow and 3 pungs (variant) - not all high numbers
+    ✔ should detect with 4 pungs (variant) - all high numbers
+    ✔ should not detect with 4 pungs (variant) - not all high numbers
+    ✔ should detect with 3 chows and 1 kong (variant) - all high numbers
+    ✔ should not detect with 3 chows and 1 kong (variant) - not all high numbers
+    ✔ should detect with 2 chows, 1 pung and 1 kong (variant) - all high numbers
+    ✔ should not detect with 2 chows, 1 pung and 1 kong (variant) - not all high numbers
+    ✔ should detect with 1 chow, 2 pungs and 1 kong (variant) - all high numbers
+    ✔ should not detect with 1 chow, 2 pungs and 1 kong (variant) - not all high numbers
+    ✔ should detect with 3 pungs and 1 kong (variant) - all high numbers
+    ✔ should not detect with 3 pungs and 1 kong (variant) - not all high numbers
+    ✔ should detect with 2 chows and 2 kongs (variant) - all high numbers
+    ✔ should not detect with 2 chows and 2 kongs (variant) - not all high numbers
+    ✔ should detect with 1 chow, 1 pung and 2 kongs (variant) - all high numbers
+    ✔ should not detect with 1 chow, 1 pung and 2 kongs (variant) - not all high numbers
+    ✔ should detect with 2 pungs and 2 kongs (variant) - all high numbers
+    ✔ should not detect with 2 pungs and 2 kongs (variant) - not all high numbers
+    ✔ should detect with 1 chow and 3 kongs (variant) - all high numbers
+    ✔ should not detect with 1 chow and 3 kongs (variant) - not all high numbers
+    ✔ should detect with 1 pung and 3 kongs (variant) - all high numbers
+    ✔ should not detect with 1 pung and 3 kongs (variant) - not all high numbers
+    ✔ should detect with 4 kongs (variant) - all high numbers
+    ✔ should not detect with 4 kongs (variant) - not all high numbers
+    ✔ should detect with all tiles being 7 - all high numbers
+    ✔ should detect with all tiles being 8 - all high numbers
+    ✔ should detect with all tiles being 9 - all high numbers
+    ✔ should not detect when some tiles are honor tiles
+    ✔ should not detect when all tiles are honor tiles
+
+  AllGreenDetector
+    ✔ should return correct name, description, and score
+    ✔ should detect with only pairs of green tiles
+    ✔ should not detect with only pairs of non-green tiles
+    ✔ should detect with one pung of green tiles and one pair of green tiles
+    ✔ should not detect with one pung of non-green tiles and one pair of green tiles
+    ✔ should detect with one chow of green tiles and one pair of green tiles
+    ✔ should not detect with one chow of non-green tiles and one pair of green tiles
+    ✔ should detect with one pung of green tiles in revealed sets and one pair of green tiles in hand
+    ✔ should not detect with one pung of non-green tiles in revealed sets and one pair of green tiles in hand
+    ✔ should detect with one chow of green tiles in revealed sets and one pair of green tiles in hand
+    ✔ should not detect with one chow of non-green tiles in revealed sets and one pair of green tiles in hand
+    ✔ should detect with one kong of green tiles and one pair of green tiles
+    ✔ should not detect with one kong of non-green tiles and one pair of green tiles
+    ✔ should detect with one kong of green tiles in revealed sets and one pair of green tiles in hand
+    ✔ should not detect with one kong of non-green tiles in revealed sets and one pair of green tiles in hand
+    ✔ should detect with mixed combinations of green tiles
+    ✔ should not detect with mixed combinations of non-green tiles
+    ✔ should not detect without any tiles
+    ✔ should not detect with honor tiles
+    ✔ should detect with two chows of green tiles and one pair of green tiles
+    ✔ should not detect with two chows of non-green tiles and one pair of green tiles
+    ✔ should detect with three chows of green tiles and one pair of green tiles
+    ✔ should not detect with three chows of non-green tiles and one pair of green tiles
+    ✔ should detect with four chows of green tiles and one pair of green tiles
+    ✔ should not detect with four chows of non-green tiles and one pair of green tiles
+    ✔ should detect with two pungs of green tiles and one pair of green tiles
+    ✔ should not detect with two pungs of non-green tiles and one pair of green tiles
+    ✔ should detect with three pungs of green tiles and one pair of green tiles
+    ✔ should not detect with three pungs of non-green tiles and one pair of green tiles
+    ✔ should detect with four pungs of green tiles and one pair of green tiles
+    ✔ should not detect with four pungs of non-green tiles and one pair of green tiles
+    ✔ should detect with two kongs of green tiles and one pair of green tiles
+    ✔ should not detect with two kongs of non-green tiles and one pair of green tiles
+    ✔ should detect with three kongs of green tiles and one pair of green tiles
+    ✔ should not detect with three kongs of non-green tiles and one pair of green tiles
+    ✔ should detect with four kongs of green tiles and one pair of green tiles
+    ✔ should not detect with four kongs of non-green tiles and one pair of green tiles
+    ✔ should detect with one chow, one pung of green tiles and one pair of green tiles
+    ✔ should not detect with one non-green chow, one green pung and one pair of green tiles
+    ✔ should detect with one chow, one kong of green tiles and one pair of green tiles
+    ✔ should not detect with one non-green chow, one green kong and one pair of green tiles
+    ✔ should detect with one pung, one kong of green tiles and one pair of green tiles
+    ✔ should not detect with one non-green pung, one green kong and one pair of green tiles
+    ✔ should detect with two chows, one pung of green tiles and one pair of green tiles
+    ✔ should not detect with two green chows, one non-green pung and one pair of green tiles
+    ✔ should detect with two chows, one kong of green tiles and one pair of green tiles
+    ✔ should not detect with two green chows, one non-green kong and one pair of green tiles
+    ✔ should detect with one chow, two pungs of green tiles and one pair of green tiles
+    ✔ should not detect with one non-green chow, two green pungs and one pair of green tiles
+    ✔ should detect with one chow, one pung, one kong of green tiles and one pair of green tiles
+    ✔ should not detect with one non-green chow, one green pung, one green kong and one pair of green tiles
+    ✔ should detect with fa tiles as pair
+    ✔ should detect with fa tiles as pung
+    ✔ should detect with fa tiles as kong
+    ✔ should detect with mixture of fa tiles and bamboo tiles
+    ✔ should detect seven pairs of green tiles
+    ✔ should not detect seven pairs with at least one non-green tile
+    ✔ should detect thirteen orphans of green tiles (theoretical test)
+    ✔ should not detect thirteen orphans with non-green tiles
+    ✔ should detect with non-standard hand combinations of all green tiles
+    ✔ should detect with concealed green hand
+    ✔ should detect with one chow, one pung, one kong of green tiles and one pair of green tiles (hand + revealed)
+    ✔ should not detect with one chow, one pung, one kong with at least one non-green tile
+    ✔ should detect with combination of fa and bamboo
+    ✔ should detect with kong of fa and bamboo tiles
+
+  AllFivesDetector
+    ✔ should return correct name, description, and score
+    ✔ should detect with only pairs containing 5
+    ✔ should not detect with only pairs not containing 5
+    ✔ should detect with one pung containing 5 and one pair containing 5
+    ✔ should not detect with one pung not containing 5 and one pair containing 5
+    ✔ should detect with one chow containing 5 and one pair containing 5
+    ✔ should not detect with one chow not containing 5 and one pair containing 5
+    ✔ should detect with one pung containing 5 in revealed sets and one pair containing 5 in hand
+    ✔ should not detect with one pung not containing 5 in revealed sets and one pair containing 5 in hand
+    ✔ should detect with one chow containing 5 in revealed sets and one pair containing 5 in hand
+    ✔ should not detect with one chow not containing 5 in revealed sets and one pair containing 5 in hand
+    ✔ should detect with one kong containing 5 and one pair containing 5
+    ✔ should not detect with one kong not containing 5 and one pair containing 5
+    ✔ should detect with one kong containing 5 in revealed sets and one pair containing 5 in hand
+    ✔ should not detect with one kong not containing 5 in revealed sets and one pair containing 5 in hand
+    ✔ should detect with mixed combinations all containing 5
+    ✔ should not detect with mixed combinations not containing 5
+    ✔ should not detect without any tiles
+    ✔ should not detect with honor tiles
+    ✔ should detect with two chows both containing 5
+    ✔ should not detect with two chows where only one contains 5
+    ✔ should detect with two pungs both containing 5
+    ✔ should not detect with two pungs where only one contains 5
+    ✔ should detect with two kongs both containing 5
+    ✔ should not detect with two kongs where only one contains 5
+    ✔ should detect with one chow and one pung both containing 5
+    ✔ should not detect with one chow and one pung where only one contains 5
+    ✔ should detect with one chow and one kong both containing 5
+    ✔ should not detect with one chow and one kong where only one contains 5
+    ✔ should detect with one pung and one kong both containing 5
+    ✔ should not detect with one pung and one kong where only one contains 5
+    ✔ should detect with three chows all containing 5
+    ✔ should not detect with three chows where only two contain 5
+    ✔ should detect with three pungs all containing 5
+    ✔ should not detect with three pungs where only two contain 5
+    ✔ should detect with three kongs all containing 5
+    ✔ should not detect with three kongs where only two contain 5
+    ✔ should detect with four chows all containing 5
+    ✔ should not detect with four chows where only three contain 5
+    ✔ should detect with four pungs all containing 5
+    ✔ should not detect with four pungs where only three contain 5
+    ✔ should detect with four kongs all containing 5
+    ✔ should not detect with four kongs where only three contain 5
+    ✔ should detect with mixed combinations (two chows one pung) all containing 5
+    ✔ should not detect with mixed combinations (two chows one pung) where only two contain 5
+    ✔ should detect with mixed combinations (two chows one kong) all containing 5
+    ✔ should not detect with mixed combinations (two chows one kong) where only two contain 5
+    ✔ should detect with mixed combinations (two pungs one chow) all containing 5
+    ✔ should not detect with mixed combinations (two pungs one chow) where only two contain 5
+    ✔ should detect with mixed combinations (two pungs one kong) all containing 5
+    ✔ should not detect with mixed combinations (two pungs one kong) where only two contain 5
+    ✔ should detect with mixed combinations (two kongs one chow) all containing 5
+    ✔ should not detect with mixed combinations (two kongs one chow) where only two contain 5
+    ✔ should detect with mixed combinations (two kongs one pung) all containing 5
+    ✔ should not detect with mixed combinations (two kongs one pung) where only two contain 5
+    ✔ should detect with mixed combinations (three chows one pung) all containing 5
+    ✔ should not detect with mixed combinations (three chows one pung) where only three contain 5
+    ✔ should detect with mixed combinations (three chows one kong) all containing 5
+    ✔ should not detect with mixed combinations (three chows one kong) where only three contain 5
+    ✔ should detect with mixed combinations (three pungs one chow) all containing 5
+    ✔ should not detect with mixed combinations (three pungs one chow) where only three contain 5
+    ✔ should detect with mixed combinations (three pungs one kong) all containing 5
+    ✔ should not detect with mixed combinations (three pungs one kong) where only three contain 5
+    ✔ should detect with mixed combinations (three kongs one chow) all containing 5
+    ✔ should not detect with mixed combinations (three kongs one chow) where only three contain 5
+    ✔ should detect with mixed combinations (three kongs one pung) all containing 5
+    ✔ should not detect with mixed combinations (three kongs one pung) where only three contain 5
+    ✔ should detect with mixed combinations (two chows two pungs) all containing 5
+    ✔ should not detect with mixed combinations (two chows two pungs) where only three contain 5
+    ✔ should detect with mixed combinations (two chows two kongs) all containing 5
+    ✔ should not detect with mixed combinations (two chows two kongs) where only three contain 5
+
+  AllEvenPungsDetector
+    ✔ should return correct name, description, and score
+    Hand tiles only (no revealed sets)
+      ✔ should detect with only even-numbered pungs in hand
+      ✔ should not detect with non-even-numbered pungs in hand
+      ✔ should not detect with no pungs in hand
+    Revealed sets only
+      ✔ should detect with only even-numbered pungs and kongs as revealed sets
+      ✔ should not detect with non-even-numbered pungs in revealed sets
+      ✔ should not detect with no pungs or kongs in revealed sets
+    Mixed hand tiles and revealed sets
+      ✔ should detect with even-numbered pungs in both hand and revealed sets
+      ✔ should not detect with non-even-numbered pung in hand
+      ✔ should not detect with non-even-numbered pung in revealed sets
+    Various combinations of chows, pungs, and kongs
+      ✔ should detect with 0 chows, 4 pungs, 0 kongs - all even-numbered
+      ✔ should detect with 1 chow, 2 pungs, 1 kong - all pungs/kongs even-numbered
+      ✔ should detect with 2 chows, 1 pung, 1 kong - pung and kong even-numbered
+      ✔ should detect with 3 chows, 1 pung, 0 kongs - pung even-numbered
+      ✔ should not detect with 4 chows, 0 pungs, 0 kongs - no pungs or kongs
+      ✔ should detect with 0 chows, 0 pungs, 4 kongs - all even-numbered
+      ✔ should detect with hand pungs and revealed pungs - all even-numbered
+      ✔ should detect with only one even-numbered pung
+      ✔ should not detect with 0 chows, 0 pungs, 0 kongs - no pungs or kongs
+      ✔ should not detect with 0 chows, 0 pungs, 1 kong - odd-numbered
+      ✔ should not detect with 0 chows, 1 pung, 0 kongs - odd-numbered
+      ✔ should not detect with 1 chow, 0 pungs, 0 kongs - no pungs or kongs
+      ✔ should not detect with 0 chows, 2 pungs, 0 kongs - odd-numbered
+      ✔ should not detect with 0 chows, 0 pungs, 2 kongs - odd-numbered
+      ✔ should not detect with 1 chow, 1 pung, 0 kongs - odd-numbered
+      ✔ should not detect with 1 chow, 0 pungs, 1 kong - odd-numbered
+      ✔ should not detect with 2 chows, 0 pungs, 0 kongs - no pungs or kongs
+      ✔ should not detect with 0 chows, 3 pungs, 0 kongs - odd-numbered
+      ✔ should not detect with 0 chows, 0 pungs, 3 kongs - odd-numbered
+      ✔ should not detect with 1 chow, 2 pungs, 0 kongs - odd-numbered
+      ✔ should not detect with 1 chow, 0 pungs, 2 kongs - odd-numbered
+      ✔ should not detect with 2 chows, 1 pung, 0 kongs - odd-numbered
+      ✔ should not detect with 2 chows, 0 pungs, 1 kong - odd-numbered
+      ✔ should not detect with 3 chows, 0 pungs, 0 kongs - no pungs or kongs
+      ✔ should not detect with 0 chows, 2 pungs, 1 kong - odd-numbered
+      ✔ should not detect with 0 chows, 1 pung, 2 kongs - odd-numbered
+      ✔ should not detect with 1 chow, 1 pung, 1 kong - odd-numbered
+      ✔ should not detect with 2 chows, 2 pungs, 0 kongs - odd-numbered
+      ✔ should not detect with 2 chows, 0 pungs, 2 kongs - odd-numbered
+      ✔ should not detect with 3 chows, 1 pung, 0 kongs - odd-numbered
+      ✔ should not detect with 3 chows, 0 pungs, 1 kong - odd-numbered
+      ✔ should not detect with 4 chows, 0 pungs, 0 kongs - no pungs or kongs
+    Edge cases
+      ✔ should not detect without any tiles
+      ✔ should not detect with only pairs
+      ✔ should not detect with 9 value tiles (out of range)
+      ✔ should not detect with honor tiles
+
+  WinConditions Main
+    吃碰杠组合测试
+      ✔ 应该能胡牌：0副吃，0副碰，0副杠 - 标准和牌
+      ✔ 应该不能胡牌：0副吃，0副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：1副吃，0副碰，0副杠
+      ✔ 应该不能胡牌：1副吃，0副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，1副碰，0副杠
+      ✔ 应该不能胡牌：0副吃，1副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，0副碰，1副杠
+      ✔ 应该不能胡牌：0副吃，0副碰，1副杠 - 不完整牌型
+      ✔ 应该能胡牌：1副吃，1副碰，0副杠
+      ✔ 应该不能胡牌：1副吃，1副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：1副吃，0副碰，1副杠
+      ✔ 应该不能胡牌：1副吃，0副碰，1副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，1副碰，1副杠
+      ✔ 应该不能胡牌：0副吃，1副碰，1副杠 - 不完整牌型
+      ✔ 应该能胡牌：1副吃，1副碰，1副杠
+      ✔ 应该不能胡牌：1副吃，1副碰，1副杠 - 不完整牌型
+      ✔ 应该能胡牌：2副吃，0副碰，0副杠
+      ✔ 应该不能胡牌：2副吃，0副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，2副碰，0副杠
+      ✔ 应该不能胡牌：0副吃，2副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，0副碰，2副杠
+      ✔ 应该不能胡牌：0副吃，0副碰，2副杠 - 不完整牌型
+      ✔ 应该能胡牌：2副吃，1副碰，0副杠
+      ✔ 应该不能胡牌：2副吃，1副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：2副吃，0副碰，1副杠
+      ✔ 应该不能胡牌：2副吃，0副碰，1副杠 - 不完整牌型
+      ✔ 应该能胡牌：1副吃，2副碰，0副杠
+      ✔ 应该不能胡牌：1副吃，2副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：1副吃，0副碰，2副杠
+      ✔ 应该不能胡牌：1副吃，0副碰，2副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，2副碰，1副杠
+      ✔ 应该不能胡牌：0副吃，2副碰，1副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，1副碰，2副杠
+      ✔ 应该不能胡牌：0副吃，1副碰，2副杠 - 不完整牌型
+      ✔ 应该能胡牌：3副吃，0副碰，0副杠
+      ✔ 应该不能胡牌：3副吃，0副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，3副碰，0副杠
+      ✔ 应该不能胡牌：0副吃，3副碰，0副杠 - 不完整牌型
+      ✔ 应该能胡牌：0副吃，0副碰，3副杠
+      ✔ 应该不能胡牌：0副吃，0副碰，3副杠 - 不完整牌型
+
+
+  3430 passing (966ms)
+
+==> Stage1: integration
+
+> majiang@1.0.0 test:integration
+> MAJIANG_TEST_TIER=integration node scripts/test/run-mocha-cjs.js
+
+
+
+  Edax integration parseMove
+    ✔ prefixed line should win over ordinary coordinates
+    ✔ should fallback to the last legal coordinate when no prefixed line exists
+    ✔ REMOVE/SOMETHING MOVE lines must not be treated as prefixed hits
+
+  CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01
+    ✔ tablePage 关键 id 与四方座位/牌河在场
+    ✔ 南家与北家同一竖线居中，桌心底部分数不压住余牌
+    ✔ 桌心为方盘合同类名，动作条为印章条
+    ✔ 禁止桌心半透明说明墙回潮（primaryFocusHint 不得常驻抢主）
+    ✔ 胡钮具备主路径类钩子
+    ✔ 响应窗主路径优先级为胡>碰>杠>吃，且源码中 pass 不得先于调用动作被标为主路径
+    ✔ 响应窗可见动作序为胡碰杠吃过（过在末）
+    ✔ 印章条 DOM 视觉序：胡碰杠之后是吃组槽，过仍靠右
+    ✔ 过钮印章样式合同：小号暗印且无主路径镀金钩子绑在 pass 上
+    ✔ 吃组开窗即渲染实体牌，禁止吃法文字两步
+    ✔ 响应窗能吃时隐藏吃钮，且一组吃也必须带下标 0
+    ✔ 多组吃时 Enter 不得擅自选定一组
+    ✔ 过钮可读下限：字号不低于兄弟印 16px，高度接近碰杠
+    ✔ 吃组浅金细边且焦点不用网页蓝框
+    ✔ 胡/杠按钮 phase-scope 含 turn，出牌回合可暗杠与自摸胡
+    1) 副露牌面给出确定高度，避免图集百分比高度塌成空白
+    ✔ 北/西/东副露贴各自桌边绝对定位，避免流式落入桌心遮挡牌河
+    ✔ GD-CONV：己方副露在手牌行左侧；无吃碰杠字；无更多动作折叠
+    ✔ 手牌与最近牌高亮钩子在 CSS 合同内
+    ✔ 弃牌河按四方落位，手牌旁不放额外出牌按钮
+
+  F-Table 局内桌心与响应
+    ✔ 桌心有本局鬼 pill；默认 hidden，由 enableGhost+ghostTileLabel 驱动
+    ✔ view-model 透传 enableGhost / ghostTileLabel / isRobbingKong；无鬼清空鬼字段
+    ✔ 抢杠胡：isRobbingKong 时胡钮产品文案；响应窗仅可执行可见
+    ✔ 牌山空可读；正式对局不露 GD-CONV 调试注
+    ✔ 手牌鬼弱区分钩子在场；不引入前端 canHu/canPeng 规则计算
+
+  ResultModal 广东结算范式合同
+    ✔ DOM 四区骨架：结果头、中间区、分卡、主按钮在场，且表格不得作为主视觉
+    ✔ 演示 createResultSummary：tsumo/ron 含 winningTiles，draw/abort 不含假牌面
+    ✔ renderResult 须渲染牌面区或状态条，并填充分卡；主文案不用荣和
+    ✔ 庆功色板与主按钮合同：深褐底、金边、再来一局为主路径
+
+  自动托管 Web 开关贴槽
+    ✔ 手牌标题旁有托管开关，文案为托管且不含立直
+    ✔ app.js：托管中禁止手牌出牌点击
+    ✔ app.js：可开托管时高亮开关并提示已听牌
+
+  CAP-WEB-LOBBY / F-Lobby 双入口与会话条
+    ✔ 品牌 + 主入口鬼牌局 + 次入口无鬼局 + 快速开局 CTA
+    ✔ 开局接线 enableGhost；桥接 POST 带 enableGhost
+    ✔ 忙态 / 失败重试 + 规则只读随入口 + 最近对局空态
+    ✔ 会话累计有局才显；好友房未接入；清空真接通且不与主 CTA 同级
+    ✔ 诊断默认折叠；第一屏不被说明书长文占满
+    ✔ 左弱预览毡桌对齐 hifi：水印 + 装饰牌槽
+
+  majiang-web-e2e-catalog
+    ✔ E01–E19 齐全且 id 唯一
+    ✔ smoke 恰为 E01–E08 + E19；full 含全部
+    ✔ 每条有 runner；E16/E18 已装夹具不 defer；E17 诚实 defer
+
+  CAP-WEB-BRIDGE / MJ-ACC-WEB-01+02
+    ✔ 出牌后 AI 能回手；主链路可完局（无假 waiting_ai） (871ms)
+    ✔ HTTP：非法动作 400 且不脏写；bridge-config 可发现 (52ms)
+    ✔ api-bridge.js：create/action handler 形状对接 snapshot (131ms)
+
+  TableSnapshot (CAP-ENG-SNAP / MJ-ACC-SNAP-01)
+    ✔ MJ-ACC-SNAP-01: 快照字段齐全、availableActions 来自引擎，可喂 createTableViewModelFromSnapshot (1444ms)
+    ✔ 出牌快照带上刚摸牌下标，供手牌右侧隔开放置
+    ✔ 暗杠就绪：player_turn 快照经 view-model 后仍保留可用 gang（自摸杠不丢按钮）
+    ✔ F-Table：鬼局快照带 ghostTileLabel；无鬼局清空鬼字段
+    ✔ F-Table：pending isRobbingKong 时胡动作标签为抢杠胡
+    ✔ 他家暗杠在牌桌和复盘均隐藏为牌背，己方暗杠与他家明杠保持明文
+
+  分数结算（API 胡牌后座位分不得全 0）
+    ✔ fixture=hu-ready：点胡后 seats/resultSummary 分数与 delta 均非全 0，且座位分与 total 对齐
+    ✔ fixture=hu-ready：荣和零和（各家 delta 之和为 0，且非全 0）
+    ✔ fixture=tsumo-ready：自摸后 resultSummary.type=tsumo，分数非全 0 且零和
+    ✔ fixture=draw-ready：开局即 ended/draw，delta 全 0
+    ✔ fixture=hu-ready：荣和 resultSummary 须标点炮方（界面放炮人）
+    ✔ 自摸经 handlePlayerHu：kind=tsumo；ENDED 后未显式 settle 时 getTableSnapshot 须补结算
+    ✔ 人类 currentPlayerDraw 可胡时不自动结算，须留胡按钮
+    ✔ AI currentPlayerDraw 自摸须走 handlePlayerHu（写入 tsumo）
+    ✔ 鸡胡点炮单位分 2；自摸结算赢家 +6；番名用鸡胡非长描述
+
+  meld fixture（能碰 / 能吃）
+    ✔ peng-ready：响应窗必有 peng，apply 后明刻出现
+    ✔ chi-ready：响应窗必有 chi，apply 后明顺出现
+    ✔ chi-multi-ready：响应窗透传 3 组吃法，带合法选择吃到所选组（5/6/7万）
+    ✔ chi-multi-ready：不带选择/越界被拒且状态零变化（响应窗与手牌保留）
+    ✔ 单组吃：无选择仍成功（不回归）
+    ✔ pass-ready：响应窗必有 pass，apply 后不崩且离 response_window
+    ✔ gang-ready：响应窗必有 gang，apply 后明杠出现
+    ✔ angang-ready：player_turn 必有 gang，apply 后暗杠出现
+    ✔ discard-ready：player_turn 可出牌，discard 后手牌/河变化 (217ms)
+    ✔ HTTP：POST /games { fixture } 透传能碰
+
+  手牌数量与回合守卫（CLI 多轮偶现异常）
+[32m✓ 牌山初始化完成，总牌数: 136, 剩余牌数: 136[0m
+    ✔ needsToDiscard：吃牌并打出后应为 false（不能用总牌数误判）
+[32m✓ 牌山初始化完成，总牌数: 136, 剩余牌数: 136[0m
+
+[1m==================[0m
+[1m= 初始化游戏：4个AI玩家对弈 =[0m
+[1m==================[0m
+
+添加玩家: 东家(AI) (AI)
+当前游戏共有 1 名玩家
+添加玩家: 南家(AI) (AI)
+当前游戏共有 2 名玩家
+添加玩家: 西家(AI) (AI)
+当前游戏共有 3 名玩家
+添加玩家: 北家(AI) (AI)
+当前游戏共有 4 名玩家
+[32m✓ 游戏玩家设置完成，共4名玩家[0m
+    ✔ requirePlayerToDiscard：无需出牌时跳过，不进入 AI handleDiscard
+[32m✓ 牌山初始化完成，总牌数: 136, 剩余牌数: 136[0m
+
+[1m==================[0m
+[1m= 初始化游戏：4个AI玩家对弈 =[0m
+[1m==================[0m
+
+添加玩家: 东家(AI) (AI)
+当前游戏共有 1 名玩家
+添加玩家: 南家(AI) (AI)
+当前游戏共有 2 名玩家
+添加玩家: 西家(AI) (AI)
+当前游戏共有 3 名玩家
+添加玩家: 北家(AI) (AI)
+当前游戏共有 4 名玩家
+[32m✓ 游戏玩家设置完成，共4名玩家[0m
+开始游戏...
+游戏中共有 4 名玩家
+重置牌山...
+[32m✓ 牌山初始化完成，总牌数: 136, 剩余牌数: 136[0m
+开始发牌...
+开始为 4 名玩家发初始手牌...
+开始发牌：每人13张初始手牌
+第1轮发牌: 每人4张
+第2轮发牌: 每人4张
+第3轮发牌: 每人4张
+第4轮发牌: 每人1张
+
+[1m=================[0m
+[1m= 发牌完成，最终玩家手牌状态 =[0m
+[1m=================[0m
+
+[1m[33m
+东家(AI)得到的牌: 发箭[0m
+[1m[36m
+东家(AI)的手牌（13张）: 1万 1万 2万 3万 3万 9万 1条 2条 6条 1筒 5筒 南风 发箭[0m
+
+已亮出的手牌（0张）: 
+
+杠牌副数（0副）
+[1m[33m
+南家(AI)得到的牌: 6万[0m
+[1m[36m
+南家(AI)的手牌（13张）: 1万 2万 6万 8万 2条 4条 6条 7筒 8筒 东风 中箭 中箭 发箭[0m
+
+已亮出的手牌（0张）: 
+
+杠牌副数（0副）
+[1m[33m
+西家(AI)得到的牌: 2条[0m
+[1m[36m
+西家(AI)的手牌（13张）: 3万 8万 9万 1条 2条 5条 5条 7条 1筒 5筒 6筒 7筒 白箭[0m
+
+已亮出的手牌（0张）: 
+
+杠牌副数（0副）
+[1m[33m
+北家(AI)得到的牌: 北风[0m
+[1m[36m
+北家(AI)的手牌（13张）: 2万 2万 4万 5万 5万 3条 5条 7条 8条 8条 3筒 东风 北风[0m
+
+已亮出的手牌（0张）: 
+
+杠牌副数（0副）
+
+--------------------------------------------------
+
+当前玩家索引已更新为: 0, 玩家: 东家(AI)
+[32m✓ 游戏初始化完成，状态转为 PLAYING[0m
+
+[1m==================[0m
+[1m= 庄家 东家(AI) 开局摸牌 =[0m
+[1m==================[0m
+
+[32m✓ 庄家 东家(AI) 摸了一张牌: [暗牌][0m
+玩家 东家(AI) 出牌结束，状态变为 WAITING
+当前玩家索引已更新为: 1, 玩家: 南家(AI)
+
+--------------------------------------------------
+
+
+[1m=============================================[0m
+[1m= 轮到 南家(AI) 行动 [手牌: 14张] [已亮出牌： 0张] [合计14张] =[0m
+[1m=============================================[0m
+
+南家(AI)的手牌（14张）: 1万 2万 6万 8万 2条 4条 6条 7筒 8筒 东风 中箭 中箭 发箭 9万 
+[33m警告: 玩家 南家(AI) 手牌已多一张(14/13)，跳过摸牌直接行动[0m
+2026/12/22 11:57:14 [33m[WARNING] [0m 玩家 南家(AI) 手牌已多一张(14/13)，跳过摸牌直接行动
+2026/12/22 11:57:14 [31m[ERROR] [0m nextTurn 跳过摸牌: 南家(AI) hand=14 expected=13
+    ✔ nextTurn：下家已多一张时跳过摸牌，不抛「手牌数量无效」
+
+  Game
+    Game Initialization
+      ✔ should initialize with no players
+      ✔ should have proper initial state
+    Player Management
+      ✔ should add players correctly
+      ✔ should get current player
+      ✔ should set current player index
+    Game State
+      ✔ should start game correctly using GameEventHandler
+      ✔ should set and get last discarded tile
+      ✔ should handle player pass action
+      ✔ should get available actions
+    Player Actions
+      ✔ should draw a tile for player
+      ✔ should handle current player draw using GameEventHandler
+      ✔ should move to next turn correctly using GameEventHandler
+      ✔ should handle playerGang action
+    Game Utility Functions
+      ✔ should reduce remaining tiles when drawing
+      ✔ should detect players with excess tiles
+
+  GameSession (CAP-ENG-SESSION / MJ-ACC-ENG-01)
+    ✔ MJ-ACC-ENG-01: auto 模式可无交互跑完一局并进入 ENDED (565ms)
+
+  GameEventHandler
+    handlePeng
+      ✔ 应该成功处理碰牌
+      ✔ 当玩家没有足够的牌时应该失败
+    handleGang
+      ✔ 应该成功处理杠牌
+      ✔ 当玩家没有足够的牌时应该失败
+    handleChi
+      ✔ 应该成功处理吃牌
+      ✔ 当玩家没有可以吃的牌组合时应该失败
+      ✔ 当牌类型不是万、条、筒时应该失败
+
+  dual acceptance catalog (MJ-ACC matrix mirror)
+    ✔ 暴露规格八行 ID 且档位/依赖 CAP 形状正确
+    ✔ casesForTier 按档位过滤
+
+  dual surface shared Session (CAP-ACC-DUAL / MJ-ACC-DUAL-01)
+    ✔ MJ-ACC-DUAL-01: CLI auto 与 API Session 共用契约键且均为 GameSession (1690ms)
+
+  discard-ranker · 向听主排序
+    ✔ 有明显孤张字牌时，应优先打出该孤张而非拆万子顺子
+
+  discard-ranker · 有效牌破平
+    ✔ 向听差相同时，应选择 ukeire 更大的弃牌
+
+  discard-ranker · 现物危险度
+    ✔ 向听与 ukeire 相同时，优先打出现物安全牌
+
+  AIPlayer · P1 接入
+    ✔ getAIMove 在现物场景下打出安全字牌
+
+  GameEventHandler · 可见弃牌
+添加玩家: 玩家1 (人类)
+当前游戏共有 1 名玩家
+添加玩家: AI玩家1 (AI)
+当前游戏共有 2 名玩家
+添加玩家: AI玩家2 (AI)
+当前游戏共有 3 名玩家
+添加玩家: AI玩家3 (AI)
+当前游戏共有 4 名玩家
+    ✔ collectVisibleDiscards 汇总各家弃牌
+
+  CLI train via Session (CAP-CLI-TRAIN / MJ-ACC-CLI-01)
+    ✔ MJ-ACC-CLI-01: 自动对弈短路径走 Session 可终局且无 readline 硬耦合 (740ms)
+
+  CAP-API-GAME / MJ-ACC-API-01
+    ✔ api 出牌：人类出牌触发的 AI 响应走快速档，动作结束后还原全局开关
+    ✔ api Session：开局后 discard 改变服务端状态，非法动作不脏写
+    ✔ HTTP：POST/GET/actions 权威在服务端 Session (246ms)
+    ✔ HTTP：POST /games 带 enableGhost 走推倒胡入口（applyTuidaohuRules）
+
+
+  110 passing (6s)
+  1 failing
+
+  1) CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01
+       副露牌面给出确定高度，避免图集百分比高度塌成空白:
+     AssertionError: expected ':root {\n  --bg-0: #05080c;\n  --bg-1…' to match /\.meld-zone\s+\.tile-mini\.has-tile-atlas\s*\{[^}]*height:\s*44px/
+      at Context.<anonymous> (tests/majiang/web-table-v3.test.ts:163:20)
+      at processImmediate (node:internal/timers:484:21)
+
+
+

@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>广东麻将 · 大厅</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="globalSyncError" class="global-error hidden" role="alert" aria-live="assertive" aria-atomic="true">
+      <span id="globalSyncErrorText"></span>
+      <div class="global-error-actions">
+        <button id="globalRetryBtn" type="button">重试同步</button>
+        <button id="globalDiagBtn" type="button">查看诊断</button>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div id="screenReaderAnnouncements" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <section id="lobbyPage" class="page lobby-page">
+      <div class="lobby-felt" aria-hidden="true"></div>
+      <div class="lobby-stage">
+        <header class="lobby-brand brand-row">
+          <div>
+            <h1 class="lobby-brand-title">广东麻将</h1>
+            <p class="lobby-tagline">推倒胡 · 本机人机</p>
+          </div>
+          <div id="sessionChip" class="lobby-session hidden" aria-live="polite">
+            本会话 <strong id="sessionGames">0</strong> 局 · 累计
+            <strong id="sessionScore">0</strong>
+          </div>
+        </header>
+
+        <div class="lobby-main">
+          <div class="lobby-desk-hero" aria-hidden="true">
+            <div id="lobbyDeskTiles" class="lobby-desk-tiles"></div>
+          </div>
+          <div class="lobby-modes-wrap">
+            <section class="lobby-modes" aria-label="开局入口">
+              <button
+                type="button"
+                class="lobby-mode primary selected"
+                id="modeGhost"
+                data-enable-ghost="true"
+                aria-pressed="true"
+              >
+                <span class="lobby-mode-ribbon">主推</span>
+                <h2>推倒胡 · 鬼牌局</h2>
+                <p class="lobby-mode-blurb">开局翻指示牌，下一序数为鬼。鬼可代用，不可被碰杠。</p>
+                <div class="lobby-mode-chips" id="chipsGhost" aria-hidden="false">
+                  <span>翻鬼</span><span>抢杠胡</span><span>不能吃</span>
+                </div>
+              </button>
+              <button
+                type="button"
+                class="lobby-mode secondary"
+                id="modePlain"
+                data-enable-ghost="false"
+                aria-pressed="false"
+              >
+                <h2>推倒胡 · 无鬼局</h2>
+                <p class="lobby-mode-blurb">不翻鬼。其余规则相同，积分进同一会话累计池。</p>
+                <div class="lobby-mode-chips" id="chipsPlain" aria-hidden="true">
+                  <span>无鬼</span><span>抢杠胡</span><span>不能吃</span>
+                </div>
+              </button>
+            </section>
+
+            <div class="lobby-side-fold">
+              <details class="lobby-panel more-panel">
+                <summary>规则与其它</summary>
+                <p id="ruleLine">鬼牌局：翻指示牌下一序数为鬼；可抢补杠；无花牌。</p>
+                <p id="recentGamesEmpty">还没有最近对局，开始一局后会在这里显示</p>
+                <ol id="recentGamesList" class="recent-games hidden" aria-label="最近对局"></ol>
+                <p id="lobbyFriendsPlaceholder" class="lobby-unwired" data-feature-id="F-07">
+                  好友房：<em class="lobby-unwired-em">未接入</em>（F-07）
+                </p>
+                <div class="clear-row">
+                  <button type="button" class="lobby-linkish" id="clearSessionBtn" data-feature-id="F-09" disabled>
+                    清空本会话累计
+                  </button>
+                  <span id="clearSessionConfirm" class="clear-confirm hidden" role="group" aria-labelledby="clearSessionConfirmText">
+                    <span id="clearSessionConfirmText">确认清空累计分和最近对局？</span>
+                    <button type="button" class="lobby-linkish is-danger" id="clearSessionYes">清空</button>
+                    <button type="button" class="lobby-linkish" id="clearSessionNo">取消</button>
+                  </span>
+                </div>
+                <details id="lobbyDiagDetails" class="lobby-secondary lobby-diagnostics">
+                  <summary>诊断</summary>
+                  <button id="lobbyDiagBtn" type="button" class="ghost-btn">查看状态快照</button>
+                  <pre id="lobbyDiagOutput" class="diagnostics-output hidden">等待诊断操作...</pre>
+                </details>
+              </details>
+            </div>
+          </div>
+        </div>
+
+        <footer class="lobby-footer">
+          <div>
+            <div id="lobbyStatus" class="lobby-status" role="status"></div>
+            <div id="lobbyError" class="lobby-error hidden" role="alert">
+              <span id="lobbyErrorText"></span>
+              <button type="button" id="lobbyErrorRetry" class="lobby-error-go hidden">重试</button>
+            </div>
+          </div>
+          <div class="lobby-cta-wrap">
+            <div class="lobby-cta-sub" id="ctaSub">当前：推倒胡 · 鬼牌局</div>
+            <button id="startGameBtn" type="button" class="primary-btn lobby-cta">快速开局</button>
+          </div>
+        </footer>
+      </div>
+    </section>
+
+    <section id="tablePage" class="page table-page hidden" aria-busy="false">
+      <div id="tableLoadingPanel" class="table-loading-panel hidden">
+        <h2 id="tableLoadingTitle">正在加载牌桌…</h2>
+        <p id="tableLoadingBody">正在同步对局状态…</p>
+      </div>
+      <header class="topbar table-aux">
+        <div class="status-block">
+          <span class="label">当前局势</span>
+          <span id="turnHint" class="value">右家打出三万，你可胡</span>
+        </div>
+        <div class="status-block">
+          <span class="label">牌山余量</span>
+          <span id="wallCount" class="value">36</span>
+        </div>
+        <div class="status-block">
+          <span class="label">圈风 / 局数</span>
+          <span id="roundInfo" class="value">东风局</span>
+        </div>
+      </header>
+
+      <div class="table-stage">
+        <div class="table-stage-frame" aria-hidden="true"></div>
+        <main class="table-layout">
+          <section class="table-zone">
+          <div class="table-wall table-wall-top opp-hand opp-hand-north" data-opp-hand="north" aria-hidden="true"></div>
+          <div class="table-wall table-wall-left opp-hand opp-hand-west" data-opp-hand="west" aria-hidden="true"></div>
+          <div class="table-wall table-wall-right opp-hand opp-hand-east" data-opp-hand="east" aria-hidden="true"></div>
+          <div class="table-wall table-wall-bottom" aria-hidden="true"></div>
+          <article id="seat-north" class="seat seat-north">
+            <div class="seat-header">
+              <div class="seat-profile">
+                <span class="seat-avatar seat-avatar--north" aria-hidden="true"></span>
+                <div class="seat-identity"><span class="seat-wind">北位</span><span class="name">AI-北</span></div>
+              </div>
+              <span class="score">96</span>
+            </div>
+            <div class="seat-meta hidden"></div>
+            <div class="seat-latest-action hidden"></div>
+            <div class="meld-list"></div>
+          </article>
+          <article id="seat-west" class="seat seat-west">
+            <div class="seat-header">
+              <div class="seat-profile">
+                <span class="seat-avatar seat-avatar--west" aria-hidden="true"></span>
+                <div class="seat-identity"><span class="seat-wind">西位</span><span class="name">AI-西</span></div>
+              </div>
+              <span class="score">88</span>
+            </div>
+            <div class="seat-meta hidden"></div>
+            <div class="seat-latest-action hidden"></div>
+            <div class="meld-list"></div>
+          </article>
+
+          <section class="table-center">
+            <div class="center-public-info hidden" aria-hidden="true">
+              <div class="center-info-item">
+                <span class="label">圈风 / 局数</span>
+                <span id="centerRoundInfo" class="center-info-value">东风局</span>
+              </div>
+              <div class="center-info-item">
+                <span class="label">牌山余量</span>
+                <span id="centerWallCount" class="center-info-value">36</span>
+              </div>
+            </div>
+            <div class="center-score-disk" aria-hidden="false">
+              <div class="score-wind score-wind-n">北<br /><span id="scoreNorth">24200</span></div>
+              <div class="score-wind score-wind-e">东<br /><span id="scoreEast">25600</span></div>
+              <div class="score-wind score-wind-s">南<br /><span id="scoreSouth">28400</span></div>
+              <div class="score-wind score-wind-w">西<br /><span id="scoreWest">21800</span></div>
+              <div class="score-core">
+                <div class="score-round">东风局</div>
+                <div class="score-wall"><span class="score-wall-label">余牌</span><span id="scoreCoreWall">36</span></div>
+                <span id="ghostPill" class="ghost-pill hidden" aria-label="本局鬼">
+                  <span class="ghost-pill-text">本局鬼</span>
+                  <span id="ghostPillTile" class="ghost-pill-tile" aria-hidden="true"></span>
+                </span>
+              </div>
+            </div>
+            <div class="latest-action-wrap center-detail-drawer table-aux">
+              <div class="stage-keyline">
+                <span id="stageActor" class="stage-actor">玩家4</span>
+                <span id="stageVerb" class="stage-verb">打出</span>
+                <span id="responseTargetTile" class="tile-face tile-face--target">三万</span>
+                <span id="stageToYou" class="stage-to-you">→ 可胡</span>
+                <span id="stagePriorityTag" class="stage-priority-tag">主动作：胡</span>
+              </div>
+              <div id="secondaryContext" class="secondary-context hidden">
+                <p id="primaryFocusHint" class="primary-focus-hint"></p>
+                <p id="stageMainPath" class="stage-main-path"></p>
+                <p id="latestActionMain" class="latest-action"></p>
+                <p id="latestActionSub" class="latest-action-sub"></p>
+                <p id="responseLinkHint" class="response-link-hint"></p>
+                <p id="responseCountdown" class="response-countdown"></p>
+              </div>
+              <button id="toggleContextBtn" type="button" class="ghost-inline-btn table-aux">展开局势细节</button>
+            </div>
+            <div class="river-board">
+              <div class="river-title">牌河</div>
+              <div class="river-grid-wrap">
+                <div><div class="river-label">北家</div><div id="river-north" class="river-grid"></div></div>
+                <div><div class="river-label">西家</div><div id="river-west" class="river-grid"></div></div>
+                <div><div class="river-label">东家</div><div id="river-east" class="river-grid"></div></div>
+                <div><div class="river-label">你</div><div id="river-south" class="river-grid"></div></div>
+              </div>
+            </div>
+            <div id="responseCallout" class="response-callout hidden">右家打出</div>
+          </section>
+
+          <article id="seat-east" class="seat seat-east">
+            <div class="seat-header">
+              <div class="seat-profile">
+                <span class="seat-avatar seat-avatar--east" aria-hidden="true"></span>
+                <div class="seat-identity"><span class="seat-wind">东位</span><span class="name">AI-东</span></div>
+              </div>
+              <span class="score">104</span>
+            </div>
+            <div class="seat-meta hidden"></div>
+            <div class="seat-latest-action hidden"></div>
+            <div class="meld-list"></div>
+          </article>
+          <article id="seat-south" class="seat seat-south">
+            <div class="seat-header">
+              <div class="seat-profile">
+                <span class="seat-avatar seat-avatar--south" aria-hidden="true"></span>
+                <div class="seat-identity"><span class="seat-wind">南位</span><span class="name">你</span></div>
+              </div>
+              <span class="score">112</span>
+            </div>
+            <div class="seat-meta hidden"></div>
+            <div class="seat-latest-action is-self-response"><span class="seat-win-badge">可胡</span></div>
+            <div class="meld-list"></div>
+          </article>
+          </section>
+
+          <aside id="sidePanel" class="side-panel side-panel--collapsed table-aux">
+          <div class="side-panel-head">
+            <span class="side-panel-title">事件与诊断</span>
+            <button id="toggleSidePanelBtn" type="button" class="ghost-inline-btn">展开</button>
+          </div>
+          <p id="sidePanelPeek" class="side-panel-peek">默认收起，避免抢占牌桌主视觉。</p>
+          <div id="sidePanelBody" class="hidden">
+            <section class="panel timeline-panel">
+            <div class="timeline-tabs">
+              <button id="tabEvents" type="button" class="timeline-tab is-active">事件流</button>
+              <button id="tabScores" type="button" class="timeline-tab">分数变化</button>
+            </div>
+            <section id="eventsPanelBody">
+              <h2>事件流</h2>
+              <ul id="eventTimeline"></ul>
+            </section>
+            <section id="scoresPanelBody" class="hidden">
+              <h2>过程分数变化</h2>
+              <p id="scoreBridge" class="score-bridge"></p>
+              <ul id="scoreDeltaTimeline"></ul>
+            </section>
+            </section>
+            <section class="panel diagnostics-panel">
+              <h2>诊断入口</h2>
+              <button id="toggleDiagnosticsBtn" type="button" class="ghost-btn">展开诊断内容</button>
+              <div id="diagnosticsContent" class="hidden">
+                <button id="openSnapshot" type="button" class="ghost-btn">查看状态快照</button>
+                <button id="copyLogs" type="button" class="ghost-btn">复制日志片段</button>
+                <pre id="diagnosticsOutput" class="diagnostics-output">等待诊断操作...</pre>
+              </div>
+            </section>
+          </div>
+        </aside>
+        </main>
+
+        <section class="table-bottom-anchor">
+        <section class="action-bar action-seal-bar" role="group" aria-label="动作栏，可用数字键1到9执行可见动作">
+          <div id="actionStageSummary" class="action-stage-summary"></div>
+          <button type="button" class="action-btn action-seal" data-action-id="hu" data-phase-scope="response,turn">胡</button>
+          <button type="button" class="action-btn action-seal action-secondary-choice" data-action-id="peng" data-phase-scope="response">碰</button>
+          <button type="button" class="action-btn action-seal action-secondary-choice" data-action-id="gang" data-phase-scope="response,turn">杠</button>
+          <button type="button" class="action-btn action-seal action-secondary-choice" data-action-id="chi" data-phase-scope="response">吃</button>
+          <div id="chiCombinationChoices" class="chi-combination-choices hidden" role="group" aria-label="吃法牌组"></div>
+          <button type="button" class="action-btn action-seal action-pass" data-action-id="pass" data-phase-scope="response">过</button>
+          <button type="button" class="action-btn action-seal action-confirm-cancel" data-action-id="confirm" data-phase-scope="turn" hidden>确认</button>
+          <button type="button" class="action-btn action-seal action-confirm-cancel" data-action-id="cancel" data-phase-scope="turn" hidden>取消</button>
+          <button id="openResult" type="button" class="action-btn action-seal action-secondary action-btn-aux">查看结算</button>
+        </section>
+        <p id="responseConventionNote" class="response-convention-note hidden" role="note">响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验</p>
+
+        <section class="hand-panel">
+          <div class="hand-head">
+            <span>你的手牌</span>
+            <label class="auto-host-toggle" title="听牌后可托管">
+              <input id="autoHostToggle" type="checkbox" />
+              <span>托管</span>
+            </label>
+            <span id="tingBadge" class="ting-badge hidden" role="status">已听牌</span>
+            <span id="actionReason" class="action-reason"></span>
+          </div>
+          <div class="hand-row">
+            <div id="selfMeldList" class="meld-list meld-list--self hidden" aria-label="己方副露"></div>
+            <div id="handTiles" class="hand-tiles" role="group" aria-label="手牌区，可用左右方向键选择"></div>
+          </div>
+        </section>
+        </section>
+      </div>
+      <div id="responseBeam" class="response-beam hidden" aria-hidden="true"><span class="response-beam-head"></span></div>
+
+      <section class="action-reason-list-panel">
+        <strong id="availableActionTitle">当前可响应动作说明：</strong>
+        <ul id="availableActionReasons" class="action-reason-list"></ul>
+      </section>
+
+      <div class="action-reason-toggle-row">
+        <button id="toggleDisabledReasonBtn" type="button" class="ghost-inline-btn">为什么不能做？</button>
+        <button id="openActionExplainDrawerBtn" type="button" class="ghost-inline-btn">动作说明</button>
+      </div>
+
+      <section id="disabledReasonPanel" class="action-reason-panel hidden"><strong>不可用动作说明：</strong><span id="disabledActionReason"></span></section>
+      <section id="inlineError" class="inline-error hidden" role="alert" aria-live="assertive" aria-atomic="true"></section>
+      <section id="interactionFeedback" class="interaction-feedback interaction-feedback--normal" role="status" aria-live="polite" aria-atomic="true"><span id="feedbackText">等待你选择动作</span></section>
+    </section>
+
+    <div id="actionExplainDrawer" class="action-explain-drawer hidden" role="dialog" aria-modal="true" aria-label="动作说明">
+      <div class="action-explain-sheet" tabindex="-1">
+        <h3>动作说明</h3>
+        <p id="actionExplainStageText" class="action-explain-stage"></p>
+        <strong id="mobileAvailableActionTitle">当前可响应动作说明：</strong>
+        <ul id="mobileAvailableActionReasons" class="action-reason-list"></ul>
+        <p class="mobile-disabled-reason"><strong>不可用动作说明：</strong><span id="mobileDisabledActionReason"></span></p>
+        <button id="closeActionExplainDrawerBtn" type="button" class="action-btn action-secondary">关闭</button>
+      </div>
+    </div>
+
+    <div id="resultModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="结算结果">
+      <div class="modal-content result-modal-panel" tabindex="-1">
+        <!-- 单列信息链：谁赢 → 英雄分 → 牌面 → 番型/四家分 → 会话累计 → 再来主/回大厅次 -->
+        <header class="result-top">
+          <div class="result-top-text">
+            <p id="resultHeadline" class="result-headline">胡牌</p>
+            <p id="resultModeLine" class="result-mode-line">推倒胡 · 鬼牌局</p>
+          </div>
+          <div class="result-top-badges">
+            <span id="resultModeBadge" class="result-mode-badge">鬼牌局</span>
+            <span id="resultGameIndex" class="result-mode-badge result-game-index">第 1 局</span>
+          </div>
+        </header>
+        <div id="resultHero" class="result-hero">
+          <span id="resultTypeBadge" class="result-type-badge">自摸</span>
+          <p id="resultHeroScore" class="result-hero-score">+0</p>
+          <p id="resultSubline" class="result-subline">赢家：你 · 支付方：其余三家</p>
+          <div id="resultMiddle" class="result-middle">
+            <div id="resultWinningTiles" class="result-winning-tiles" hidden aria-label="胡牌牌面"></div>
+            <p id="resultStatusBar" class="result-status-bar" hidden></p>
+          </div>
+        </div>
+        <section id="resultDetailPanel" class="result-detail-panel" aria-label="番型与本局分">
+          <h2 class="result-panel-title">番型明细</h2>
+          <ul id="resultFanList" class="result-fan-list" aria-label="番型"></ul>
+          <h2 class="result-panel-title">四家本局分</h2>
+          <div id="resultScoreCards" class="result-score-cards" aria-label="四家分数"></div>
+        </section>
+        <div id="resultSessionBar" class="result-session-bar" aria-live="polite">
+          <div id="resultSessionMeta">会话累计（关页清零）· 共 <strong id="resultSessionGames">0</strong> 局</div>
+          <div id="resultSessionTotals">—</div>
+        </div>
+        <div id="resultTableWrap" class="sr-only">
+          <h2 id="resultTitle">分数变化与角色</h2>
+          <p id="resultReason"></p>
+          <table>
+            <thead><tr><th>玩家</th><th>本局变化</th><th>总分</th><th>角色</th><th>原因</th></tr></thead>
+            <tbody id="resultTableBody"></tbody>
+          </table>
+        </div>
+        <div id="resultDiag" class="result-diag hidden"></div>
+        <div class="modal-actions result-modal-actions">
+          <button id="restartBtn" type="button" class="action-btn result-restart">再来一局</button>
+          <div class="result-secondary-actions">
+            <button id="backLobbyBtn" type="button" class="action-btn action-secondary">回大厅</button>
+            <button id="openReplay" type="button" class="action-btn action-secondary">查看复盘</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="replayModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="replayTitle">
+      <div class="modal-content replay-panel" tabindex="-1">
+        <header class="replay-head">
+          <div>
+            <h2 id="replayTitle">复盘</h2>
+            <div id="replayMeta" class="replay-meta"></div>
+          </div>
+          <button id="closeReplay" type="button" class="action-btn action-secondary">关闭复盘</button>
+        </header>
+        <div class="replay-body">
+          <ol id="replayTimeline" class="replay-timeline" aria-label="牌谱"></ol>
+          <div class="replay-board-wrap">
+            <div id="replayBoard" class="replay-board"></div>
+            <div class="replay-self-hand">
+              <h3>你的手牌（当时）</h3>
+              <div id="replaySelfHand" class="replay-hand"></div>
+            </div>
+          </div>
+        </div>
+        <footer class="replay-foot">
+          <div>
+            <div id="replayProgress" class="replay-progress" aria-live="polite"></div>
+            <div id="replayHint" class="replay-hint">键盘 ← → 也可切换</div>
+          </div>
+          <div class="replay-steppers">
+            <button id="replayPrev" type="button" class="action-btn action-secondary">上一步</button>
+            <button id="replayNext" type="button" class="action-btn action-secondary">下一步</button>
+          </div>
+        </footer>
+      </div>
+    </div>
+
+    <script src="./ui-copy.js"></script>
+    <script src="./view-model-adapter.js"></script>
+    <script src="./app.js"></script>
+    <script src="./api-bridge.js"></script>
+  </body>
+</html>

@@ -1,0 +1,8 @@
+
+> majiang@1.0.0 majiang:web:visual
+> node scripts/test/majiang-web-visual.js
+
+[visual] lobby: fail diff=86.505% (diffRatio 86.505% > 0.200%)
+[visual] table: fail diff=47.299% (diffRatio 47.299% > 0.200%)
+[visual] pass=0 fail=2 report=/Users/felix/Desktop/AIUse/majiang/majiang1/.worktrees/feat-majiang-chi-combination-tiles/.tmp/acceptance/visual/majiang-web-visual.json
+[visual] note: pass ≠ 视觉冲顶毕业；金标为阶段 B 实现帧
