@@ -1,0 +1,52 @@
+# Review package: Task 7 (test-only; no commits)
+
+## Commits
+(none)
+
+## Product/test files vs develop HEAD 6bc014e (full plan working tree)
+ docs/majiang/web-ui-prototype/app.js               | 134 ++++++++++++++------
+ docs/majiang/web-ui-prototype/index.html           |   2 +-
+ docs/majiang/web-ui-prototype/styles.css           | 137 +++++++++++++++++----
+ docs/majiang/web-ui-prototype/ui-copy.js           |   2 +-
+ .../2026-11-18-majiang-web-e2e-catalog-design.md   |   2 +-
+ scripts/test/majiang-web-e2e-catalog.js            |   2 +-
+ scripts/test/majiang-web-e2e.js                    |  49 +++++---
+ tests/majiang/web-table-v3.test.ts                 |  54 +++++++-
+ 8 files changed, 292 insertions(+), 90 deletions(-)
+
+## Task 7 itself should not have changed product files after Task 6.
+Evidence directory:
+total 17936
+drwxr-xr-x  19 felix  staff      608 Dec 22 12:02 .
+drwxr-xr-x  30 felix  staff      960 Dec 22 12:03 ..
+-rw-r--r--   1 felix  staff  1124087 Dec 22 12:02 acceptance.png
+-rw-r--r--   1 felix  staff  1073282 Dec 22 12:02 chi-multi-ready.png
+-rw-r--r--   1 felix  staff  1076095 Dec 22 12:02 chi-ready.png
+-rw-r--r--   1 felix  staff      407 Dec 22 12:02 e2e-full.txt
+-rw-r--r--   1 felix  staff      305 Dec 22 12:02 e2e-smoke.txt
+-rw-r--r--   1 felix  staff  1054355 Dec 22 12:02 formal.png
+-rw-r--r--   1 felix  staff  1079785 Dec 22 12:02 hu-ready.png
+-rw-r--r--   1 felix  staff     1657 Dec 22 12:02 majiang-web-visual.json
+-rw-r--r--   1 felix  staff     3820 Dec 22 12:02 mocha.txt
+-rw-r--r--   1 felix  staff  1068638 Dec 22 12:02 submit-fail.png
+-rw-r--r--   1 felix  staff   229572 Dec 22 12:02 test-gate.txt
+-rw-r--r--   1 felix  staff     5413 Dec 22 12:02 ui-observe.json
+-rw-r--r--   1 felix  staff   616225 Dec 22 12:02 visual-lobby-actual.png
+-rw-r--r--   1 felix  staff    98714 Dec 22 12:02 visual-lobby-diff.png
+-rw-r--r--   1 felix  staff  1122822 Dec 22 12:02 visual-table-actual.png
+-rw-r--r--   1 felix  staff   584263 Dec 22 12:02 visual-table-diff.png
+-rw-r--r--   1 felix  staff      445 Dec 22 12:02 visual.txt
+
+## Untracked/modified (status)
+## feat/majiang-chi-combination-tiles
+ M .superpowers/sdd/.gitignore
+ M docs/majiang/web-ui-prototype/app.js
+ M docs/majiang/web-ui-prototype/index.html
+ M docs/majiang/web-ui-prototype/styles.css
+ M docs/majiang/web-ui-prototype/ui-copy.js
+ M docs/superpowers/specs/2026-11-18-majiang-web-e2e-catalog-design.md
+ M scripts/test/majiang-web-e2e-catalog.js
+ M scripts/test/majiang-web-e2e.js
+ M tests/majiang/web-table-v3.test.ts
+?? docs/superpowers/plans/2026-12-22-majiang-chi-combination-tiles.md
+?? docs/superpowers/specs/2026-12-22-majiang-chi-combination-tiles-design.md

@@ -1,0 +1,94 @@
+# Review package: Task 2 working-tree vs before-task-2 snapshot (no commits)
+
+## Commits
+(none)
+
+## Files changed
+Files .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-task-2/index.html and docs/majiang/web-ui-prototype/index.html differ
+Files .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-task-2/app.js and docs/majiang/web-ui-prototype/app.js differ
+Files .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-task-2/ui-copy.js and docs/majiang/web-ui-prototype/ui-copy.js differ
+
+## Diff index.html
+--- .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-task-2/index.html	2026-12-22 11:30:51
++++ docs/majiang/web-ui-prototype/index.html	2026-12-22 11:31:48
+@@ -282,22 +282,22 @@
+         </aside>
+         </main>
+ 
+         <section class="table-bottom-anchor">
+         <section class="action-bar action-seal-bar" role="group" aria-label="动作栏，可用数字键1到9执行可见动作">
+           <div id="actionStageSummary" class="action-stage-summary"></div>
+           <button type="button" class="action-btn action-seal" data-action-id="hu" data-phase-scope="response,turn">胡</button>
+           <button type="button" class="action-btn action-seal action-secondary-choice" data-action-id="peng" data-phase-scope="response">碰</button>
+           <button type="button" class="action-btn action-seal action-secondary-choice" data-action-id="gang" data-phase-scope="response,turn">杠</button>
+           <button type="button" class="action-btn action-seal action-secondary-choice" data-action-id="chi" data-phase-scope="response">吃</button>
++          <div id="chiCombinationChoices" class="chi-combination-choices hidden" role="group" aria-label="吃法牌组"></div>
+           <button type="button" class="action-btn action-seal action-pass" data-action-id="pass" data-phase-scope="response">过</button>
+-          <div id="chiCombinationChoices" class="chi-combination-choices hidden" role="group" aria-label="吃法选择"></div>
+           <button type="button" class="action-btn action-seal action-confirm-cancel" data-action-id="confirm" data-phase-scope="turn" hidden>确认</button>
+           <button type="button" class="action-btn action-seal action-confirm-cancel" data-action-id="cancel" data-phase-scope="turn" hidden>取消</button>
+           <button id="openResult" type="button" class="action-btn action-seal action-secondary action-btn-aux">查看结算</button>
+         </section>
+         <p id="responseConventionNote" class="response-convention-note hidden" role="note">响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验</p>
+ 
+         <section class="hand-panel">
+           <div class="hand-head">
+             <span>你的手牌</span>
+             <label class="auto-host-toggle" title="听牌后可托管">
+
+## Diff app.js
+--- .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-task-2/app.js	2026-12-22 11:30:51
++++ docs/majiang/web-ui-prototype/app.js	2026-12-22 11:31:46
+@@ -1176,21 +1176,22 @@
+     actionStageSummary.textContent = `出牌阶段：点已抬起的牌即可打出；换牌时先点按抬起，再点一次打出。`;
+   } else {
+     actionStageSummary.textContent = "当前不可操作：请等待系统推进到可行动阶段。";
+   }
+ 
+   const conventionNote = document.getElementById("responseConventionNote");
+   if (conventionNote) {
+     conventionNote.textContent =
+       (UiCopy.table && UiCopy.table.responseConventionNote) ||
+       "响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验";
+-    conventionNote.classList.toggle("hidden", scope !== "response");
++    const showConventionNote = IS_ACCEPTANCE_MODE && scope === "response";
++    conventionNote.classList.toggle("hidden", !showConventionNote);
+   }
+ 
+   const resultButton = document.getElementById("openResult");
+   resultButton.classList.remove("hidden-by-phase");
+ 
+   if (!availableReasonList.childElementCount) {
+     const li = document.createElement("li");
+     li.textContent = scope === "response" ? "无" : scope === "turn" ? "无" : "无";
+     availableReasonList.appendChild(li);
+   }
+
+## Diff ui-copy.js
+--- .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-task-2/ui-copy.js	2026-12-22 11:30:51
++++ docs/majiang/web-ui-prototype/ui-copy.js	2026-12-22 11:31:50
+@@ -59,21 +59,21 @@
+   };
+ 
+   const table = {
+     loadingTitle: busyState("加载牌桌"),
+     loadingBody: busyState("同步对局状态"),
+     loadingFeedback: busyState("加载牌桌"),
+     ghostPillLabel: "本局鬼",
+     wallEmptyLabel: "空",
+     wallEmptyHint: "牌山已空",
+     robKongLabel: "抢杠胡",
+-    /** 响应窗缺真机静帧：GD-CONV 暂定排布，诚实待人验 */
++    /** 验收模式可显示；正式对局必须隐藏 */
+     responseConventionNote: "响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验",
+   };
+ 
+   const result = {
+     modeGhost: "鬼牌局",
+     modePlain: "无鬼局",
+     modeLineGhost: "推倒胡 · 鬼牌局",
+     modeLinePlain: "推倒胡 · 无鬼局",
+     sessionHint: "会话累计（关页清零）",
+     restart: "再来一局",
+
+## Diff tests (should be empty)

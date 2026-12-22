@@ -1,0 +1,66 @@
+
+
+  CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01
+    ✔ tablePage 关键 id 与四方座位/牌河在场
+    ✔ 南家与北家同一竖线居中，桌心底部分数不压住余牌
+    ✔ 桌心为方盘合同类名，动作条为印章条
+    ✔ 禁止桌心半透明说明墙回潮（primaryFocusHint 不得常驻抢主）
+    ✔ 胡钮具备主路径类钩子
+    ✔ 响应窗主路径优先级为胡>碰>杠>吃，且源码中 pass 不得先于调用动作被标为主路径
+    ✔ 响应窗可见动作序为胡碰杠吃过（过在末）
+    ✔ 印章条 DOM 视觉序：胡碰杠之后是吃组槽，过仍靠右
+    ✔ 过钮印章样式合同：小号暗印且无主路径镀金钩子绑在 pass 上
+    ✔ 吃组开窗即渲染实体牌，禁止吃法文字两步
+    ✔ 响应窗能吃时隐藏吃钮，且一组吃也必须带下标 0
+    ✔ 多组吃时 Enter 不得擅自选定一组
+    ✔ 过钮可读下限：字号不低于兄弟印 16px，高度接近碰杠
+    ✔ 吃组浅金细边且焦点不用网页蓝框
+    ✔ 胡/杠按钮 phase-scope 含 turn，出牌回合可暗杠与自摸胡
+    1) 副露牌面给出确定高度，避免图集百分比高度塌成空白
+    ✔ 北/西/东副露贴各自桌边绝对定位，避免流式落入桌心遮挡牌河
+    ✔ GD-CONV：己方副露在手牌行左侧；无吃碰杠字；无更多动作折叠
+    ✔ 手牌与最近牌高亮钩子在 CSS 合同内
+    ✔ 弃牌河按四方落位，手牌旁不放额外出牌按钮
+
+  F-Table 局内桌心与响应
+    ✔ 桌心有本局鬼 pill；默认 hidden，由 enableGhost+ghostTileLabel 驱动
+    ✔ view-model 透传 enableGhost / ghostTileLabel / isRobbingKong；无鬼清空鬼字段
+    ✔ 抢杠胡：isRobbingKong 时胡钮产品文案；响应窗仅可执行可见
+    ✔ 牌山空可读；正式对局不露 GD-CONV 调试注
+    ✔ 手牌鬼弱区分钩子在场；不引入前端 canHu/canPeng 规则计算
+
+  ResultModal 广东结算范式合同
+    ✔ DOM 四区骨架：结果头、中间区、分卡、主按钮在场，且表格不得作为主视觉
+    ✔ 演示 createResultSummary：tsumo/ron 含 winningTiles，draw/abort 不含假牌面
+    ✔ renderResult 须渲染牌面区或状态条，并填充分卡；主文案不用荣和
+    ✔ 庆功色板与主按钮合同：深褐底、金边、再来一局为主路径
+
+  自动托管 Web 开关贴槽
+    ✔ 手牌标题旁有托管开关，文案为托管且不含立直
+    ✔ app.js：托管中禁止手牌出牌点击
+    ✔ app.js：可开托管时高亮开关并提示已听牌
+
+  meld fixture（能碰 / 能吃）
+    ✔ peng-ready：响应窗必有 peng，apply 后明刻出现
+    ✔ chi-ready：响应窗必有 chi，apply 后明顺出现
+    ✔ chi-multi-ready：响应窗透传 3 组吃法，带合法选择吃到所选组（5/6/7万）
+    ✔ chi-multi-ready：不带选择/越界被拒且状态零变化（响应窗与手牌保留）
+    ✔ 单组吃：无选择仍成功（不回归）
+    ✔ pass-ready：响应窗必有 pass，apply 后不崩且离 response_window
+    ✔ gang-ready：响应窗必有 gang，apply 后明杠出现
+    ✔ angang-ready：player_turn 必有 gang，apply 后暗杠出现
+    ✔ discard-ready：player_turn 可出牌，discard 后手牌/河变化
+    ✔ HTTP：POST /games { fixture } 透传能碰 (45ms)
+
+
+  41 passing (153ms)
+  1 failing
+
+  1) CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01
+       副露牌面给出确定高度，避免图集百分比高度塌成空白:
+     AssertionError: expected ':root {\n  --bg-0: #05080c;\n  --bg-1…' to match /\.meld-zone\s+\.tile-mini\.has-tile-atlas\s*\{[^}]*height:\s*44px/
+      at Context.<anonymous> (tests/majiang/web-table-v3.test.ts:163:20)
+      at processImmediate (node:internal/timers:484:21)
+
+
+

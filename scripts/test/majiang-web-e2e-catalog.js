@@ -41,7 +41,7 @@ const CASES = [
   },
   {
     id: 'E18',
-    title: '多组吃选组',
+    title: '多组吃牌组直选',
     tier: 'full',
     runner: 'chiMultiSelect',
     fixture: 'chi-multi-ready',

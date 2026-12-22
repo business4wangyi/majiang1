@@ -1,0 +1,36 @@
+{
+  "gold": "stage-b-impl",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "channelTolerance": 12,
+  "maxDiffRatio": 0.002,
+  "update": false,
+  "frames": [
+    {
+      "id": "lobby",
+      "title": "大厅商业启动页",
+      "status": "fail",
+      "baseline": "/Users/felix/Desktop/AIUse/majiang/majiang1/.worktrees/feat-majiang-chi-combination-tiles/docs/majiang/design-freeze/stage-b-lobby-commercial/2026-11-19-lobby-impl-desktop-1440x900.png",
+      "actual": "/Users/felix/Desktop/AIUse/majiang/majiang1/.worktrees/feat-majiang-chi-combination-tiles/.tmp/acceptance/visual/lobby-actual-1440x900.png",
+      "diff": "/Users/felix/Desktop/AIUse/majiang/majiang1/.worktrees/feat-majiang-chi-combination-tiles/.tmp/acceptance/visual/lobby-diff-1440x900.png",
+      "diffPixels": 1121109,
+      "diffRatio": 0.8650532407407407,
+      "error": "diffRatio 86.505% > 0.200%"
+    },
+    {
+      "id": "table",
+      "title": "局内桌响应态（可胡）",
+      "status": "fail",
+      "baseline": "/Users/felix/Desktop/AIUse/majiang/majiang1/.worktrees/feat-majiang-chi-combination-tiles/docs/majiang/design-freeze/stage-b-v3-table/2026-11-19-table-impl-desktop-1440x900.png",
+      "actual": "/Users/felix/Desktop/AIUse/majiang/majiang1/.worktrees/feat-majiang-chi-combination-tiles/.tmp/acceptance/visual/table-actual-1440x900.png",
+      "diff": "/Users/felix/Desktop/AIUse/majiang/majiang1/.worktrees/feat-majiang-chi-combination-tiles/.tmp/acceptance/visual/table-diff-1440x900.png",
+      "diffPixels": 612996,
+      "diffRatio": 0.47299074074074077,
+      "error": "diffRatio 47.299% > 0.200%"
+    }
+  ],
+  "pass": 0,
+  "fail": 2
+}

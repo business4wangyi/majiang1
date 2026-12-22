@@ -1,0 +1,135 @@
+# Review package: 6bc014e3a0d134e1b03248f78755387f435917f9..WORKING_TREE (Task 1; no commits per policy)
+
+## Commits
+(none — uncommitted working tree)
+
+## Files changed
+ tests/majiang/web-table-v3.test.ts | 54 +++++++++++++++++++++++++++++++++-----
+ 1 file changed, 48 insertions(+), 6 deletions(-)
+
+## Diff
+diff --git a/tests/majiang/web-table-v3.test.ts b/tests/majiang/web-table-v3.test.ts
+index 4b61797..2ed1f94 100644
+--- a/tests/majiang/web-table-v3.test.ts
++++ b/tests/majiang/web-table-v3.test.ts
+@@ -81,43 +81,84 @@ describe('CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01', () => {
+     expect(huIdx).to.be.greaterThan(-1);
+     expect(huIdx).to.be.lessThan(pengIdx);
+   });
+ 
+   it('响应窗可见动作序为胡碰杠吃过（过在末）', () => {
+     const fn = js.match(/function getResponseVisibleActionIds[\s\S]*?\n\}/);
+     expect(fn, '须有 getResponseVisibleActionIds').to.exist;
+     expect(fn![0]).to.match(/\[["']hu["']\s*,\s*["']peng["']\s*,\s*["']gang["']\s*,\s*["']chi["']\s*,\s*["']pass["']\]/);
+   });
+ 
+-  it('印章条 DOM 视觉序：过在吃之后（过靠右）', () => {
++  it('印章条 DOM 视觉序：胡碰杠之后是吃组槽，过仍靠右', () => {
+     const bar = html.match(/action-seal-bar[\s\S]*?<\/section>/);
+     expect(bar, '须有 action-seal-bar').to.exist;
+     const hu = bar![0].search(/data-action-id=["']hu["']/);
+     const peng = bar![0].search(/data-action-id=["']peng["']/);
+     const gang = bar![0].search(/data-action-id=["']gang["']/);
+     const chi = bar![0].search(/data-action-id=["']chi["']/);
++    const chiSlot = bar![0].search(/id=["']chiCombinationChoices["']/);
+     const pass = bar![0].search(/data-action-id=["']pass["']/);
+     expect(hu).to.be.lessThan(peng);
+     expect(peng).to.be.lessThan(gang);
+     expect(gang).to.be.lessThan(chi);
+-    expect(chi).to.be.lessThan(pass);
++    expect(chi).to.be.lessThan(chiSlot);
++    expect(chiSlot).to.be.lessThan(pass);
++    expect(bar![0]).to.match(/id=["']chiCombinationChoices["'][^>]*aria-label=["']吃法牌组["']/);
+   });
+ 
+   it('过钮印章样式合同：小号暗印且无主路径镀金钩子绑在 pass 上', () => {
+     expect(css).to.match(/\.action-btn\.action-seal\.action-pass|\.action-btn\.action-seal\[data-action-id=["']pass["']\]/);
+     // pass 选择器块内不得出现 --gold-1 满填主钮口径（金色主路径只属于胡）
+     const passBlock = css.match(/\.action-btn\.action-seal(?:\.action-pass|\[data-action-id=["']pass["']\])[^{]*\{[^}]+\}/);
+     expect(passBlock, '须有 pass 印章覆盖规则').to.exist;
+     expect(passBlock![0]).to.not.match(/var\(--gold-1\)/);
+     expect(css).to.match(/action-pass[\s\S]{0,200}margin-inline-start|margin-inline-start[\s\S]{0,80}pass/);
+   });
+ 
++  it('吃组开窗即渲染实体牌，禁止吃法文字两步', () => {
++    expect(js).to.match(/function renderChiCombinationChoices/);
++    expect(js).to.match(/applyTileVisual\(/);
++    expect(js).to.match(/chiCombinations/);
++    expect(js).to.match(/aria-label["'\s,]+[`'"]吃 /);
++    expect(js).to.not.match(/吃法\$\{/);
++    expect(js).to.not.match(/吃法1/);
++    expect(js).to.match(/submitAction\(\s*["']chi["']\s*,\s*idx\s*\)/);
++  });
++
++  it('响应窗能吃时隐藏吃钮，且一组吃也必须带下标 0', () => {
++    expect(js).to.match(/actionId === ["']chi["'][\s\S]{0,200}hidden-by-phase|chiCombinations[\s\S]{0,400}hidden-by-phase/);
++    expect(js).to.match(/chiCombinationIndex\s*=\s*0|submitAction\(\s*["']chi["']\s*,\s*0\s*\)/);
++  });
++
++  it('多组吃时 Enter 不得擅自选定一组', () => {
++    expect(js).to.match(/先选一组牌/);
++    const enter = js.match(/if \(event\.key === ["']Enter["']\)[\s\S]*?event\.preventDefault\(\);\s*return;/);
++    expect(enter, '须能截取 Enter 分支').to.exist;
++    expect(enter![0]).to.match(/先选一组牌|chiCombinations/);
++  });
++
++  it('过钮可读下限：字号不低于兄弟印 16px，高度接近碰杠', () => {
++    const passBlock = css.match(/\.action-btn\.action-seal(?:\.action-pass|\[data-action-id=["']pass["']\])[^{]*\{[^}]+\}/);
++    expect(passBlock, '须有 pass 印章覆盖规则').to.exist;
++    expect(passBlock![0]).to.match(/font-size:\s*16px/);
++    expect(passBlock![0]).to.match(/min-height:\s*44px/);
++    expect(passBlock![0]).to.not.match(/var\(--gold-1\)/);
++  });
++
++  it('吃组浅金细边且焦点不用网页蓝框', () => {
++    expect(css).to.match(/\.chi-combination-btn/);
++    expect(css).to.match(/\.chi-combination-tile--called/);
++    expect(css).to.match(/\.chi-combination-btn:focus-visible/);
++    expect(css).to.match(/\.chi-combination-btn:focus-visible[\s\S]{0,180}(gold|--gold)/);
++    expect(css).to.not.match(/\.chi-combination-btn:focus[^{]*\{[^}]*outline:\s*[^;]*blue/i);
++  });
++
+   it('胡/杠按钮 phase-scope 含 turn，出牌回合可暗杠与自摸胡', () => {
+     const hu = html.match(/data-action-id=["']hu["'][^>]*>/);
+     const gang = html.match(/data-action-id=["']gang["'][^>]*>/);
+     expect(hu?.[0], '须有胡钮').to.match(/data-phase-scope=["'][^"']*\bturn\b/);
+     expect(gang?.[0], '须有杠钮').to.match(/data-phase-scope=["'][^"']*\bturn\b/);
+   });
+ 
+   it('副露牌面给出确定高度，避免图集百分比高度塌成空白', () => {
+     expect(css).to.match(/\.meld-zone\s+\.tile-mini\.has-tile-atlas\s*\{[^}]*height:\s*44px/);
+     expect(css).to.match(/\.meld-zone\s+\.tile-mini\.has-tile-atlas\s+\.tile-atlas\s*\{[^}]*height:\s*40px/);
+@@ -213,28 +254,29 @@ describe('F-Table 局内桌心与响应', () => {
+   });
+ 
+   it('抢杠胡：isRobbingKong 时胡钮产品文案；响应窗仅可执行可见', () => {
+     expect(js).to.match(/robKongLabel|抢杠胡/);
+     expect(js).to.match(/model\.isRobbingKong/);
+     expect(js).to.match(/shouldShowByPriority/);
+     expect(uiCopy).to.match(/robKongLabel:\s*["']抢杠胡["']/);
+     expect(adapter).to.match(/hu\.label\s*=\s*["']抢杠胡["']/);
+   });
+ 
+-  it('牌山空可读；响应窗 GD-CONV 暂定注诚实标注', () => {
++  it('牌山空可读；正式对局不露 GD-CONV 调试注', () => {
+     expect(js).to.match(/wallEmptyLabel|is-wall-empty/);
+     expect(js).to.match(/wallCount\)\s*===\s*0|Number\(model\.wallCount\)\s*===\s*0/);
+     expect(html).to.match(/id=["']responseConventionNote["']/);
+-    expect(uiCopy).to.match(/responseConventionNote/);
+-    expect(uiCopy).to.match(/GD-CONV/);
+-    expect(js).to.match(/responseConventionNote/);
+     expect(css).to.match(/\.response-convention-note/);
++    expect(js).to.match(/responseConventionNote/);
++    expect(js).to.match(/IS_ACCEPTANCE_MODE/);
++    expect(js).to.match(/conventionNote\.classList\.toggle\(\s*["']hidden["']\s*,/);
++    expect(js).to.not.match(/conventionNote\.classList\.toggle\(\s*["']hidden["']\s*,\s*scope !== ["']response["']\s*\)/);
+   });
+ 
+   it('手牌鬼弱区分钩子在场；不引入前端 canHu/canPeng 规则计算', () => {
+     expect(js).to.match(/tile--ghost/);
+     expect(js).to.match(/function isGhostHandTile/);
+     expect(css).to.match(/\.tile\.tile--ghost|tile--ghost/);
+     // 禁止 UI 自造权威判定（允许读 availableActions / reasonText）
+     expect(js).to.not.match(/RuleEngine\.can(Hu|Peng|Gang)/);
+     expect(js).to.not.match(/computeGhostFromIndicator/);
+   });

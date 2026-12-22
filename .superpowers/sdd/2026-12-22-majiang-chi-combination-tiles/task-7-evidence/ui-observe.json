@@ -1,0 +1,251 @@
+{
+  "chi-multi-ready": {
+    "phase": "response_window",
+    "actions": [
+      "chi",
+      "pass"
+    ],
+    "combos": [
+      [
+        "3万",
+        "4万",
+        "5万"
+      ],
+      [
+        "4万",
+        "5万",
+        "6万"
+      ],
+      [
+        "5万",
+        "6万",
+        "7万"
+      ]
+    ],
+    "chiSealVisible": false,
+    "passVisible": true,
+    "passDisabled": false,
+    "huVisible": false,
+    "groups": [
+      {
+        "index": "0",
+        "aria": "吃 3万 4万 5万",
+        "visible": true,
+        "disabled": false
+      },
+      {
+        "index": "1",
+        "aria": "吃 4万 5万 6万",
+        "visible": true,
+        "disabled": false
+      },
+      {
+        "index": "2",
+        "aria": "吃 5万 6万 7万",
+        "visible": true,
+        "disabled": false
+      }
+    ],
+    "noteVisible": false,
+    "noteText": "响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验",
+    "bodyHasGdConv": false
+  },
+  "chi-ready": {
+    "phase": "response_window",
+    "actions": [
+      "chi",
+      "pass"
+    ],
+    "combos": [
+      [
+        "4万",
+        "5万",
+        "6万"
+      ]
+    ],
+    "chiSealVisible": false,
+    "passVisible": true,
+    "passDisabled": false,
+    "huVisible": false,
+    "groups": [
+      {
+        "index": "0",
+        "aria": "吃 4万 5万 6万",
+        "visible": true,
+        "disabled": false
+      }
+    ],
+    "noteVisible": false,
+    "noteText": "响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验",
+    "bodyHasGdConv": false
+  },
+  "hu-ready": {
+    "phase": "response_window",
+    "actions": [
+      "hu",
+      "pass"
+    ],
+    "combos": [],
+    "chiSealVisible": false,
+    "passVisible": true,
+    "passDisabled": false,
+    "huVisible": true,
+    "groups": [],
+    "noteVisible": false,
+    "noteText": "响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验",
+    "bodyHasGdConv": false
+  },
+  "formal": {
+    "phase": "player_turn",
+    "actions": [
+      "discard"
+    ],
+    "combos": [],
+    "chiSealVisible": false,
+    "passVisible": false,
+    "passDisabled": true,
+    "huVisible": false,
+    "groups": [],
+    "noteVisible": false,
+    "noteText": "响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验",
+    "bodyHasGdConv": false
+  },
+  "acceptanceBoot": {
+    "lobby": "page lobby-page",
+    "table": "page table-page hidden",
+    "start": true
+  },
+  "acceptance": {
+    "phase": "response_window",
+    "actions": [
+      "hu",
+      "gang",
+      "peng",
+      "pass"
+    ],
+    "combos": [],
+    "chiSealVisible": false,
+    "passVisible": true,
+    "passDisabled": false,
+    "huVisible": true,
+    "groups": [],
+    "noteVisible": true,
+    "noteText": "响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验",
+    "bodyHasGdConv": true
+  },
+  "submitFail": {
+    "before": {
+      "phase": "response_window",
+      "actions": [
+        "chi",
+        "pass"
+      ],
+      "combos": [
+        [
+          "3万",
+          "4万",
+          "5万"
+        ],
+        [
+          "4万",
+          "5万",
+          "6万"
+        ],
+        [
+          "5万",
+          "6万",
+          "7万"
+        ]
+      ],
+      "chiSealVisible": false,
+      "passVisible": true,
+      "passDisabled": false,
+      "huVisible": false,
+      "groups": [
+        {
+          "index": "0",
+          "aria": "吃 3万 4万 5万",
+          "visible": true,
+          "disabled": false
+        },
+        {
+          "index": "1",
+          "aria": "吃 4万 5万 6万",
+          "visible": true,
+          "disabled": false
+        },
+        {
+          "index": "2",
+          "aria": "吃 5万 6万 7万",
+          "visible": true,
+          "disabled": false
+        }
+      ],
+      "noteVisible": false,
+      "noteText": "响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验",
+      "bodyHasGdConv": false
+    },
+    "after": {
+      "phase": "response_window",
+      "actions": [
+        "chi",
+        "pass"
+      ],
+      "combos": [
+        [
+          "3万",
+          "4万",
+          "5万"
+        ],
+        [
+          "4万",
+          "5万",
+          "6万"
+        ],
+        [
+          "5万",
+          "6万",
+          "7万"
+        ]
+      ],
+      "chiSealVisible": false,
+      "passVisible": true,
+      "passDisabled": false,
+      "huVisible": false,
+      "groups": [
+        {
+          "index": "0",
+          "aria": "吃 3万 4万 5万",
+          "visible": true,
+          "disabled": false
+        },
+        {
+          "index": "1",
+          "aria": "吃 4万 5万 6万",
+          "visible": true,
+          "disabled": false
+        },
+        {
+          "index": "2",
+          "aria": "吃 5万 6万 7万",
+          "visible": true,
+          "disabled": false
+        }
+      ],
+      "noteVisible": false,
+      "noteText": "响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验",
+      "bodyHasGdConv": false
+    },
+    "errBits": {
+      "submitting": false,
+      "texts": [
+        "重试同步\n        查看诊断",
+        "重试同步",
+        "重试\n            \n          \n          \n            当前：推倒胡 · 鬼牌局\n            快速开局",
+        "重试",
+        "操作失败：task7 induced submit failure",
+        "操作失败：请点击【过】继续，或重新选牌后再点主操作"
+      ]
+    }
+  }
+}

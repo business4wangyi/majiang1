@@ -2894,6 +2894,105 @@ body {
   border-radius: 16px;
 }
 
+.chi-combination-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+}
+
+.chi-combination-choices.hidden {
+  display: none !important;
+}
+
+.chi-combination-btn {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 4px 6px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(232, 197, 122, 0.72);
+  background: rgba(12, 22, 18, 0.35);
+  cursor: pointer;
+}
+
+.chi-combination-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.chi-combination-btn:focus-visible {
+  outline: 2px solid var(--gold-2);
+  outline-offset: 2px;
+}
+
+.chi-combination-btn:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.chi-combination-tile {
+  position: relative;
+  width: 44px;
+  min-height: 60px;
+  border-radius: 6px 6px 4px 4px;
+  border: 1px solid #c8b894;
+  background: linear-gradient(180deg, var(--tile-face-cream) 0%, #f4e7cd 68%, var(--tile-face-base) 100%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 2px 6px;
+}
+
+.chi-combination-tile .tile-text-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.tile-asset--chi-choice .tile-atlas {
+  width: 34px;
+  height: 46px;
+}
+
+.tile-asset--chi-choice .tile-sprite {
+  width: 28px;
+  height: 38px;
+}
+
+.chi-combination-tile--called {
+  border-color: rgba(232, 186, 72, 0.95);
+  box-shadow: 0 0 0 1px rgba(232, 186, 72, 0.7);
+  transform: translateY(-3px);
+}
+
+/* 图集已含实体壳：吃组牌面与手牌同一套去壳，避免奶油底+描边叠两层 */
+.chi-combination-tile.has-tile-atlas {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+
+.chi-combination-tile.has-tile-atlas.chi-combination-tile--called {
+  border-color: transparent;
+  outline: 1.5px solid rgba(232, 186, 72, 0.92);
+  outline-offset: 0;
+  box-shadow: 0 0 0 1px rgba(232, 186, 72, 0.7);
+}
+
+@media (max-width: 720px) {
+  .action-seal-bar {
+    flex-wrap: wrap;
+  }
+
+  .chi-combination-choices {
+    flex-basis: 100%;
+  }
+}
+
 .action-bar::before {
   content: none;
 }
@@ -3093,11 +3192,12 @@ body {
   animation: seal-rise 150ms ease-out;
 }
 
-/* 「过」最小灰墨 + 左留空；不得镀金 */
+/* 「过」最小灰墨 + 左留空；不得镀金；字号与高度不低于可读下限 */
 .action-btn.action-seal.action-pass,
 .action-btn.action-seal[data-action-id="pass"] {
   --seal-d: 48px;
-  font-size: 18px;
+  min-height: 44px;
+  font-size: 16px;
   margin-inline-start: 24px;
   color: #d4d9e0;
   background: radial-gradient(circle at 50% 35%, rgba(70, 78, 86, 0.85), rgba(22, 26, 30, 0.85));
@@ -4419,7 +4519,7 @@ td {
   .action-btn.action-seal.action-pass,
   .action-btn.action-seal[data-action-id="pass"] {
     --seal-d: 44px;
-    font-size: 15px;
+    font-size: 16px;
     margin-inline-start: 18px;
   }
 

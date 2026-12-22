@@ -1,0 +1,5 @@
+
+> majiang@1.0.0 majiang:web:e2e:full
+> MAJIANG_E2E_SUITE=full node scripts/test/majiang-web-e2e.js
+
+majiang-web-e2e ok: {"suite":"full","summary":{"pass":18,"fail":0,"defer":1,"skip":0},"timingsMs":{"E01":1571,"E02":2552,"E03":1027,"E04":1783,"E05":0,"E06":632,"E07":668,"E08":650,"E09":649,"E10":654,"E11":645,"E12":636,"E13":797,"E14":654,"E15":621,"E16":625,"E17":0,"E18":931,"E19":1303,"total":16399}}

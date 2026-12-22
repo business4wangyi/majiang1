@@ -61,7 +61,6 @@ const appState = {
   selectedTileIndex: null,
   drawnPrimeKey: "",
   selectedActionId: null,
-  chiChoices: null,
   submitting: false,
   inlineError: null,
   lastLobbyError: null,
@@ -84,6 +83,8 @@ const appState = {
   lastPhaseForA11y: "",
   debugTextTiles: false,
   pendingFocusTargetId: null,
+  /** 吃组按钮复用键：组合列表 + 响应身份；倒计时 tick 不变则不拆 DOM */
+  chiCombinationRenderKey: "",
 };
 
 function nowTag() {
@@ -300,6 +301,80 @@ function getResponseVisibleActionIds(actionMap) {
   });
 }
 
+function getChiCombinations(model) {
+  const chi = ((model && model.availableActions) || []).find((action) => action && action.id === "chi" && action.available);
+  if (!chi || !Array.isArray(chi.chiCombinations)) return [];
+  return chi.chiCombinations.filter((combo) => Array.isArray(combo) && combo.length === 3).map((combo) => combo.slice());
+}
+
+function chiCombinationRenderSignature(model, combos, calledTile) {
+  const rc = (model && model.responseContext) || {};
+  const ev = (model && model.latestEvent) || {};
+  return JSON.stringify({
+    combos,
+    calledTile,
+    source: rc.sourcePlayerId || "",
+    actor: ev.actor || "",
+    verb: ev.verb || "",
+    tile: ev.tile || "",
+  });
+}
+
+function renderChiCombinationChoices(model, lockAllActions) {
+  const chiChoicesEl = document.getElementById("chiCombinationChoices");
+  if (!chiChoicesEl) return;
+  const inResponse = model && model.phase === "response_window";
+  const combos = inResponse ? getChiCombinations(model) : [];
+  chiChoicesEl.classList.toggle("hidden", combos.length === 0);
+  const locked = Boolean(lockAllActions || (model && model.submitting) || appState.submitting);
+  if (!combos.length) {
+    chiChoicesEl.innerHTML = "";
+    appState.chiCombinationRenderKey = "";
+    return;
+  }
+
+  const calledTile = normalizeTileLabel(
+    (model.responseContext && model.responseContext.tile) || (model.latestEvent && model.latestEvent.tile) || ""
+  );
+  const renderKey = chiCombinationRenderSignature(model, combos, calledTile);
+  const existing = chiChoicesEl.querySelectorAll("[data-chi-combination-index]");
+  if (appState.chiCombinationRenderKey === renderKey && existing.length === combos.length) {
+    existing.forEach((btn) => {
+      btn.disabled = locked;
+    });
+    return;
+  }
+
+  chiChoicesEl.innerHTML = "";
+  combos.forEach((combo, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chi-combination-btn";
+    btn.setAttribute("data-chi-combination-index", String(idx));
+    btn.setAttribute("aria-label", `吃 ${combo.join(" ")}`);
+    btn.disabled = locked;
+
+    let calledMarked = false;
+    combo.forEach((tileLabel) => {
+      const tileNode = document.createElement("span");
+      tileNode.className = "chi-combination-tile";
+      applyTileVisual(tileNode, tileLabel, { assetClassName: "tile-asset tile-asset--chi-choice" });
+      if (!calledMarked && calledTile && normalizeTileLabel(tileLabel) === calledTile) {
+        tileNode.classList.add("chi-combination-tile--called");
+        calledMarked = true;
+      }
+      btn.appendChild(tileNode);
+    });
+
+    btn.addEventListener("click", () => {
+      if (btn.disabled) return;
+      submitAction("chi", idx);
+    });
+    chiChoicesEl.appendChild(btn);
+  });
+  appState.chiCombinationRenderKey = renderKey;
+}
+
 function showToast(message, type) {
   const node = document.getElementById("toast");
   node.textContent = message;
@@ -339,7 +414,14 @@ function hasOpenOverlay() {
 }
 
 function getVisibleActionButtons() {
-  return Array.from(document.querySelectorAll("[data-action-id]")).filter((btn) => !btn.classList.contains("hidden-by-phase") && !btn.hidden);
+  const bar = document.querySelector("#tablePage .action-bar");
+  if (!bar) return [];
+  return Array.from(bar.querySelectorAll("[data-action-id], [data-chi-combination-index]")).filter((btn) => {
+    if (btn.hidden) return false;
+    if (btn.classList.contains("hidden-by-phase")) return false;
+    if (btn.closest(".chi-combination-choices.hidden")) return false;
+    return true;
+  });
 }
 
 const SEAT_ORDER = ["east", "south", "west", "north"];
@@ -390,6 +472,8 @@ function getPrimaryActionForPhase(model) {
   const explicitPrimary = visibleAvailable.find((btn) => btn.classList.contains("action-main-path"));
   if (explicitPrimary) return explicitPrimary;
   if (model.phase === "player_turn" && appState.selectedTileIndex === null) return null;
+  // 响应窗无主路径印章时不回落到可见首钮，避免 Enter 点到「过」或擅自选吃组
+  if (model.phase === "response_window") return null;
   return visibleAvailable[0];
 }
 
@@ -1055,6 +1139,7 @@ function renderActionBar(model) {
   const shouldShowByPriority = (actionId) => {
     if (scope === "none") return false;
     if (scope === "response") {
+      if (actionId === "chi" && getChiCombinations(model).length > 0) return false;
       return responseVisibleActionIds.includes(actionId);
     }
     if (scope === "turn") {
@@ -1068,25 +1153,7 @@ function renderActionBar(model) {
     return true;
   };
 
-  // 多组吃选组入口：只展示服务端透传的吃法（牌面文字口径），点选后回传下标
-  const chiChoicesEl = document.getElementById("chiCombinationChoices");
-  if (chiChoicesEl) {
-    chiChoicesEl.innerHTML = "";
-    const choices = scope === "response" && Array.isArray(appState.chiChoices) ? appState.chiChoices : [];
-    chiChoicesEl.classList.toggle("hidden", choices.length === 0);
-    choices.forEach((combo, idx) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "action-btn action-seal chi-combination-btn";
-      btn.setAttribute("data-chi-combination-index", String(idx));
-      btn.textContent = `吃法${idx + 1}：${combo.join(" ")}`;
-      btn.disabled = lockAllActions || model.submitting;
-      btn.addEventListener("click", () => {
-        submitAction("chi", idx);
-      });
-      chiChoicesEl.appendChild(btn);
-    });
-  }
+  renderChiCombinationChoices(model, lockAllActions);
   document.getElementById("availableActionTitle").textContent = scope === "response" ? "可响应：" : scope === "turn" ? "可操作：" : "当前动作：";
   const robKongLabel = (UiCopy.table && UiCopy.table.robKongLabel) || "抢杠胡";
   document.querySelectorAll("[data-action-id]").forEach((btn) => {
@@ -1105,6 +1172,13 @@ function renderActionBar(model) {
     const phaseScope = (btn.getAttribute("data-phase-scope") || "").split(",");
     const hiddenByPhase = scope === "none" || !phaseScope.includes(scope) || actionId === "confirm" || actionId === "cancel";
     if (hiddenByPhase) {
+      btn.classList.add("hidden-by-phase");
+      btn.disabled = true;
+      return;
+    }
+
+    // 能吃时吃钮改由牌组承担
+    if (actionId === "chi" && getChiCombinations(model).length > 0) {
       btn.classList.add("hidden-by-phase");
       btn.disabled = true;
       return;
@@ -1164,7 +1238,8 @@ function renderActionBar(model) {
     conventionNote.textContent =
       (UiCopy.table && UiCopy.table.responseConventionNote) ||
       "响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验";
-    conventionNote.classList.toggle("hidden", scope !== "response");
+    const showConventionNote = IS_ACCEPTANCE_MODE && scope === "response";
+    conventionNote.classList.toggle("hidden", !showConventionNote);
   }
 
   const resultButton = document.getElementById("openResult");
@@ -1894,21 +1969,16 @@ async function submitAction(actionId, chiCombinationIndex) {
     rerender();
     return;
   }
-  // 点「吃」且服务端给出多组吃法时，先在动作区选组（不直接提交，避免无选择被拒）
   if (actionId === "chi" && !Number.isInteger(chiCombinationIndex)) {
     const currentModel = getCurrentViewModel();
-    const chiAction = (currentModel.availableActions || []).find((a) => a.id === "chi");
-    const combos =
-      chiAction && Array.isArray(chiAction.chiCombinations) ? chiAction.chiCombinations : [];
-    if (combos.length > 1) {
-      appState.selectedActionId = actionId;
-      appState.chiChoices = combos;
-      appState.inlineError = null;
-      rerender();
+    const combos = getChiCombinations(currentModel);
+    if (combos.length === 1) {
+      chiCombinationIndex = 0;
+    } else if (combos.length > 1) {
+      announceForScreenReader("先选一组牌");
       return;
     }
   }
-  if (actionId !== "chi") appState.chiChoices = null;
   appState.selectedActionId = actionId;
   appState.submitting = true;
   appState.inlineError = null;
@@ -1936,7 +2006,6 @@ async function submitAction(actionId, chiCombinationIndex) {
       if (serverSnapshot) {
         appState.tableSnapshot = serverSnapshot;
         appState.selectedTileIndex = null;
-        appState.chiChoices = null;
       }
       withTableUpdate({ diagnostics: { ...appState.tableSnapshot.diagnostics, lastError: appState.inlineError } });
       showToast(appState.inlineError.message, "error");
@@ -1945,7 +2014,6 @@ async function submitAction(actionId, chiCombinationIndex) {
 
     appState.inlineError = null;
     appState.selectedTileIndex = null;
-    appState.chiChoices = null;
     appState.tableSnapshot = result.nextModel;
     showToast("操作成功", "normal");
 
@@ -2198,6 +2266,31 @@ function bindEvents() {
     }
 
     if (event.key === "Enter") {
+      // 响应窗吃组须先于出牌早退，保证 Enter 截取切片含 chiCombinations / 先选一组牌
+      if (model.phase === "response_window") {
+        const actionMap = new Map((model.availableActions || []).map((a) => [a.id, a]));
+        const hu = actionMap.get("hu");
+        const peng = actionMap.get("peng");
+        const gang = actionMap.get("gang");
+        if (!(hu && hu.available) && !(peng && peng.available) && !(gang && gang.available)) {
+          const combos = getChiCombinations(model);
+          if (combos.length === 1) {
+            const chiChoiceBtn = document.querySelector('[data-chi-combination-index="0"]');
+            if (appState.submitting || model.submitting || (chiChoiceBtn && chiChoiceBtn.disabled)) {
+              event.preventDefault();
+              return;
+            }
+            submitAction("chi", 0);
+            event.preventDefault();
+            return;
+          }
+          if (combos.length > 1) {
+            announceForScreenReader("先选一组牌");
+            event.preventDefault();
+            return;
+          }
+        }
+      }
       const hosting = Boolean(model.autoHost);
       const canDiscard =
         !hosting &&
@@ -2210,7 +2303,8 @@ function bindEvents() {
         return;
       }
       const primaryBtn = getPrimaryActionForPhase(model);
-      if (!primaryBtn) {
+      // 过永不作为 Enter 主路径
+      if (!primaryBtn || primaryBtn.getAttribute("data-action-id") === "pass") {
         announceForScreenReader("当前阶段没有可执行主动作");
         return;
       }
@@ -2225,7 +2319,7 @@ function bindEvents() {
       const target = visibleButtons[index];
       if (!target) return;
       if (target.disabled) {
-        announceForScreenReader(`${target.textContent} 当前不可用`);
+        announceForScreenReader(`${target.getAttribute("aria-label") || target.textContent} 当前不可用`);
         event.preventDefault();
         return;
       }
@@ -2427,7 +2521,6 @@ window.resetMajiangPrototype = function resetMajiangPrototype() {
   appState.tableSnapshot = createDefaultTableSnapshot();
   appState.selectedTileIndex = null;
   appState.selectedActionId = null;
-  appState.chiChoices = null;
   appState.submitting = false;
   appState.inlineError = null;
   appState.contextExpanded = false;

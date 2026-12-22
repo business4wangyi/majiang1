@@ -1,0 +1,196 @@
+# Review package: Task 6 working-tree vs before-task-6 snapshot (no commits)
+
+## Commits
+(none)
+
+## Files changed
+Files .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-task-6/majiang-web-e2e.js and scripts/test/majiang-web-e2e.js differ
+Files .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-task-6/majiang-web-e2e-catalog.js and scripts/test/majiang-web-e2e-catalog.js differ
+Files .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-task-6/2026-11-18-majiang-web-e2e-catalog-design.md and docs/superpowers/specs/2026-11-18-majiang-web-e2e-catalog-design.md differ
+
+## Diff majiang-web-e2e.js
+--- .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-task-6/majiang-web-e2e.js	2026-12-22 11:51:51
++++ scripts/test/majiang-web-e2e.js	2026-12-22 11:52:44
+@@ -402,30 +402,31 @@
+         }
+         illegalChecked = true;
+         continue;
+       }
+ 
+       if (snap.phase === 'response_window') {
+         const actionId = pickResponseAction(snap.actions);
+         if (!actionId) {
+           throw new Error(`response_window without actions at step ${steps}: ${JSON.stringify(snap)}`);
+         }
+-        // 多组吃：点「吃」只打开选组界面（无 POST），须在选组界面点第一组才提交
++        // 多组吃：开窗即见牌组，点第一组才提交；禁止先 submit(chi) 再选
+         if (actionId === 'chi') {
+           const chiCombinations = await page.evaluate(() =>
+             window.__majiangE2e.getChiCombinations
+               ? window.__majiangE2e.getChiCombinations()
+               : []
+           );
+           if (Array.isArray(chiCombinations) && chiCombinations.length > 1) {
+-            await page.evaluate(async () => {
+-              await window.__majiangE2e.submit('chi');
++            await page.waitForSelector('[data-chi-combination-index="0"]', {
++              timeout: 10000,
++              state: 'visible',
+             });
+             await Promise.all([
+               page.waitForResponse(
+                 (r) => r.url().includes('/actions') && r.request().method() === 'POST',
+                 { timeout: 120000 }
+               ),
+               page.click('[data-chi-combination-index="0"]'),
+             ]);
+             actionsSeen['did:chi'] = (actionsSeen['did:chi'] || 0) + 1;
+             actionsSeen['did:chi:selected-first'] =
+@@ -574,22 +575,22 @@
+ 
+ async function runMeldFixtureE2e() {
+   return withApiServer(async (base) => {
+     const peng = await assertMeldFixtureViaUi(base, 'peng-ready', 'peng');
+     const chi = await assertMeldFixtureViaUi(base, 'chi-ready', 'chi');
+     return { peng, chi };
+   });
+ }
+ 
+ /**
+- * E18：多组吃选组旅程。
+- * 点「吃」只打开选组（无 POST）→ 点所选组才提交 → 副露为所选组合。
++ * E18：多组吃牌组直选。
++ * 开窗即见 3 组实体牌（无「吃」钮、无 POST）→ 点所选组才提交 → 副露为所选组合。
+  */
+ async function assertChiMultiSelectViaUi(base) {
+   return withBrowser(async (page) => {
+     await page.goto(`${base}/index.html?fixture=chi-multi-ready`, {
+       waitUntil: 'domcontentloaded',
+       timeout: 60000,
+     });
+     await page.waitForFunction(() => window.__majiangApiBridgeInstalled === true, null, {
+       timeout: 10000,
+     });
+@@ -619,42 +620,56 @@
+ 
+     const combosBefore = await page.evaluate(() => window.__majiangE2e.getChiCombinations());
+     if (JSON.stringify(combosBefore) !== JSON.stringify([
+       ['3万', '4万', '5万'],
+       ['4万', '5万', '6万'],
+       ['5万', '6万', '7万'],
+     ])) {
+       throw new Error(`chi-multi-ready unexpected combos: ${JSON.stringify(combosBefore)}`);
+     }
+ 
+-    // 点吃：只展开选组，不得立刻 POST /actions
++    await page.waitForSelector('[data-chi-combination-index="2"]', {
++      timeout: 10000,
++      state: 'visible',
++    });
++
++    const chiSealVisible = await page.evaluate(() => {
++      const btn = document.querySelector('[data-action-id="chi"]');
++      if (!btn) return false;
++      const style = window.getComputedStyle(btn);
++      return style.display !== 'none' && style.visibility !== 'hidden' && !btn.classList.contains('hidden-by-phase');
++    });
++    if (chiSealVisible) {
++      throw new Error('chi multi: chi seal must stay hidden when combination tiles are shown');
++    }
++
++    const groupCount = await page.$$eval('[data-chi-combination-index]', (nodes) => nodes.length);
++    if (groupCount !== 3) {
++      throw new Error(`chi multi: expected 3 combination buttons, got ${groupCount}`);
++    }
++
++    const bodyText = await page.evaluate(() => document.body.innerText || '');
++    if (/吃法\s*[123]/.test(bodyText)) {
++      throw new Error('chi multi: must not show 吃法1/2/3 text');
++    }
++
+     let prematurePost = false;
+     const onPremature = (r) => {
+       if (r.url().includes('/actions') && r.request().method() === 'POST') {
+         prematurePost = true;
+       }
+     };
+     page.on('response', onPremature);
+     try {
+-      await page.evaluate(async () => {
+-        await window.__majiangE2e.submit('chi');
+-      });
+-      await page.waitForSelector('[data-chi-combination-index="2"]', {
+-        timeout: 10000,
+-        state: 'visible',
+-      });
+       await page.waitForTimeout(200);
+       if (prematurePost) {
+-        throw new Error('chi multi: submit(chi) must not POST before combination pick');
+-      }
+-      if ((await page.evaluate(() => window.__majiangE2e.getPhase())) !== 'response_window') {
+-        throw new Error('chi multi: phase changed before combination pick');
++        throw new Error('chi multi: opening response window must not POST before combination pick');
+       }
+     } finally {
+       page.off('response', onPremature);
+     }
+ 
+     await Promise.all([
+       page.waitForResponse(
+         (r) => r.url().includes('/actions') && r.request().method() === 'POST',
+         { timeout: 60000 }
+       ),
+
+## Diff majiang-web-e2e-catalog.js
+--- .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-task-6/majiang-web-e2e-catalog.js	2026-12-22 11:51:51
++++ scripts/test/majiang-web-e2e-catalog.js	2026-12-22 11:52:45
+@@ -34,21 +34,21 @@
+     id: 'E17',
+     title: '异常终止 abort',
+     tier: 'full',
+     runner: 'abortTrue',
+     fixture: null,
+     defer: true,
+     deferReason: '真 abort 无 API 入口则保持 defer；E03 示意已覆盖样式',
+   },
+   {
+     id: 'E18',
+-    title: '多组吃选组',
++    title: '多组吃牌组直选',
+     tier: 'full',
+     runner: 'chiMultiSelect',
+     fixture: 'chi-multi-ready',
+   },
+   {
+     id: 'E19',
+     title: '复盘与最近对局',
+     tier: 'smoke',
+     runner: 'replayAndRecent',
+     fixture: 'hu-ready',
+
+## Diff catalog design
+--- .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-task-6/2026-11-18-majiang-web-e2e-catalog-design.md	2026-12-22 11:51:51
++++ docs/superpowers/specs/2026-11-18-majiang-web-e2e-catalog-design.md	2026-12-22 11:52:47
+@@ -39,21 +39,21 @@
+ | E08 | 点炮胡 + 分数 | `hu-ready` | `ron`；分非全 0；零和 | smoke |
+ | E09 | 必现过 | **新** `pass-ready` | 有副露可过 → 过后续局不崩 | full |
+ | E10 | 必现明杠 | **新** `gang-ready` | did:gang → 可继续 | full |
+ | E11 | 自摸胡 + 分数 | **新** `tsumo-ready` | `tsumo`；分校验同 E08 | full |
+ | E12 | 真流局 | **新** `draw-ready` | `draw`；delta 全 0 | full |
+ | E13 | 合法出牌 | **新** `discard-ready`（开局即 `player_turn` 且指定可出下标） | 河牌/手牌变化正确 | full |
+ | E14 | 非法动作 ID | API 桌 | 拒绝且不脏写 | full |
+ | E15 | 广东术语文案 | 局内关键态 | 可见文案无「荣和 / 立直 / 听牌」 | full |
+ | E16 | 暗杠 / 补杠 | **新** 若 Session 能装 | 点杠后状态合理 | full；不能装则 `defer` |
+ | E17 | 异常终止 abort | 示意已有；真 abort 若无入口 | 无入口则 `defer` | full / defer |
+-| E18 | 多组吃选组 | `chi-multi-ready` | 点吃只开选组；选组后副露为所选 | full |
++| E18 | 多组吃牌组直选 | `chi-multi-ready` | 开窗即见 3 组实体牌；点所选组后副露为该组 | full |
+ | E19 | 复盘与最近对局 | `hu-ready` | 复盘步进、Esc 回焦、大厅最近对局与清空累计 | smoke |
+ 
+ ### 硬不做（本波）
+ 
+ - 不扫全部番种 / 牌型（留 `tests/majiang/win-conditions/`）
+ - 不做视觉冲顶截图对比（功能绿 ≠ 视觉通过）
+ - 不改 `src/majiang/core/` 权威判定（只装牌面 / 响应窗夹具）
+ - 不把 full 默认挂进 `majiang:dual:smoke`
+ 
+ ## 4. 架构

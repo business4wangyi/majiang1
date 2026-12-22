@@ -1,0 +1,287 @@
+# Review package: Task 3 working-tree vs before-task-3 snapshot (no commits)
+
+## Commits
+(none)
+
+## Files changed
+Files .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-task-3/app.js and docs/majiang/web-ui-prototype/app.js differ
+
+## Diff app.js
+--- .superpowers/sdd/2026-12-22-majiang-chi-combination-tiles/before-task-3/app.js	2026-12-22 11:33:55
++++ docs/majiang/web-ui-prototype/app.js	2026-12-22 11:36:06
+@@ -54,21 +54,20 @@
+   /** F-09：清空二次确认是否展开 */
+   clearConfirmOpen: false,
+   /** F-27：复盘弹窗数据 { timeline, seats, selfSeatId, title, meta, index } */
+   replayView: null,
+   route: "lobby", // lobby | table
+   phase: "lobby_idle", // lobby_idle | creating_game | lobby_error | table_loading | table
+   tableSnapshot: createDefaultTableSnapshot(),
+   selectedTileIndex: null,
+   drawnPrimeKey: "",
+   selectedActionId: null,
+-  chiChoices: null,
+   submitting: false,
+   inlineError: null,
+   lastLobbyError: null,
+   toastTimer: null,
+   countdownTimer: null,
+   actionHandler: null,
+   gameCreationHandler: null,
+   contextExpanded: false,
+   diagnosticsExpanded: false,
+   lobbyDiagnosticsExpanded: false,
+@@ -313,20 +312,68 @@
+ 
+ function getResponseVisibleActionIds(actionMap) {
+   /* 响应窗合同：胡 > 碰 > 杠 > 吃 > 过（过永不主路径） */
+   const order = ["hu", "peng", "gang", "chi", "pass"];
+   return order.filter((actionId) => {
+     const action = actionMap.get(actionId);
+     return action && action.available;
+   });
+ }
+ 
++function getChiCombinations(model) {
++  const chi = ((model && model.availableActions) || []).find((action) => action && action.id === "chi" && action.available);
++  if (!chi || !Array.isArray(chi.chiCombinations)) return [];
++  return chi.chiCombinations.filter((combo) => Array.isArray(combo) && combo.length === 3).map((combo) => combo.slice());
++}
++
++function renderChiCombinationChoices(model, lockAllActions) {
++  const chiChoicesEl = document.getElementById("chiCombinationChoices");
++  if (!chiChoicesEl) return;
++  chiChoicesEl.innerHTML = "";
++  const inResponse = model && model.phase === "response_window";
++  const combos = inResponse ? getChiCombinations(model) : [];
++  chiChoicesEl.classList.toggle("hidden", combos.length === 0);
++  if (!combos.length) return;
++
++  const calledTile = normalizeTileLabel(
++    (model.responseContext && model.responseContext.tile) || (model.latestEvent && model.latestEvent.tile) || ""
++  );
++  const locked = Boolean(lockAllActions || model.submitting || appState.submitting);
++
++  combos.forEach((combo, idx) => {
++    const btn = document.createElement("button");
++    btn.type = "button";
++    btn.className = "chi-combination-btn";
++    btn.setAttribute("data-chi-combination-index", String(idx));
++    btn.setAttribute("aria-label", `吃 ${combo.join(" ")}`);
++    btn.disabled = locked;
++
++    let calledMarked = false;
++    combo.forEach((tileLabel) => {
++      const tileNode = document.createElement("span");
++      tileNode.className = "chi-combination-tile";
++      applyTileVisual(tileNode, tileLabel, { assetClassName: "tile-asset tile-asset--chi-choice" });
++      if (!calledMarked && calledTile && normalizeTileLabel(tileLabel) === calledTile) {
++        tileNode.classList.add("chi-combination-tile--called");
++        calledMarked = true;
++      }
++      btn.appendChild(tileNode);
++    });
++
++    btn.addEventListener("click", () => {
++      if (btn.disabled) return;
++      submitAction("chi", idx);
++    });
++    chiChoicesEl.appendChild(btn);
++  });
++}
++
+ function showToast(message, type) {
+   const node = document.getElementById("toast");
+   node.textContent = message;
+   node.classList.remove("hidden", "error");
+   if (type === "error") node.classList.add("error");
+   if (appState.toastTimer) clearTimeout(appState.toastTimer);
+   appState.toastTimer = setTimeout(() => node.classList.add("hidden"), 2200);
+   announceForScreenReader(message);
+ }
+ 
+@@ -1068,52 +1115,35 @@
+     appState.lastActionScope = scope;
+   }
+ 
+   const primaryActionId = getPhasePrimaryActionId(model, actionMap);
+   const responseVisibleActionIds = scope === "response" ? getResponseVisibleActionIds(actionMap) : [];
+ 
+   // GD-CONV-04/05：只显示当前可执行动作；不设「更多动作」折叠
+   const shouldShowByPriority = (actionId) => {
+     if (scope === "none") return false;
+     if (scope === "response") {
++      if (actionId === "chi" && getChiCombinations(model).length > 0) return false;
+       return responseVisibleActionIds.includes(actionId);
+     }
+     if (scope === "turn") {
+       if (actionId === "confirm" || actionId === "cancel" || actionId === "discard") return false;
+       if (actionId === "hu" || actionId === "gang") {
+         const action = actionMap.get(actionId);
+         return Boolean(action && action.available);
+       }
+       return false;
+     }
+     return true;
+   };
+ 
+-  // 多组吃选组入口：只展示服务端透传的吃法（牌面文字口径），点选后回传下标
+-  const chiChoicesEl = document.getElementById("chiCombinationChoices");
+-  if (chiChoicesEl) {
+-    chiChoicesEl.innerHTML = "";
+-    const choices = scope === "response" && Array.isArray(appState.chiChoices) ? appState.chiChoices : [];
+-    chiChoicesEl.classList.toggle("hidden", choices.length === 0);
+-    choices.forEach((combo, idx) => {
+-      const btn = document.createElement("button");
+-      btn.type = "button";
+-      btn.className = "action-btn action-seal chi-combination-btn";
+-      btn.setAttribute("data-chi-combination-index", String(idx));
+-      btn.textContent = `吃法${idx + 1}：${combo.join(" ")}`;
+-      btn.disabled = lockAllActions || model.submitting;
+-      btn.addEventListener("click", () => {
+-        submitAction("chi", idx);
+-      });
+-      chiChoicesEl.appendChild(btn);
+-    });
+-  }
++  renderChiCombinationChoices(model, lockAllActions);
+   document.getElementById("availableActionTitle").textContent = scope === "response" ? "可响应：" : scope === "turn" ? "可操作：" : "当前动作：";
+   const robKongLabel = (UiCopy.table && UiCopy.table.robKongLabel) || "抢杠胡";
+   document.querySelectorAll("[data-action-id]").forEach((btn) => {
+     const actionId = btn.getAttribute("data-action-id");
+     const action = actionMap.get(actionId) || { label: btn.textContent, available: false, reasonText: "当前不可用" };
+     const actionLabelFallback = { hu: "胡", pass: "过", peng: "碰", gang: "杠", chi: "吃", discard: "出牌", confirm: "确认", cancel: "取消" };
+     let labelText = action.label && action.label !== actionId ? action.label : (actionLabelFallback[actionId] || action.label || actionId);
+     // 抢杠胡：快照/引擎标 isRobbingKong 或 label 已是产品文案；UI 不自算可否抢
+     if (actionId === "hu" && action.available && (model.isRobbingKong || labelText === robKongLabel)) {
+       labelText = robKongLabel;
+@@ -1122,20 +1152,27 @@
+     btn.classList.remove("action-primary", "action-main-path", "action-available", "action-disabled", "hidden-by-phase");
+     btn.removeAttribute("data-primary");
+     const phaseScope = (btn.getAttribute("data-phase-scope") || "").split(",");
+     const hiddenByPhase = scope === "none" || !phaseScope.includes(scope) || actionId === "confirm" || actionId === "cancel";
+     if (hiddenByPhase) {
+       btn.classList.add("hidden-by-phase");
+       btn.disabled = true;
+       return;
+     }
+ 
++    // 能吃时吃钮改由牌组承担
++    if (actionId === "chi" && getChiCombinations(model).length > 0) {
++      btn.classList.add("hidden-by-phase");
++      btn.disabled = true;
++      return;
++    }
++
+     const shouldShow = shouldShowByPriority(actionId);
+     if (!shouldShow) {
+       btn.classList.add("hidden-by-phase");
+       btn.disabled = true;
+       return;
+     }
+ 
+     let disabled = lockAllActions || model.submitting || !action.available;
+     let reasonText = action.reasonText;
+     if (scope === "turn" && actionId === "discard" && appState.selectedTileIndex === null) {
+@@ -1907,35 +1944,30 @@
+   }
+ }
+ 
+ async function submitAction(actionId, chiCombinationIndex) {
+   if (appState.phase === "table_loading" || appState.tableSnapshot.phase === "ended") {
+     appState.inlineError = makeRecoverableError("本局已结束或仍在加载，当前不可提交动作");
+     showToast("当前不可操作", "error");
+     rerender();
+     return;
+   }
+-  // 点「吃」且服务端给出多组吃法时，先在动作区选组（不直接提交，避免无选择被拒）
+   if (actionId === "chi" && !Number.isInteger(chiCombinationIndex)) {
+     const currentModel = getCurrentViewModel();
+-    const chiAction = (currentModel.availableActions || []).find((a) => a.id === "chi");
+-    const combos =
+-      chiAction && Array.isArray(chiAction.chiCombinations) ? chiAction.chiCombinations : [];
+-    if (combos.length > 1) {
+-      appState.selectedActionId = actionId;
+-      appState.chiChoices = combos;
+-      appState.inlineError = null;
+-      rerender();
++    const combos = getChiCombinations(currentModel);
++    if (combos.length === 1) {
++      chiCombinationIndex = 0;
++    } else if (combos.length > 1) {
++      announceForScreenReader("先选一组牌");
+       return;
+     }
+   }
+-  if (actionId !== "chi") appState.chiChoices = null;
+   appState.selectedActionId = actionId;
+   appState.submitting = true;
+   appState.inlineError = null;
+   rerender();
+ 
+   const handler = appState.actionHandler || defaultActionHandler;
+   try {
+     const model = getCurrentViewModel();
+     const payload = {
+       selectedTileIndex: appState.selectedTileIndex,
+@@ -1949,30 +1981,28 @@
+       // 被服务端拒绝时采纳服务端最新快照恢复界面，避免停留在旧态冻结
+       const serverSnapshot =
+         result.snapshot ||
+         result.nextModel ||
+         (result.error &&
+           result.error.diagnosticContext &&
+           result.error.diagnosticContext.snapshot);
+       if (serverSnapshot) {
+         appState.tableSnapshot = serverSnapshot;
+         appState.selectedTileIndex = null;
+-        appState.chiChoices = null;
+       }
+       withTableUpdate({ diagnostics: { ...appState.tableSnapshot.diagnostics, lastError: appState.inlineError } });
+       showToast(appState.inlineError.message, "error");
+       return;
+     }
+ 
+     appState.inlineError = null;
+     appState.selectedTileIndex = null;
+-    appState.chiChoices = null;
+     appState.tableSnapshot = result.nextModel;
+     showToast("操作成功", "normal");
+ 
+     if (result.openResult) {
+       document.getElementById("resultModal").classList.remove("hidden");
+     }
+   } catch (err) {
+     appState.inlineError = makeRecoverableError("状态同步失败，请重试");
+     withTableUpdate({
+       globalError: {
+@@ -2440,21 +2470,20 @@
+   appState.lobby = createDefaultLobbyState();
+   appState.sessionScore = createDefaultSessionScore();
+   appState.sessionAppliedGameId = null;
+   appState.clearConfirmOpen = false;
+   appState.replayView = null;
+   appState.route = "lobby";
+   appState.phase = "lobby_idle";
+   appState.tableSnapshot = createDefaultTableSnapshot();
+   appState.selectedTileIndex = null;
+   appState.selectedActionId = null;
+-  appState.chiChoices = null;
+   appState.submitting = false;
+   appState.inlineError = null;
+   appState.contextExpanded = false;
+   appState.diagnosticsExpanded = false;
+   appState.lobbyDiagnosticsExpanded = false;
+   appState.sideTab = "events";
+   appState.sidePanelExpanded = false;
+   appState.lastActionScope = "none";
+   appState.disabledReasonExpanded = false;
+   appState.actionExplainDrawerOpen = false;
+
+## Diff index.html (should be empty)
+
+## Diff styles.css (should be empty)
+
+## Diff tests/majiang/web-table-v3.test.ts (should be empty)
+
+## Diff tests/majiang/meld-fixture.test.ts (should be empty)
