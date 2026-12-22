@@ -5,7 +5,7 @@
 
 import { Game, GameState } from '../../core/game';
 import { AIPlayer } from '../agents/ai-player';
-import { createTrainingMajiangAI, createPlayingMajiangAI } from './index';
+import { createTrainingMajiangAI, createPlayingMajiangAI } from '../index';
 import { TRAINING_CONFIG, PerformanceMonitor } from './performance-config';
 
 export interface TrainingConfig {

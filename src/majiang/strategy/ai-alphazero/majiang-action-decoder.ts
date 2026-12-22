@@ -3,7 +3,7 @@
  * 基于AlphaZero传说级技术栈，适配广东麻将规则
  */
 
-import { Tile, TileType, Player, GameState } from './types';
+import { Tile, TileType, Player, PlayerState, GameState } from './types';
 
 export interface MajiangActionSpace {
   // 打牌动作 (34维) - 34种牌型的打出概率
@@ -72,7 +72,7 @@ export class MajiangActionDecoder {
     currentPlayer: Player
   ): MajiangAction[] {
     const actions: MajiangAction[] = [];
-    const handTiles = currentPlayer.getHandTiles();
+    const handTiles = currentPlayer.handTiles;
     
     // 统计手牌中每种牌的数量
     const tileCounts = new Map<string, number>();
@@ -140,7 +140,7 @@ export class MajiangActionDecoder {
     gameState: GameState,
     currentPlayer: Player
   ): boolean {
-    const handTiles = currentPlayer.getHandTiles();
+    const handTiles = currentPlayer.handTiles;
     
     // 检查手牌中是否有这张牌
     const hasTile = handTiles.some(t => 
@@ -161,13 +161,13 @@ export class MajiangActionDecoder {
     }
     
     // 检查玩家状态
-    if (currentPlayer.getStatus() !== 'ACTING') {
+    if (currentPlayer.state !== PlayerState.ACTING) {
       return false;
     }
     
     // 检查手牌数量（打牌前应该是14张）
     const totalTiles = handTiles.length + 
-      currentPlayer.getRevealedSets().reduce((sum, set) => sum + set.tiles.length, 0);
+      currentPlayer.revealedSets.reduce((sum, set) => sum + set.tiles.length, 0);
     
     return totalTiles === 14;
   }
@@ -180,7 +180,7 @@ export class MajiangActionDecoder {
     gameState: GameState,
     currentPlayer: Player
   ): boolean {
-    const handTiles = currentPlayer.getHandTiles();
+    const handTiles = currentPlayer.handTiles;
     const lastDiscardedTile = gameState.getLastDiscardedTile();
     
     switch (actionType) {
@@ -299,7 +299,7 @@ export class MajiangActionDecoder {
     currentPlayer: Player
   ): boolean {
     // 简化的胡牌判断 - 实际应该调用完整的胡牌判定逻辑
-    const revealedSets = currentPlayer.getRevealedSets();
+    const revealedSets = currentPlayer.revealedSets;
     const totalTiles = handTiles.length + 
       revealedSets.reduce((sum, set) => sum + set.tiles.length, 0) +
       (targetTile ? 1 : 0);

@@ -5,7 +5,7 @@
 
 import { Game } from '../../core/game';
 import { AIPlayer } from '../agents/ai-player';
-import { createTestMajiangAI } from './index';
+import { createTestMajiangAI } from '../index';
 
 /**
  * 基础功能测试

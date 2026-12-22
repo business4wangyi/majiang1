@@ -5,7 +5,7 @@
 
 import { Game, GameState } from '../../core/game';
 import { AIPlayer } from '../agents/ai-player';
-import { createTrainingMajiangAI } from './index';
+import { createTrainingMajiangAI } from '../index';
 import { 
   NeuralSymbolicFusionEngine, 
   NeuralSymbolicConfig 

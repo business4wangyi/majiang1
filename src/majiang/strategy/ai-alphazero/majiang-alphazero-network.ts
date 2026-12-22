@@ -31,8 +31,8 @@ export interface TrainingBatch {
 
 export class MajiangAlphaZeroNetwork {
   private config: MajiangNetworkConfig;
-  private model: tf.LayersModel;
-  private optimizer: tf.Optimizer;
+  private weights = new Map<string, Float32Array>();
+  private biases = new Map<string, Float32Array>();
   private isTraining: boolean;
 
   constructor(config?: Partial<MajiangNetworkConfig>) {
@@ -50,7 +50,6 @@ export class MajiangAlphaZeroNetwork {
 
     this.isTraining = false;
     this.initializeNetwork();
-    this.initializeOptimizer();
   }
   
   /**
