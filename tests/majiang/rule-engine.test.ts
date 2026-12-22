@@ -392,6 +392,56 @@ describe('RuleEngine', () => {
       const shanten = RuleEngine.calculateShanten(player);
       expect(shanten).to.be.at.most(2); // 由于简化算法，允许一定的误差
     });
+
+    it('calculateShanten应计入副露并识别对倒与单钓听牌', () => {
+      const player = new Player(1, '测试玩家', PlayerType.HUMAN);
+      player.revealedSets = [
+        {
+          type: 'PENG',
+          tiles: [
+            new Tile(TileType.WAN, 9, 101),
+            new Tile(TileType.WAN, 9, 102),
+            new Tile(TileType.WAN, 9, 103),
+          ],
+        },
+        {
+          type: 'PENG',
+          tiles: [
+            new Tile(TileType.FENG, 1, 104),
+            new Tile(TileType.FENG, 1, 105),
+            new Tile(TileType.FENG, 1, 106),
+          ],
+        },
+      ];
+      // 2组碰 + 44万 66万 567条 + 刚摸的2条（打出2条即对倒听4万/6万）
+      player.handTiles = [
+        new Tile(TileType.WAN, 4, 1),
+        new Tile(TileType.WAN, 4, 2),
+        new Tile(TileType.WAN, 6, 3),
+        new Tile(TileType.WAN, 6, 4),
+        new Tile(TileType.TIAO, 5, 5),
+        new Tile(TileType.TIAO, 6, 6),
+        new Tile(TileType.TIAO, 7, 7),
+        new Tile(TileType.TIAO, 2, 8),
+      ];
+      expect(RuleEngine.calculateShanten(player)).to.equal(0);
+
+      // 打出2条后（13张对倒听牌）仍为0向听
+      player.handTiles.pop();
+      expect(RuleEngine.calculateShanten(player)).to.equal(0);
+
+      // 2组碰 + 2组顺子 + 单钓东（4面子+1单张）为0向听
+      player.handTiles = [
+        new Tile(TileType.WAN, 1, 11),
+        new Tile(TileType.WAN, 2, 12),
+        new Tile(TileType.WAN, 3, 13),
+        new Tile(TileType.TIAO, 5, 14),
+        new Tile(TileType.TIAO, 6, 15),
+        new Tile(TileType.TIAO, 7, 16),
+        new Tile(TileType.FENG, 2, 17),
+      ];
+      expect(RuleEngine.calculateShanten(player)).to.equal(0);
+    });
     
     it('calculateSevenPairsShanten应正确计算七对子向听数', () => {
       // 创建七对子手牌

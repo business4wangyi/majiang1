@@ -114,13 +114,13 @@ export class Player {
     if (this.handTiles.length === 0) {
       errorLog(`错误: 玩家${this.name}没有手牌可出`);
       errorLog(`游戏错误，排查原因`);
-      process.exit(0)
+      throw new Error(`玩家${this.name}没有手牌可出`);
     }
 
     // 验证索引是否有效（加强验证和错误处理）
     if (tileIndex === undefined || tileIndex === null) {
       errorLog(`严重错误: 出牌索引为undefined或null`);
-      process.exit(0);
+      throw new Error(`玩家${this.name}出牌索引为空`);
     }
     
     // 索引范围检查与修正（对所有玩家类型都进行修正）
@@ -137,13 +137,13 @@ export class Player {
     // 再次验证索引有效
     if (tileIndex < 0 || tileIndex >= this.handTiles.length) {
       errorLog(`严重错误: 索引修正后仍然无效: ${tileIndex}`);
-      process.exit(1);
+      throw new Error(`玩家${this.name}出牌索引无效: ${tileIndex}`);
     }
 
         // 确保选择的牌有效
     if (!this.handTiles[tileIndex]) {
       errorLog(`错误: 索引${tileIndex}处的牌无效`);
-      process.exit(0);
+      throw new Error(`玩家${this.name}索引${tileIndex}处无牌`);
     }
     
     try {
@@ -176,7 +176,7 @@ export class Player {
       errorLog(`退出游戏排查问题`);
       // 不再使用任何非标准的备用方法，而是直接返回失败
       debugLog(`出牌失败，玩家状态可能不一致`);
-      process.exit(0)
+      throw new Error(`玩家${this.name}打牌过程出错`);
     }
   }
 

@@ -334,7 +334,9 @@ export class GameSession {
     // auto 模式无人类：不可开托管（避免 getHumanPlayer 抛错打断快照出口）
     const human = this.game.getAllPlayers().find((p) => p.type === PlayerType.HUMAN);
     if (!human) return false;
-    return RuleEngine.calculateShanten(human) === 0;
+    if (RuleEngine.calculateShanten(human) === 0) return true;
+    // 鬼可代用时向听数不认，改用 canHu 枚举；仅在等摸牌的 13 张态判定（摸牌后需先打牌）
+    return !human.needsToDiscard() && RuleEngine.isTing(human, this.game.ghostTile);
   }
 
   /** Session 元动作：开/关自动托管；不查 availableActions，不跑 fingerprint 无变化断言 */

@@ -2628,6 +2628,31 @@ body {
 .auto-host-toggle.is-disabled {
   opacity: 0.45;
 }
+.auto-host-toggle.is-ting-hint {
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #ffe6b0;
+  background: rgba(232, 180, 76, 0.22);
+  box-shadow: 0 0 0 1px rgba(232, 180, 76, 0.7);
+  animation: ting-hint-pulse 1.6s ease-in-out infinite;
+}
+@keyframes ting-hint-pulse {
+  50% { box-shadow: 0 0 10px 2px rgba(232, 180, 76, 0.75); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auto-host-toggle.is-ting-hint { animation: none; }
+}
+.ting-badge {
+  margin-left: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 12px;
+  color: #1d1408;
+  background: linear-gradient(180deg, #ffd978, #e8b44c);
+  box-shadow: 0 0 8px 1px rgba(232, 180, 76, 0.6);
+}
+.ting-badge.hidden { display: none; }
 
 .action-reason {
   color: rgba(255, 230, 176, 0.55);
@@ -3505,8 +3530,8 @@ body {
 
 .result-secondary-actions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
 #resultModal .result-secondary-actions .action-btn {

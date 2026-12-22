@@ -146,13 +146,13 @@ export class AIPlayer extends Player {
     if (!this.needsToDiscard()) {
       errorLog(`AI玩家 ${this.name} 不需要出牌，手牌数量：${this.handTiles.length}`);
       errorLog('游戏错误检查原因')
-      process.exit(0)
+      throw new Error(`AI玩家 ${this.name} 不需要出牌，已中止本次出牌，不退出进程`);
     }
     debugLog(`AI玩家 ${this.name} 正在思考出牌...`);
     if (this.handTiles.length === 0) {
       errorLog(`AI玩家 ${this.name} 不需要出牌，手牌数量：${this.handTiles.length}`);
       errorLog('游戏错误检查原因')
-      process.exit(0)
+      throw new Error(`AI玩家 ${this.name} 手牌为空，已中止本次出牌，不退出进程`);
     }
     // 新增日志：出牌前输出手牌、明牌、总数、canHu判定
     debugLog(`[AI日志] 玩家: ${this.name}，操作: 出牌前，手牌: ${this.handTiles.map(t=>t.toString()).join(' ')}，明牌: ${(this.revealedSets||[]).map(set=>set.tiles.map(t=>t.toString()).join(',')).join('|')}，总数: ${this.handTiles.length + (this.revealedSets||[]).reduce((sum,set)=>sum+set.tiles.length,0)}`);
@@ -181,7 +181,7 @@ export class AIPlayer extends Player {
         } else {
           debugLog(`AI玩家 ${this.name} 随机出牌失败`);
           errorLog('游戏错误检查原因')
-          process.exit(0)
+          throw new Error(`AI玩家 ${this.name} 随机出牌失败，已中止本次出牌，不退出进程`);
         }
       }
 
@@ -208,7 +208,7 @@ export class AIPlayer extends Player {
 
         debugLog(`AI玩家 ${this.name} 随机出牌失败`);
         errorLog('游戏错误检查原因')
-        process.exit(0)
+        throw new Error(`AI玩家 ${this.name} 随机出牌失败，已中止本次出牌，不退出进程`);
       }
 
       debugLog(`AI玩家 ${this.name} 决定打出第${discardIndex + 1}张牌: ${tileToDiscard.toString()}`);
@@ -246,7 +246,7 @@ export class AIPlayer extends Player {
       }
 
       errorLog('游戏错误检查原因')
-      process.exit(0)
+      throw new Error(`AI玩家 ${this.name} 出牌失败（兜底仍无法出牌），已中止本次出牌，不退出进程`);
     }
   }
 

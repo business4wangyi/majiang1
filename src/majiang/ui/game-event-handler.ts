@@ -1241,6 +1241,12 @@ export class GameEventHandler {
 
     const currentPlayer = this.game.getCurrentPlayer();
     
+    // 当前玩家已无需出牌（已打出过、或副露后张数已对齐）：不再替其出牌，防止对已结束的一手重复打牌
+    if (!currentPlayer.needsToDiscard()) {
+      debugLog(`${currentPlayer.name} 无需出牌，跳过 handleCurrentPlayerDiscard`);
+      return;
+    }
+
     // 显示当前玩家的手牌
     displayManager.displayPlayerHand(currentPlayer);
 

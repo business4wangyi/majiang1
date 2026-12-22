@@ -1007,6 +1007,14 @@ function renderAutoHostToggle(model) {
   el.disabled = model.autoHost ? false : !canOn;
   el.setAttribute("aria-disabled", el.disabled ? "true" : "false");
   el.parentElement && el.parentElement.classList.toggle("is-disabled", el.disabled);
+  const tingHint = canOn && !model.autoHost;
+  el.parentElement && el.parentElement.classList.toggle("is-ting-hint", tingHint);
+  // 常驻角标：只要当前手牌听牌就显示（不随托管开关隐藏），避免只靠一次性 toast
+  const tingBadge = document.getElementById("tingBadge");
+  if (tingBadge) tingBadge.classList.toggle("hidden", !canOn);
+  // 只在「刚进入听牌」时提示一次（听牌判定来自快照，UI 不算向听）
+  if (tingHint && !appState.lastTingHint) showToast("已听牌，可勾选「托管」自动胡牌");
+  appState.lastTingHint = tingHint;
 }
 
 function bindAutoHostToggle() {
@@ -1333,9 +1341,28 @@ function renderResult(model) {
           : "is-tsumo";
   hero.classList.add(typeClass);
 
+  const winnerRow = summary.rows.find((row) => row.role === "胡牌者") || summary.rows[0];
+  const payerRows = summary.rows.filter((row) => String(row.delta).startsWith("-"));
+  const payers = payerRows.map((row) => row.player).join("、");
+  const discarderRow = summary.rows.find((row) => row.role === "点炮方");
+  const humanPlayer = Array.isArray(model?.players)
+    ? model.players.find((p) => p.isHuman)
+    : null;
+  const winnerName = (winnerRow && winnerRow.player) || "";
+  const isHumanWinner = Boolean(
+    winnerRow &&
+      (humanPlayer ? winnerName === humanPlayer.name : /玩家/.test(winnerName))
+  );
+
   if (summary.type === "ron") {
     badge.textContent = isRob ? "抢杠胡" : "点炮胡";
-    headline.textContent = isRob ? "你抢杠胡了" : "胡牌";
+    headline.textContent = isRob
+      ? isHumanWinner
+        ? "你抢杠胡了"
+        : `${winnerName || "对手"} 抢杠胡了`
+      : isHumanWinner
+        ? "你胡牌了"
+        : `${winnerName || "对手"} 胡牌了`;
   } else if (summary.type === "draw") {
     badge.textContent = "流局";
     headline.textContent = "流局";
@@ -1344,13 +1371,10 @@ function renderResult(model) {
     headline.textContent = "本局中止";
   } else {
     badge.textContent = "自摸";
-    headline.textContent = "你自摸了";
+    headline.textContent = isHumanWinner
+      ? "你自摸了"
+      : `${winnerName || "对手"} 自摸了`;
   }
-
-  const winnerRow = summary.rows.find((row) => row.role === "胡牌者") || summary.rows[0];
-  const payerRows = summary.rows.filter((row) => String(row.delta).startsWith("-"));
-  const payers = payerRows.map((row) => row.player).join("、");
-  const discarderRow = summary.rows.find((row) => row.role === "点炮方");
   if (heroScore) {
     heroScore.textContent =
       summary.type === "draw" || summary.type === "abort"
@@ -2104,10 +2128,6 @@ function bindEvents() {
     resultModal.classList.remove("hidden");
     rerender();
   });
-  document.getElementById("closeResult").addEventListener("click", () => {
-    closeOverlay("resultModal", "openResult");
-    rerender();
-  });
   document.getElementById("openReplay").addEventListener("click", (event) => {
     const model = getCurrentViewModel();
     const entry = appState.lobby.recentGames.find((g) => g.gameId === model.gameId);
@@ -2132,12 +2152,6 @@ function bindEvents() {
     await createGame();
   });
 
-  resultModal.addEventListener("click", (event) => {
-    if (event.target === resultModal) {
-      closeOverlay("resultModal", "openResult");
-      rerender();
-    }
-  });
   replayModal.addEventListener("click", (event) => {
     if (event.target === replayModal) {
       closeOverlay("replayModal");

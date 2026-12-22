@@ -1,5 +1,5 @@
 import { Player } from '../core/player';
-import { Tile, TileType } from '../core/tile';
+import { Tile, TileType, createFullTileSet } from '../core/tile';
 import { PlayerAction, GangType, HuType } from '../core/rule-types';
 import { WinConditions } from './win-conditions/win-conditions-main';
 import { ScoreCalculator } from './score-calculator';
@@ -450,23 +450,41 @@ export class RuleEngine {
       return 0;
     }
     
-    // 计算不同类型和牌的向听数
-    const regularShanten = this.calculateRegularShanten(handTiles);
-    const sevenPairsShanten = this.calculateSevenPairsShanten(handTiles);
-    const thirteenOrphansShanten = this.calculateThirteenOrphansShanten(handTiles);
+    // 计算不同类型和牌的向听数（副露会占用门前清所需的面子，七对子与十三幺仅门清可成）
+    const revealedSetsCount = player.revealedSets ? player.revealedSets.length : 0;
+    const regularShanten = this.calculateRegularShanten(handTiles, revealedSetsCount);
+    const sevenPairsShanten =
+      revealedSetsCount === 0 ? this.calculateSevenPairsShanten(handTiles) : Infinity;
+    const thirteenOrphansShanten =
+      revealedSetsCount === 0 ? this.calculateThirteenOrphansShanten(handTiles) : Infinity;
     
     // 返回最小的向听数
     return Math.min(regularShanten, sevenPairsShanten, thirteenOrphansShanten);
   }
   
   /**
+   * 是否听牌：13 张暗牌再摸（或打入）任一种牌即可和，经 canHu 判定，故鬼可代用。
+   * 向听数不认鬼，所以托管/听牌提示不能只看 calculateShanten。
+   * ponytail: 每次调用枚举 34 种牌各跑一次 canHu；上限是快照每次都会调用，升级路径是按手牌指纹缓存。
+   */
+  static isTing(player: Player, ghost: GhostIdentity | null = null): boolean {
+    const seen = new Set<string>();
+    for (const candidate of createFullTileSet()) {
+      const key = `${candidate.type}-${candidate.value}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (this.canHu(player, candidate, {}, { ghost })) return true;
+    }
+    return false;
+  }
+
+  /**
    * 计算普通和牌的向听数 (四组面子+一对将牌)
    * @param handTiles 手牌
+   * @param revealedSetsCount 已亮出的副露面子数（吃/碰/杠）
    * @returns 向听数
    */
-  static calculateRegularShanten(handTiles: Tile[]): number {
-    // 为了简化，使用较为简单的算法估算向听数
-    
+  static calculateRegularShanten(handTiles: Tile[], revealedSetsCount: number = 0): number {
     // 排序手牌，便于计算
     const sortedTiles = [...handTiles].sort((a, b) => {
       if (a.type !== b.type) return a.type.localeCompare(b.type);
@@ -483,14 +501,13 @@ export class RuleEngine {
     
     // 计算已成对的数量和可能的面子数量
     let pairs = 0;
-    let sets = 0;
+    let sets = revealedSetsCount;
     let potentialSets = 0;
     
     // 计算对子和刻子数量
     Object.values(groups).forEach(group => {
       if (group.length >= 3) {
         sets++; // 刻子
-        if (group.length >= 4) potentialSets += 0.5; // 四张牌可以额外形成杠或拆分
       } else if (group.length === 2) {
         pairs++; // 对子
       }
@@ -499,17 +516,14 @@ export class RuleEngine {
     // 计算顺子和可能的顺子
     const sequences = this.countSequences(sortedTiles);
     sets += sequences.complete;
-    potentialSets += sequences.potential * 0.8; // 权重调整
+    // 多余的对子可作为搭子（如对倒听牌），与顺子搭子一起受剩余面子槽位限制
+    potentialSets += Math.max(0, pairs - 1) + sequences.potential;
     
-    // 计算向听数
-    // 完整和牌需要4组面子+1对将
-    const baseSets = 4;
-    const basePairs = 1;
-    
-    let shanten = baseSets - sets + (pairs >= basePairs ? 0 : 1);
-    
-    // 根据潜在组合调整向听数
-    shanten -= Math.min(potentialSets, shanten);
+    // 标准普通和牌向听公式：8 - 2*面子 - 搭子 - 将（最小为0）
+    const completedSets = Math.min(4, sets);
+    const effectivePotential = Math.min(potentialSets, Math.max(0, 4 - completedSets));
+    const hasHead = pairs >= 1 ? 1 : 0;
+    const shanten = 8 - 2 * completedSets - effectivePotential - hasHead;
     
     return Math.max(0, shanten);
   }

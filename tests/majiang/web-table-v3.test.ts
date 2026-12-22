@@ -324,4 +324,10 @@ describe('自动托管 Web 开关贴槽', () => {
     // 点击手牌路径须读取 autoHost 并 early-return
     expect(js).to.match(/autoHost[\s\S]{0,200}return/);
   });
+
+  it('app.js：可开托管时高亮开关并提示已听牌', () => {
+    const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+    expect(js).to.match(/is-ting-hint/);
+    expect(js).to.match(/已听牌/);
+  });
 });

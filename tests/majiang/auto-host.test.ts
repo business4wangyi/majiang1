@@ -3,6 +3,7 @@ import sinon from 'sinon';
 import { GameState } from '../../src/majiang/core/game';
 import { PlayerType } from '../../src/majiang/core/player';
 import { RuleEngine } from '../../src/majiang/core/rule-engine';
+import { FengValue, Tile, TileType } from '../../src/majiang/core/tile';
 import { GameSession, SessionActionError } from '../../src/majiang/session/game-session';
 import * as input from '../../src/majiang/ui/input';
 import { setAutoPlayMode } from '../../src/majiang/config/runtime-state';
@@ -237,6 +238,45 @@ describe('自动托管 auto-host（Session 托管环）', function () {
     expect(on.phase).to.not.equal('ended');
     expect(on.autoHost).to.equal(true);
     expect(on.canEnableAutoHost).to.equal(true);
+  });
+
+  it('有副露且手牌已听（对倒）时 canEnableAutoHost 为 true', () => {
+    const session = GameSession.create({
+      mode: 'api',
+      gameId: 'ah-melds-ting',
+    });
+    session.start();
+    const human = session.game.getAllPlayers().find((p) => p.type === PlayerType.HUMAN)!;
+    human.revealedSets = [
+      {
+        type: 'PENG',
+        tiles: [
+          new Tile(TileType.WAN, 9, 9901),
+          new Tile(TileType.WAN, 9, 9902),
+          new Tile(TileType.WAN, 9, 9903),
+        ],
+      },
+      {
+        type: 'PENG',
+        tiles: [
+          new Tile(TileType.FENG, FengValue.DONG, 9904),
+          new Tile(TileType.FENG, FengValue.DONG, 9905),
+          new Tile(TileType.FENG, FengValue.DONG, 9906),
+        ],
+      },
+    ];
+    human.handTiles = [
+      new Tile(TileType.WAN, 4, 9911),
+      new Tile(TileType.WAN, 4, 9912),
+      new Tile(TileType.WAN, 6, 9913),
+      new Tile(TileType.WAN, 6, 9914),
+      new Tile(TileType.TIAO, 5, 9915),
+      new Tile(TileType.TIAO, 6, 9916),
+      new Tile(TileType.TIAO, 7, 9917),
+      new Tile(TileType.TIAO, 2, 9918),
+    ];
+    expect(RuleEngine.calculateShanten(human)).to.equal(0);
+    expect(session.getTableSnapshot().canEnableAutoHost).to.equal(true);
   });
 
   it('api-bridge：auto_host 请求体包含 enabled', () => {
