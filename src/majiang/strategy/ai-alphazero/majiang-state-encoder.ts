@@ -3,7 +3,7 @@
  * 基于AlphaZero传说级技术栈，适配广东麻将规则
  */
 
-import { Tile, TileType, Player, GameState } from './types';
+import { Tile, TileType, Player, PlayerState, GameState } from './types';
 
 export interface MajiangStateVector {
   // 手牌编码 (34×4 = 136维) - 每种牌的数量分布
@@ -61,8 +61,8 @@ export class MajiangStateEncoder {
    * 编码当前玩家手牌 (136维)
    */
   private static encodeHandTiles(player: Player, output: Float32Array): void {
-    const handTiles = player.getHandTiles();
-    const revealedSets = player.getRevealedSets();
+    const handTiles = player.handTiles;
+    const revealedSets = player.revealedSets;
     
     // 统计手牌中每种牌的数量
     const tileCounts = new Map<string, number>();
@@ -102,14 +102,14 @@ export class MajiangStateEncoder {
     
     // 统计所有玩家的弃牌
     players.forEach(player => {
-      const discardedTiles = player.getDiscardedTiles();
+      const discardedTiles = player.discardedTiles;
       discardedTiles.forEach(tile => {
         const key = this.getTileKey(tile);
         tileCounts.set(key, (tileCounts.get(key) || 0) + 1);
       });
       
       // 统计明牌
-      const revealedSets = player.getRevealedSets();
+      const revealedSets = player.revealedSets;
       revealedSets.forEach(set => {
         set.tiles.forEach(tile => {
           const key = this.getTileKey(tile);
@@ -144,20 +144,20 @@ export class MajiangStateEncoder {
       output[baseIndex] = relativePosition / (this.PLAYER_COUNT - 1); // 归一化到[0,1]
       
       // 手牌数量
-      output[baseIndex + 1] = player.getHandTiles().length / 14.0; // 归一化
+      output[baseIndex + 1] = player.handTiles.length / 14.0; // 归一化
       
       // 明牌数量
-      const revealedCount = player.getRevealedSets().reduce((sum, set) => sum + set.tiles.length, 0);
+      const revealedCount = player.revealedSets.reduce((sum, set) => sum + set.tiles.length, 0);
       output[baseIndex + 2] = revealedCount / 12.0; // 最多12张明牌
       
       // 弃牌数量
-      output[baseIndex + 3] = player.getDiscardedTiles().length / 20.0; // 估计最多20张弃牌
+      output[baseIndex + 3] = player.discardedTiles.length / 20.0; // 估计最多20张弃牌
       
       // 是否是当前玩家
       output[baseIndex + 4] = (index === currentPlayerIndex) ? 1.0 : 0.0;
       
       // 玩家状态 (WAITING=0, ACTING=1)
-      output[baseIndex + 5] = (player.getStatus() === 'ACTING') ? 1.0 : 0.0;
+      output[baseIndex + 5] = (player.state === PlayerState.ACTING) ? 1.0 : 0.0;
       
       // 听牌状态 (简化判断)
       const isListening = this.isPlayerListening(player);
@@ -261,8 +261,8 @@ export class MajiangStateEncoder {
    * 简化的听牌判断
    */
   private static isPlayerListening(player: Player): boolean {
-    const handTiles = player.getHandTiles();
-    const revealedSets = player.getRevealedSets();
+    const handTiles = player.handTiles;
+    const revealedSets = player.revealedSets;
     
     // 简化判断：手牌数量接近胡牌要求
     const totalTiles = handTiles.length + revealedSets.reduce((sum, set) => sum + set.tiles.length, 0);
@@ -273,8 +273,8 @@ export class MajiangStateEncoder {
    * 计算玩家危险度
    */
   private static calculateDangerLevel(player: Player): number {
-    const discardedTiles = player.getDiscardedTiles();
-    const handTiles = player.getHandTiles();
+    const discardedTiles = player.discardedTiles;
+    const handTiles = player.handTiles;
     
     // 基于弃牌和手牌数量的简化危险度计算
     const discardRatio = discardedTiles.length / 20.0;

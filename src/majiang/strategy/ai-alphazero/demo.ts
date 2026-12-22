@@ -5,7 +5,7 @@
 
 import { Game } from '../../core/game';
 import { AIPlayer } from '../agents/ai-player';
-import { createTestMajiangAI, MAJIANG_ALPHAZERO_INFO } from './index';
+import { createTestMajiangAI, MAJIANG_ALPHAZERO_INFO } from '../index';
 
 /**
  * 演示AlphaZero AI的基本使用
