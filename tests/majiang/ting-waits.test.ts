@@ -98,3 +98,91 @@ describe('托管夹具为真听牌', function () {
     });
   }
 });
+
+describe('Session 快照听口字段', function () {
+  this.timeout(60000);
+  let logStub: sinon.SinonStub;
+  let askStub: sinon.SinonStub;
+  beforeEach(() => {
+    logStub = sinon.stub(console, 'log');
+    askStub = sinon.stub(input, 'askQuestion').resolves('n');
+    setAutoPlayMode(false);
+  });
+  afterEach(() => {
+    logStub.restore();
+    askStub.restore();
+  });
+
+  it('ting-peng-ready：13 张态 tingWaits 有值、discardTingHints 为空、canEnableAutoHost 一致', () => {
+    const session = GameSession.create({ mode: 'api', gameId: 'tw-snap-peng', fixture: 'ting-peng-ready' });
+    session.start();
+    const snap = session.getTableSnapshot();
+    expect(snap.tingWaits.map((w) => w.tile)).to.deep.equal(['6筒', '9筒']);
+    for (const w of snap.tingWaits) expect(w.remaining).to.be.within(0, 4);
+    expect(snap.discardTingHints).to.deep.equal([]);
+    expect(snap.canEnableAutoHost).to.equal(snap.tingWaits.length > 0);
+  });
+
+  it('ting-discard-ready：14 张出牌态 discardTingHints 非空且索引合法，tingWaits 为空，不可开托管', () => {
+    const session = GameSession.create({ mode: 'api', gameId: 'tw-snap-discard', fixture: 'ting-discard-ready' });
+    session.start();
+    const snap = session.getTableSnapshot();
+    expect(snap.tingWaits).to.deep.equal([]);
+    expect(snap.canEnableAutoHost).to.equal(false);
+    expect(snap.discardTingHints.length).to.be.greaterThan(0);
+    for (const h of snap.discardTingHints) {
+      expect(h.tileIndex).to.be.within(0, snap.selfHand.length - 1);
+      expect(h.waits.length).to.be.greaterThan(0);
+    }
+    const byTile = Object.fromEntries(
+      snap.discardTingHints.map((h) => [snap.selfHand[h.tileIndex], h.waits.map((w) => w.tile)])
+    );
+    expect(byTile['1筒']).to.deep.equal(['东风']);
+    expect(byTile['东风']).to.deep.equal(['1筒']);
+  });
+
+  it('剩余张数：手牌+牌河+明副露，被碰那张只计一次，最小为 0', () => {
+    const session = GameSession.create({ mode: 'api', gameId: 'tw-remaining' });
+    session.start();
+    expect(session.game.ghostTile).to.equal(null);
+    const players = session.game.getAllPlayers();
+    const human = players.find((p) => p.type === PlayerType.HUMAN)!;
+    const [other, third] = players.filter((p) => p !== human);
+    for (const p of players) {
+      p.discardedTiles = [];
+      p.revealedSets = [];
+    }
+    human.handTiles = [
+      t(W, 1), t(W, 1), t(W, 1), t(W, 2), t(W, 3), t(W, 4),
+      t(W, 5), t(W, 6), t(W, 7), t(S, 5), t(S, 5), t(P, 7), t(P, 8),
+    ];
+    const claimed = t(P, 6);
+    other.discardedTiles.push(t(P, 6), claimed);
+    third.revealedSets = [{ type: 'PENG', tiles: [claimed, t(P, 6), t(P, 6)] } as TileSet];
+    expect(session.getTableSnapshot().tingWaits).to.deep.equal([
+      { tile: '6筒', remaining: 0 },
+      { tile: '9筒', remaining: 4 },
+    ]);
+  });
+
+  it('他家暗杠不计入剩余张数', () => {
+    const session = GameSession.create({ mode: 'api', gameId: 'tw-angang' });
+    session.start();
+    const players = session.game.getAllPlayers();
+    const human = players.find((p) => p.type === PlayerType.HUMAN)!;
+    const other = players.find((p) => p !== human)!;
+    for (const p of players) {
+      p.discardedTiles = [];
+      p.revealedSets = [];
+    }
+    human.handTiles = [
+      t(W, 1), t(W, 1), t(W, 1), t(W, 2), t(W, 3), t(W, 4),
+      t(W, 5), t(W, 6), t(W, 7), t(S, 5), t(S, 5), t(P, 7), t(P, 8),
+    ];
+    other.revealedSets = [
+      { type: 'GANG', source: 'an', tiles: [t(P, 9), t(P, 9), t(P, 9), t(P, 9)] } as TileSet,
+    ];
+    const nine = session.getTableSnapshot().tingWaits.find((w) => w.tile === '9筒');
+    expect(nine?.remaining).to.equal(4);
+  });
+});

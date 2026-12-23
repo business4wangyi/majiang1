@@ -137,8 +137,23 @@ export interface TableSnapshot {
   };
   /** 当前是否开着托管（Session 权威；UI 只读） */
   autoHost: boolean;
-  /** 向听=0 且未终局时可开（UI 灰显/隐藏依据；禁止 UI 自算向听） */
+  /** tingWaits 非空且未终局时可开（UI 灰显依据；禁止 UI 自算向听） */
   canEnableAutoHost: boolean;
+  /** 13 张态听口与剩余张数（Session 权威；UI 只读） */
+  tingWaits: TableTingWait[];
+  /** 14 张出牌态：打出后能听的手牌（Session 权威；UI 只读） */
+  discardTingHints: TableDiscardTingHint[];
+}
+
+export interface TableTingWait {
+  tile: string;
+  remaining: number;
+}
+
+export interface TableDiscardTingHint {
+  /** selfHand 下标 */
+  tileIndex: number;
+  waits: TableTingWait[];
 }
 
 export interface BuildTableSnapshotOptions {
@@ -157,6 +172,8 @@ export interface BuildTableSnapshotOptions {
   replay?: { timeline: TableReplayEntry[] };
   autoHost?: boolean;
   canEnableAutoHost?: boolean;
+  tingWaits?: TableTingWait[];
+  discardTingHints?: TableDiscardTingHint[];
 }
 
 function formatScoreDelta(delta: number): string {
@@ -502,5 +519,7 @@ export function buildTableSnapshotFromGame(
     },
     autoHost: options.autoHost ?? false,
     canEnableAutoHost: options.canEnableAutoHost ?? false,
+    tingWaits: options.tingWaits ?? [],
+    discardTingHints: options.discardTingHints ?? [],
   };
 }

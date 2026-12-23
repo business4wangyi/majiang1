@@ -38,7 +38,7 @@ describe('自动托管 auto-host（Session 托管环）', function () {
     expect(snap.canEnableAutoHost).to.be.a('boolean');
   });
 
-  it('tsumo-ready：可开托管；未开时能胡不自动终局', async () => {
+  it('tsumo-ready：14 张态不可开托管（先胡或出牌）；未开时能胡不自动终局', async () => {
     const session = GameSession.create({
       mode: 'api',
       gameId: 'ah-no-auto-hu',
@@ -46,13 +46,14 @@ describe('自动托管 auto-host（Session 托管环）', function () {
     });
     session.start();
     const before = session.getTableSnapshot();
-    expect(before.canEnableAutoHost).to.equal(true);
+    expect(before.canEnableAutoHost).to.equal(false);
+    expect(before.tingWaits).to.deep.equal([]);
     expect(before.availableActions.some((a) => a.id === 'hu' && a.available)).to.equal(true);
     expect(before.phase).to.equal('player_turn');
     expect(session.getState()).to.not.equal(GameState.ENDED);
   });
 
-  it('向听不为 0 时 enabled:true → SessionActionError 400，autoHost 仍为 false', async () => {
+  it('不听时 enabled:true → SessionActionError 400，autoHost 仍为 false', async () => {
     const session = GameSession.create({
       mode: 'api',
       gameId: 'ah-reject',
@@ -98,13 +99,11 @@ describe('自动托管 auto-host（Session 托管环）', function () {
     const session = GameSession.create({
       mode: 'api',
       gameId: 'ah-toggle',
-      fixture: 'tsumo-ready',
+      fixture: 'ting-off-ready',
     });
     session.start();
     expect(session.getTableSnapshot().canEnableAutoHost).to.equal(true);
 
-    // Task 2 阶段：开托管只改标志（Task 3 前环未接，不会自动胡）
-    // 若 Task 3 已合并，本用例改为「开后立刻终局」见 Task 3/4
     const on = await session.applyAction({ id: 'auto_host', enabled: true });
     expect(on.autoHost).to.equal(true);
 
@@ -115,16 +114,16 @@ describe('自动托管 auto-host（Session 托管环）', function () {
     }
   });
 
-  it('tsumo-ready：开托管后无需人手 hu，对局进入 ended', async () => {
+  it('托管环：14 张能自摸时代胡至 ended（直驱环，入口已不允许 14 张开托管）', async () => {
     const session = GameSession.create({
       mode: 'api',
       gameId: 'ah-auto-tsumo',
       fixture: 'tsumo-ready',
     });
     session.start();
-    const snap = await session.applyAction({ id: 'auto_host', enabled: true });
-    expect(snap.autoHost).to.equal(true);
-    expect(snap.phase).to.equal('ended');
+    const s = session as unknown as { autoHost: boolean; runAutoHostLoop(): Promise<void> };
+    s.autoHost = true;
+    await s.runAutoHostLoop();
     expect(session.getState()).to.equal(GameState.ENDED);
   });
 
@@ -140,7 +139,7 @@ describe('自动托管 auto-host（Session 托管环）', function () {
     expect(session.getState()).to.equal(GameState.ENDED);
   });
 
-  it('ting-discard-ready：开托管后无需人手 discard，推进至 ended（流局或胡）', async () => {
+  it('ting-discard-ready：14 张态不可开托管；直驱托管环可代打至 ended', async () => {
     const session = GameSession.create({
       mode: 'api',
       gameId: 'ah-ting-discard',
@@ -148,12 +147,15 @@ describe('自动托管 auto-host（Session 托管环）', function () {
     });
     session.start();
     const before = session.getTableSnapshot();
-    expect(before.canEnableAutoHost).to.equal(true);
+    expect(before.canEnableAutoHost).to.equal(false);
+    expect(before.discardTingHints.length).to.be.greaterThan(0);
     expect(before.availableActions.some((a) => a.id === 'discard' && a.available)).to.equal(true);
     expect(before.availableActions.some((a) => a.id === 'hu' && a.available)).to.equal(false);
 
-    const snap = await session.applyAction({ id: 'auto_host', enabled: true });
-    expect(snap.phase).to.equal('ended');
+    const s = session as unknown as { autoHost: boolean; runAutoHostLoop(): Promise<void> };
+    s.autoHost = true;
+    await s.runAutoHostLoop();
+    expect(session.getState()).to.equal(GameState.ENDED);
   });
 
   it('关托管：enabled false 后 autoHost=false，且不再自动执行', async () => {
@@ -273,7 +275,6 @@ describe('自动托管 auto-host（Session 托管环）', function () {
       new Tile(TileType.TIAO, 5, 9915),
       new Tile(TileType.TIAO, 6, 9916),
       new Tile(TileType.TIAO, 7, 9917),
-      new Tile(TileType.TIAO, 2, 9918),
     ];
     expect(RuleEngine.calculateShanten(human)).to.equal(0);
     expect(session.getTableSnapshot().canEnableAutoHost).to.equal(true);
