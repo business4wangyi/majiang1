@@ -46,7 +46,7 @@ describe('自动托管 auto-host（Session 托管环）', function () {
     });
     session.start();
     const before = session.getTableSnapshot();
-    expect(before.canEnableAutoHost).to.equal(false);
+    expect(before.canEnableAutoHost).to.equal(before.discardTingHints.length > 0);
     expect(before.tingWaits).to.deep.equal([]);
     expect(before.availableActions.some((a) => a.id === 'hu' && a.available)).to.equal(true);
     expect(before.phase).to.equal('player_turn');
@@ -139,7 +139,7 @@ describe('自动托管 auto-host（Session 托管环）', function () {
     expect(session.getState()).to.equal(GameState.ENDED);
   });
 
-  it('ting-discard-ready：14 张态不可开托管；直驱托管环可代打至 ended', async () => {
+  it('ting-discard-ready：14 张可听态允许开托管，开后自动保听代打至 ended', async () => {
     const session = GameSession.create({
       mode: 'api',
       gameId: 'ah-ting-discard',
@@ -147,14 +147,12 @@ describe('自动托管 auto-host（Session 托管环）', function () {
     });
     session.start();
     const before = session.getTableSnapshot();
-    expect(before.canEnableAutoHost).to.equal(false);
+    expect(before.canEnableAutoHost).to.equal(true);
     expect(before.discardTingHints.length).to.be.greaterThan(0);
     expect(before.availableActions.some((a) => a.id === 'discard' && a.available)).to.equal(true);
     expect(before.availableActions.some((a) => a.id === 'hu' && a.available)).to.equal(false);
 
-    const s = session as unknown as { autoHost: boolean; runAutoHostLoop(): Promise<void> };
-    s.autoHost = true;
-    await s.runAutoHostLoop();
+    await session.applyAction({ id: 'auto_host', enabled: true });
     expect(session.getState()).to.equal(GameState.ENDED);
   });
 

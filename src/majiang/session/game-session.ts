@@ -366,7 +366,8 @@ export class GameSession {
   }
 
   private computeCanEnableAutoHost(): boolean {
-    return this.computeTingInfo().tingWaits.length > 0;
+    const ting = this.computeTingInfo();
+    return ting.tingWaits.length > 0 || ting.discardTingHints.length > 0;
   }
 
   /** 听口与出牌听提示；只调 core getWaitingTiles，不改胡牌公式。按局面指纹缓存。 */

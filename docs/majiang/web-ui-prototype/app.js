@@ -1074,11 +1074,21 @@ function renderHand(model) {
 }
 
 function appendTingWaits(container, waits) {
-  waits.forEach((w, i) => {
-    if (i > 0) container.appendChild(document.createTextNode(" · "));
+  waits.forEach((w) => {
     const item = document.createElement("span");
     item.className = w.remaining === 0 ? "ting-wait is-exhausted" : "ting-wait";
-    item.textContent = `${w.tile} 剩${w.remaining}`;
+    item.setAttribute("aria-label", `${w.tile} 剩${w.remaining}`);
+
+    const tileNode = document.createElement("span");
+    tileNode.className = "ting-wait__tile";
+    applyTileVisual(tileNode, w.tile, { assetClassName: "tile-asset tile-asset--ting-wait" });
+
+    const countNode = document.createElement("span");
+    countNode.className = "ting-wait__count";
+    countNode.textContent = `剩${w.remaining}`;
+
+    item.appendChild(tileNode);
+    item.appendChild(countNode);
     container.appendChild(item);
   });
 }
@@ -1089,29 +1099,50 @@ function renderTingBar(model) {
   const btn = document.getElementById("autoHostBtn");
   if (!bar || !waitsEl || !btn) return;
   const waits = model.tingWaits || [];
+  const discardHints = model.discardTingHints || [];
   const hosting = Boolean(model.autoHost);
   const hasWaits = waits.length > 0;
-  // 托管中即使听口为空也要留着「取消」入口
-  bar.classList.toggle("hidden", model.phase === "ended" || (!hasWaits && !hosting));
+  const hasDiscardTing = !hasWaits && discardHints.length > 0;
+  const selectedHint = hasDiscardTing
+    ? discardHints.find((h) => h.tileIndex === appState.selectedTileIndex) || null
+    : null;
+  // 托管中即使听口为空也要留着「取消」入口；14 张可打出听牌时也显示听牌托管按钮
+  bar.classList.toggle("hidden", model.phase === "ended" || (!hasWaits && !hasDiscardTing && !hosting));
   bar.classList.toggle("is-hosting", hosting);
-  waitsEl.textContent = hasWaits ? "听 " : "";
-  appendTingWaits(waitsEl, waits);
-  btn.textContent = hosting ? "托管中 · 取消" : "托管";
+  waitsEl.textContent = "";
+  if (hasWaits) {
+    const label = document.createElement("span");
+    label.className = "ting-bar__label";
+    label.textContent = "听";
+    waitsEl.appendChild(label);
+    appendTingWaits(waitsEl, waits);
+  } else if (selectedHint) {
+    const label = document.createElement("span");
+    label.className = "ting-bar__label";
+    label.textContent = "打出后听";
+    waitsEl.appendChild(label);
+    appendTingWaits(waitsEl, selectedHint.waits);
+  } else if (hasDiscardTing) {
+    const label = document.createElement("span");
+    label.className = "ting-bar__label";
+    label.textContent = "可听牌";
+    waitsEl.appendChild(label);
+  }
+  btn.textContent = hosting ? "托管中 · 取消" : hasDiscardTing ? "听牌托管" : "托管";
   btn.disabled = appState.submitting || (!hosting && !model.canEnableAutoHost);
   btn.setAttribute("aria-pressed", hosting ? "true" : "false");
   // 只在「刚进入听牌」时提示一次（听口来自快照，UI 不算向听）
   const quiet = model.phase === "ended" || appState.phase === "table_loading" || hosting;
-  if (hasWaits && !appState.lastTingHint && !quiet) showToast("已听牌，可点托管自动胡牌");
-  appState.lastTingHint = hasWaits;
+  if ((hasWaits || hasDiscardTing) && !appState.lastTingHint && !quiet) showToast("已可听牌，可点听牌托管自动胡牌");
+  appState.lastTingHint = hasWaits || hasDiscardTing;
 }
 
 function renderDiscardTingTip(model) {
   const tip = document.getElementById("discardTingTip");
   if (!tip) return;
-  const hint = (model.discardTingHints || []).find((h) => h.tileIndex === appState.selectedTileIndex);
-  tip.classList.toggle("hidden", !hint);
-  tip.textContent = hint ? "打出后 听 " : "";
-  if (hint) appendTingWaits(tip, hint.waits);
+  // 14 张可听牌提示已合并到 tingBar 中与「听牌托管」按钮同行展示，避免重复两行
+  tip.classList.add("hidden");
+  tip.textContent = "";
 }
 
 function bindAutoHostBtn() {

@@ -124,12 +124,12 @@ describe('Session 快照听口字段', function () {
     expect(snap.canEnableAutoHost).to.equal(snap.tingWaits.length > 0);
   });
 
-  it('ting-discard-ready：14 张出牌态 discardTingHints 非空且索引合法，tingWaits 为空，不可开托管', () => {
+  it('ting-discard-ready：14 张出牌态 discardTingHints 非空且索引合法，tingWaits 为空，支持开托管', () => {
     const session = GameSession.create({ mode: 'api', gameId: 'tw-snap-discard', fixture: 'ting-discard-ready' });
     session.start();
     const snap = session.getTableSnapshot();
     expect(snap.tingWaits).to.deep.equal([]);
-    expect(snap.canEnableAutoHost).to.equal(false);
+    expect(snap.canEnableAutoHost).to.equal(true);
     expect(snap.discardTingHints.length).to.be.greaterThan(0);
     for (const h of snap.discardTingHints) {
       expect(h.tileIndex).to.be.within(0, snap.selfHand.length - 1);

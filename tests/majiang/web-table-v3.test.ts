@@ -385,7 +385,7 @@ describe('听口条与托管入口', () => {
   it('首次听牌提示一次：终局 / 加载中 / 托管中不提示', () => {
     const body = js.match(/function renderTingBar[\s\S]*?\n}\n/)?.[0] || '';
     expect(body, '须能截取 renderTingBar').to.not.equal('');
-    expect(body).to.match(/已听牌，可点托管自动胡牌/);
+    expect(body).to.match(/已可听牌，可点听牌托管自动胡牌/);
     expect(body).to.match(/lastTingHint/);
     expect(body).to.match(/ended/);
     expect(body).to.match(/table_loading/);
@@ -393,7 +393,7 @@ describe('听口条与托管入口', () => {
 
   it('托管打到终局后听口条隐藏（autoHost 仍为 true）', () => {
     const body = js.match(/function renderTingBar[\s\S]*?\n}\n/)?.[0] || '';
-    expect(body).to.match(/phase === "ended" \|\| \(!hasWaits && !hosting\)/);
+    expect(body).to.match(/phase === "ended" \|\| \(!hasWaits && !hasDiscardTing && !hosting\)/);
   });
 
   it('样式：剩 0 灰显、托管态换色；旧角标样式已删', () => {
@@ -403,16 +403,17 @@ describe('听口条与托管入口', () => {
     expect(css).to.not.match(/\.auto-host-toggle/);
   });
 
-  it('14 张出牌态：带听角标，选中浮出「打出后 听 …」', () => {
+  it('14 张出牌态：带听角标，听口栏合并展示牌面图与听牌托管按钮', () => {
     expect(html).to.match(/id="discardTingTip"/);
     expect(js).to.match(/discardTingHints/);
     expect(js).to.match(/tile-ting-mark/);
-    expect(js).to.match(/打出后 听 /);
-    const body = js.match(/function renderDiscardTingTip[\s\S]*?\n}\n/)?.[0] || '';
-    expect(body, '须能截取 renderDiscardTingTip').to.match(/selectedTileIndex/);
+    expect(js).to.match(/打出后听/);
+    expect(js).to.match(/tile-asset--ting-wait/);
+    const body = js.match(/function renderTingBar[\s\S]*?\n}\n/)?.[0] || '';
+    expect(body, '须能截取 renderTingBar').to.match(/selectedTileIndex/);
     expect(body).to.match(/appendTingWaits/);
     expect(css).to.match(/\.tile-ting-mark/);
-    expect(css).to.match(/\.discard-ting-tip/);
+    expect(css).to.match(/\.tile-asset--ting-wait/);
   });
 });
 

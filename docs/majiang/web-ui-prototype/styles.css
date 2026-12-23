@@ -2612,17 +2612,69 @@ body {
   gap: 10px;
   width: fit-content;
   margin: 0 auto 6px;
-  padding: 3px 4px 3px 14px;
-  border-radius: 999px;
+  padding: 5px 8px 5px 14px;
+  border-radius: 14px;
   font-size: 0.9rem;
   color: #ffe6b0;
-  background: rgba(20, 14, 6, 0.62);
+  background: rgba(20, 14, 6, 0.72);
   box-shadow: 0 0 0 1px rgba(232, 180, 76, 0.55);
 }
 .ting-bar.hidden { display: none; }
 .ting-wait.is-exhausted {
+.ting-bar__waits {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ting-bar__label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #ffe6b0;
+  margin-right: 2px;
+}
+.ting-wait {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.ting-wait__tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  background: #f8f1e1;
+  border: 1px solid rgba(190, 160, 110, 0.55);
+}
+.ting-wait__tile.has-tile-atlas {
+  background: transparent;
+  border-color: transparent;
+}
+.ting-wait__tile .tile-text-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+.tile-asset--ting-wait .tile-atlas {
+  width: 28px;
+  height: 38px;
+}
+.tile-asset--ting-wait .tile-sprite {
+  width: 24px;
+  height: 32px;
+}
+.ting-wait__count {
+  font-size: 11px;
+  line-height: 1.1;
+  color: #f6dca0;
+}
   opacity: 0.4;
   text-decoration: line-through;
+}
+.ting-wait.is-exhausted .ting-wait__count {
 }
 .ting-bar__host {
   padding: 3px 14px;
