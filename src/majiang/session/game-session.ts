@@ -1119,7 +1119,7 @@ export class GameSession {
 
   /**
    * 听牌响应窗：可碰不可胡 → 托管应自动过。
-   * ponytail: brief 的 55+孤张 向听≠0；改为 455 条（仍两张 5 条）以过安装断言，不改 core。
+   * 手牌 111 234 567万 55条 78筒：真听 6筒/9筒，碰 5条 不胡。
    */
   private installTingPengReadyFixture(): void {
     const players = this.game.getAllPlayers();
@@ -1143,13 +1143,13 @@ export class GameSession {
       new Tile(TileType.WAN, 2, 9904),
       new Tile(TileType.WAN, 3, 9905),
       new Tile(TileType.WAN, 4, 9906),
-      new Tile(TileType.TIAO, 4, 9907),
-      new Tile(TileType.TIAO, 5, 9908),
-      new Tile(TileType.TIAO, 5, 9909),
-      new Tile(TileType.TONG, 7, 9910),
-      new Tile(TileType.TONG, 8, 9911),
-      new Tile(TileType.TONG, 9, 9912),
-      new Tile(TileType.FENG, FengValue.DONG, 9913),
+      new Tile(TileType.WAN, 5, 9907),
+      new Tile(TileType.WAN, 6, 9908),
+      new Tile(TileType.WAN, 7, 9909),
+      new Tile(TileType.TIAO, 5, 9910),
+      new Tile(TileType.TIAO, 5, 9911),
+      new Tile(TileType.TONG, 7, 9912),
+      new Tile(TileType.TONG, 8, 9913),
     ];
     human.sortHand();
 
@@ -1200,13 +1200,13 @@ export class GameSession {
       new Tile(TileType.WAN, 2, 9924),
       new Tile(TileType.WAN, 3, 9925),
       new Tile(TileType.WAN, 4, 9926),
-      new Tile(TileType.TIAO, 4, 9927),
-      new Tile(TileType.TIAO, 5, 9928),
-      new Tile(TileType.TIAO, 5, 9929),
-      new Tile(TileType.TONG, 7, 9930),
-      new Tile(TileType.TONG, 8, 9931),
-      new Tile(TileType.TONG, 9, 9932),
-      new Tile(TileType.FENG, FengValue.DONG, 9933),
+      new Tile(TileType.WAN, 5, 9927),
+      new Tile(TileType.WAN, 6, 9928),
+      new Tile(TileType.WAN, 7, 9929),
+      new Tile(TileType.TIAO, 5, 9930),
+      new Tile(TileType.TIAO, 5, 9931),
+      new Tile(TileType.TONG, 7, 9932),
+      new Tile(TileType.TONG, 8, 9933),
     ];
     human.sortHand();
 

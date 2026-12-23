@@ -1,8 +1,12 @@
 import { expect } from 'chai';
+import sinon from 'sinon';
+import { setAutoPlayMode } from '../../src/majiang/config/runtime-state';
 import { Player, PlayerType } from '../../src/majiang/core/player';
 import { RuleEngine } from '../../src/majiang/core/rule-engine';
 import { TileSet } from '../../src/majiang/core/rule-types';
 import { Tile, TileType } from '../../src/majiang/core/tile';
+import { GameSession } from '../../src/majiang/session/game-session';
+import * as input from '../../src/majiang/ui/input';
 
 let nextId = 6000;
 const t = (type: TileType, value: number) => new Tile(type, value, nextId++);
@@ -66,4 +70,31 @@ describe('RuleEngine.getWaitingTiles 听口', () => {
     expect(RuleEngine.getWaitingTiles(p, null)).to.have.length(0);
     expect(RuleEngine.isTing(p, null)).to.equal(false);
   });
+});
+
+describe('托管夹具为真听牌', function () {
+  this.timeout(60000);
+  let logStub: sinon.SinonStub;
+  let askStub: sinon.SinonStub;
+  beforeEach(() => {
+    logStub = sinon.stub(console, 'log');
+    askStub = sinon.stub(input, 'askQuestion').resolves('n');
+    setAutoPlayMode(false);
+  });
+  afterEach(() => {
+    logStub.restore();
+    askStub.restore();
+  });
+
+  for (const fixture of ['ting-peng-ready', 'ting-off-ready'] as const) {
+    it(`${fixture}：人类 13 张手牌 canHu 真听 6筒 9筒`, () => {
+      const session = GameSession.create({ mode: 'api', gameId: `tw-${fixture}`, fixture });
+      session.start();
+      const human = session.game.getAllPlayers().find((p) => p.type === PlayerType.HUMAN)!;
+      expect(labels(RuleEngine.getWaitingTiles(human, session.game.ghostTile))).to.deep.equal([
+        '6筒',
+        '9筒',
+      ]);
+    });
+  }
 });
