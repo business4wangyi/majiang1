@@ -36,7 +36,7 @@ describe('CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01', () => {
     expect(south?.[0]).to.match(/left:\s*50%/);
     expect(south?.[0]).to.match(/translateX\(-50%\)/);
     expect(north?.[0]).to.match(/left:\s*50%/);
-    expect(css).to.match(/\.score-core\s*\{[^}]*inset:\s*50px 74px 52px/);
+    expect(css).to.match(/\.score-core\s*\{[^}]*inset:\s*48px 56px 50px/);
   });
 
   it('桌心为方盘合同类名，动作条为印章条', () => {

@@ -883,7 +883,7 @@ body {
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  gap: 1px;
+  gap: 4px;
 }
 
 .opp-hand-north .opp-tile {
@@ -943,7 +943,7 @@ body {
 .opp-hand-east .opp-tile {
   width: 74px;
   height: 32px;
-  margin-top: -9px;
+  margin-top: -4px;
   border-radius: 3px;
 }
 
@@ -985,7 +985,7 @@ body {
 @media (max-width: 820px) {
   .opp-hand-north {
     top: 4px;
-    gap: 1px;
+    gap: 2px;
   }
 
   .opp-hand-north .opp-tile {
@@ -1014,7 +1014,7 @@ body {
   .opp-hand-east .opp-tile {
     width: 36px;
     height: 16px;
-    margin-top: -4px;
+    margin-top: -2px;
   }
 
   .opp-hand-west .opp-tile {
@@ -1031,15 +1031,14 @@ body {
 }
 
 .table-center {
-  /* 牌河围贴桌心：车道相对盘心偏移，随盘尺寸/断点改这两项即可 */
+  /* 牌河围贴桌心：车道靠盘一侧钉在盘边外 gap 处，行数增加只向外长 */
   --disk-w: 236px;
   --disk-h: 228px;
-  --river-gap: 12px;
-  --river-tile-h: 36px;
-  --river-clear-y: calc(var(--disk-h) / 2 + var(--river-gap) + var(--river-tile-h) / 2);
-  --river-clear-x: calc(var(--disk-w) / 2 + var(--river-gap) + var(--river-tile-h) / 2);
+  --river-gap: 18px;
+  --river-clear-y: calc(var(--disk-h) / 2 + var(--river-gap));
+  --river-clear-x: calc(var(--disk-w) / 2 + var(--river-gap));
   position: absolute;
-  inset: 96px 148px 156px;
+  inset: 120px 148px 132px;
   border-radius: 14px;
   border: none;
   background: transparent;
@@ -1159,7 +1158,7 @@ body {
 .score-wind {
   position: absolute;
   z-index: 1;
-  width: 64px;
+  width: 48px;
   text-align: center;
   font-weight: 700;
   color: #f2d58f;
@@ -1171,7 +1170,7 @@ body {
 .score-wind span {
   display: block;
   margin-top: 3px;
-  font-size: 18px;
+  font-size: 16px;
   color: #f7f3e7;
   letter-spacing: 0;
   white-space: nowrap;
@@ -1203,14 +1202,14 @@ body {
 
 .score-core {
   position: absolute;
-  inset: 50px 74px 52px;
+  inset: 48px 56px 50px;
   border-radius: 12px;
   border: 1px solid rgba(244, 214, 138, 0.4);
   background: linear-gradient(180deg, rgba(10, 28, 20, 0.96), rgba(6, 16, 12, 0.98));
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: 6px;
+  gap: 4px;
   box-shadow:
     inset 0 0 0 1px rgba(255, 238, 178, 0.08),
     inset 0 -12px 20px rgba(0, 0, 0, 0.35);
@@ -1218,6 +1217,7 @@ body {
 
 .score-round {
   font-size: 22px;
+  white-space: nowrap;
   font-weight: 800;
   color: #f5d481;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.52);
@@ -1812,22 +1812,23 @@ body {
   z-index: 2;
   width: max-content;
   pointer-events: none;
+  transform-origin: 50% 0;
 }
 
 .river-lane--north {
-  transform: translate(-50%, -50%) translateY(calc(-1 * var(--river-clear-y))) rotate(180deg);
+  transform: translateX(-50%) translateY(calc(-1 * var(--river-clear-y))) rotate(180deg);
 }
 
 .river-lane--south {
-  transform: translate(-50%, -50%) translateY(var(--river-clear-y));
+  transform: translateX(-50%) translateY(var(--river-clear-y));
 }
 
 .river-lane--west {
-  transform: translate(-50%, -50%) translateX(calc(-1 * var(--river-clear-x))) rotate(90deg);
+  transform: translateX(-50%) translateX(calc(-1 * var(--river-clear-x))) rotate(90deg);
 }
 
 .river-lane--east {
-  transform: translate(-50%, -50%) translateX(var(--river-clear-x)) rotate(-90deg);
+  transform: translateX(-50%) translateX(var(--river-clear-x)) rotate(-90deg);
 }
 
 .river-grid {
@@ -4226,8 +4227,8 @@ td {
   }
 
   .table-center {
-    --disk-w: 196px;
-    --disk-h: 188px;
+    --disk-w: 216px;
+    --disk-h: 208px;
     inset: 80px 60px 122px;
   }
 
@@ -4331,8 +4332,7 @@ td {
   .table-center {
     --disk-w: 188px;
     --disk-h: 176px;
-    --river-gap: 8px;
-    --river-tile-h: 30px;
+    --river-gap: 12px;
     inset: 72px 18px 88px;
     transform: none;
   }
