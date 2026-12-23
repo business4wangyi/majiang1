@@ -1291,24 +1291,19 @@ export class GameEventHandler {
     displayManager.printWarning(`轮到您出牌，请选择要打出的牌(输入序号1-${player.handTiles.length})`);
     displayManager.printWarning(`输入h查看手牌详情，输入q退出游戏\n`);
     
-    // 获取玩家输入
-    displayManager.printWarning('请输入您要打出的牌的序号:');
-    
-    // 获取用户输入的索引
-    getNextDiscardIndex(player.handTiles.length, async (tileIndex) => {
-      if (tileIndex !== -1) {
-        const discardedTile = this.currentPlayerDiscard(tileIndex);
+    // 须等到真正打出才返回，否则主循环会在人类出牌前切到下家，导致手牌数错乱
+    let tileIndex = -1;
+    while (tileIndex < 0) {
+      displayManager.printWarning('请输入您要打出的牌的序号:');
+      tileIndex = await getNextDiscardIndex(player.handTiles.length);
+      if (tileIndex === -2) displayManager.displayPlayerHand(player);
+    }
 
-        displayManager.printSuccess(`${player.name} 打出了 ${discardedTile.toString()}`);
-        
-        // 检查其他玩家是否可以对此牌进行操作
-        await this.checkOtherPlayersResponse(discardedTile);
-      } else {
-        errorLog('程序错误排查问题')
-        throw new Error('手牌数量无效');
-      }
+    const discardedTile = this.currentPlayerDiscard(tileIndex);
+    displayManager.printSuccess(`${player.name} 打出了 ${discardedTile.toString()}`);
 
-    });
+    // 检查其他玩家是否可以对此牌进行操作
+    await this.checkOtherPlayersResponse(discardedTile);
   }
 
   /**

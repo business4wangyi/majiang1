@@ -1,4 +1,6 @@
 import { expect } from 'chai';
+import * as sinon from 'sinon';
+import * as input from '../../src/majiang/ui/input';
 import { Game, GameState } from '../../src/majiang/core/game';
 import { Player, PlayerState, PlayerType } from '../../src/majiang/core/player';
 import { Tile, TileType } from '../../src/majiang/core/tile';
@@ -93,5 +95,28 @@ describe('手牌数量与回合守卫（CLI 多轮偶现异常）', () => {
     // 跳过摸牌后仍保持 +1，可供出牌
     expect(next.handTiles.length).to.equal(next.getExpectedHandSize(false) + 1);
     expect(next.state).to.equal(PlayerState.ACTING);
+  });
+
+  it('人类出牌：须等到有效输入真正打出才返回，无效输入重新提示而非抛错', async () => {
+    const game = new Game();
+    game.setupPlayers(false);
+    const handler = new GameEventHandler(game, TileManager.getInstance());
+    handler.startGame();
+    const human = game.getCurrentPlayer();
+    expect(human.type).to.equal(PlayerType.HUMAN);
+    const before = human.handTiles.length;
+
+    const answers = [-1, -2, 0];
+    const stub = sinon.stub(input, 'getNextDiscardIndex').callsFake(async () => {
+      await new Promise((r) => setTimeout(r, 5));
+      return answers.shift() as number;
+    });
+    try {
+      await handler.handleCurrentPlayerDiscard();
+      expect(stub.callCount).to.equal(3);
+      expect(human.handTiles.length).to.equal(before - 1);
+    } finally {
+      stub.restore();
+    }
   });
 });
