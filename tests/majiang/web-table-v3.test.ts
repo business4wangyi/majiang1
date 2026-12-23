@@ -391,6 +391,11 @@ describe('听口条与托管入口', () => {
     expect(body).to.match(/table_loading/);
   });
 
+  it('托管打到终局后听口条隐藏（autoHost 仍为 true）', () => {
+    const body = js.match(/function renderTingBar[\s\S]*?\n}\n/)?.[0] || '';
+    expect(body).to.match(/phase === "ended" \|\| \(!hasWaits && !hosting\)/);
+  });
+
   it('样式：剩 0 灰显、托管态换色；旧角标样式已删', () => {
     expect(css).to.match(/\.ting-wait\.is-exhausted/);
     expect(css).to.match(/\.ting-bar\.is-hosting/);

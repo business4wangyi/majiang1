@@ -32,6 +32,7 @@ describe('RuleEngine.getWaitingTiles 听口', () => {
       t(W, 5), t(W, 6), t(W, 7), t(S, 5), t(S, 5), t(P, 7), t(P, 8),
     ]);
     expect(labels(RuleEngine.getWaitingTiles(p, null))).to.deep.equal(['6筒', '9筒']);
+    expect(RuleEngine.isTing(p, null)).to.equal(true);
   });
 
   it('单钓：111 234万 345条 789筒 东 → 只听 东风', () => {

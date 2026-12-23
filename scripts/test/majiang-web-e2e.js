@@ -861,6 +861,7 @@ async function assertTingBarAutoHostViaUi(base) {
       return api && !api.isSubmitting() && api.getPhase() === 'ended';
     }, null, { timeout: 30000 });
     await page.waitForSelector('#resultModal:not(.hidden)', { timeout: 10000 });
+    await page.waitForSelector('#tingBar.hidden', { state: 'attached', timeout: 10000 });
     return { markCount, tip, barText, ended: true };
   });
 }

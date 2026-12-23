@@ -1092,7 +1092,7 @@ function renderTingBar(model) {
   const hosting = Boolean(model.autoHost);
   const hasWaits = waits.length > 0;
   // 托管中即使听口为空也要留着「取消」入口
-  bar.classList.toggle("hidden", !hasWaits && !hosting);
+  bar.classList.toggle("hidden", model.phase === "ended" || (!hasWaits && !hosting));
   bar.classList.toggle("is-hosting", hosting);
   waitsEl.textContent = hasWaits ? "听 " : "";
   appendTingWaits(waitsEl, waits);

@@ -480,7 +480,13 @@ export class RuleEngine {
   }
 
   static isTing(player: Player, ghost: GhostIdentity | null = null): boolean {
-    return this.getWaitingTiles(player, ghost).length > 0;
+    const seen = new Set<string>();
+    return createFullTileSet().some((candidate) => {
+      const key = `${candidate.type}-${candidate.value}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return this.canHu(player, candidate, {}, { ghost });
+    });
   }
 
   /**
