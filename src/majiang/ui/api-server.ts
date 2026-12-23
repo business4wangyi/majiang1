@@ -6,6 +6,7 @@ import {
   GameSession,
   SessionActionError,
   SessionActionInput,
+  parseInitialScores,
   parseMeldFixture,
 } from '../session/game-session';
 
@@ -41,10 +42,16 @@ export function createMajiangApiApp(
 
   app.post('/games', (req: Request, res: Response) => {
     const id = randomUUID();
-    const body = (req.body || {}) as { fixture?: unknown; enableGhost?: unknown };
+    const body = (req.body || {}) as {
+      fixture?: unknown;
+      enableGhost?: unknown;
+      initialScores?: unknown;
+    };
     let fixture;
+    let initialScores;
     try {
       fixture = parseMeldFixture(body.fixture);
+      initialScores = parseInitialScores(body.initialScores);
     } catch (err) {
       if (err instanceof SessionActionError) {
         res.status(400).json({ error: err.message });
@@ -53,7 +60,13 @@ export function createMajiangApiApp(
       throw err;
     }
     const enableGhost = body.enableGhost === true;
-    const session = GameSession.create({ mode: 'api', gameId: id, fixture, enableGhost });
+    const session = GameSession.create({
+      mode: 'api',
+      gameId: id,
+      fixture,
+      enableGhost,
+      initialScores,
+    });
     session.start();
     store.set(id, session);
     res.status(201).json({

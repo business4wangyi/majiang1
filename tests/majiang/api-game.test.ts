@@ -162,4 +162,48 @@ describe('CAP-API-GAME / MJ-ACC-API-01', function () {
       );
     }
   });
+
+  it('HTTP：POST /games 带 initialScores 继承四家初始积分，非法入参返回 400', async () => {
+    const { app } = createMajiangApiApp();
+    const server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    const base = `http://127.0.0.1:${port}`;
+
+    try {
+      const inherited = await requestJson(base, 'POST', '/games', {
+        initialScores: {
+          '东家(玩家)': 24,
+          '南家(AI)': -8,
+          '西家(AI)': -8,
+          '北家(AI)': -8,
+        },
+      });
+      expect(inherited.status).to.equal(201);
+      const byName: Record<string, number> = {};
+      for (const s of inherited.json.snapshot.seats) {
+        byName[s.name] = s.score;
+      }
+      expect(byName).to.deep.equal({
+        '东家(玩家)': 24,
+        '南家(AI)': -8,
+        '西家(AI)': -8,
+        '北家(AI)': -8,
+      });
+
+      const badType = await requestJson(base, 'POST', '/games', {
+        initialScores: [1, 2, 3, 4],
+      });
+      expect(badType.status).to.equal(400);
+
+      const badVal = await requestJson(base, 'POST', '/games', {
+        initialScores: { '东家(玩家)': '24' },
+      });
+      expect(badVal.status).to.equal(400);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((err) => (err ? reject(err) : resolve()))
+      );
+    }
+  });
 });

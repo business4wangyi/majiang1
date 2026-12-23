@@ -39,6 +39,10 @@
     var body = {
       enableGhost: !!(ctx && ctx.lobby && ctx.lobby.enableGhost),
     };
+    var totals = ctx && ctx.sessionScore && ctx.sessionScore.totalsByPlayer;
+    if (totals && typeof totals === "object" && Object.keys(totals).length > 0) {
+      body.initialScores = totals;
+    }
     try {
       var q = new URLSearchParams(global.location.search || "");
       var fixture = q.get("fixture");

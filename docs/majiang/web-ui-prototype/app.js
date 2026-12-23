@@ -1976,7 +1976,7 @@ async function createGame() {
   try {
     // 先在大厅等 API 结果，避免未就绪时渲染默认演示快照导致误操作
     // 再来一局：沿用 lobby.enableGhost（同模式）；会话累计不在此清零（F-23/F-26）
-    const result = await handler({ lobby: appState.lobby });
+    const result = await handler({ lobby: appState.lobby, sessionScore: appState.sessionScore });
     if (!result.ok) throw new Error(result.message || "创建失败");
 
     appState.route = "table";

@@ -76,6 +76,8 @@ export interface GameSessionOptions {
    * true → tuidaohuGhostEntry；false/未传 → tuidaohuNoGhostEntry（关错误字牌当花）。
    */
   enableGhost?: boolean;
+  /** 续局继承：按玩家名传入的初始累计积分 */
+  initialScores?: Record<string, number>;
 }
 
 /** CAP-API-GAME / CAP-WEB-BRIDGE：客户端提交的动作（状态机仍在服务端 Session） */
@@ -106,6 +108,21 @@ export function parseMeldFixture(raw: unknown): SessionFixtureId | undefined {
     return raw as SessionFixtureId;
   }
   throw new SessionActionError(`unknown fixture: ${raw}`);
+}
+
+export function parseInitialScores(raw: unknown): Record<string, number> | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new SessionActionError('invalid initialScores: expected object');
+  }
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v !== 'number' || !Number.isFinite(v)) {
+      throw new SessionActionError(`invalid initialScores value for "${k}"`);
+    }
+    out[k] = v;
+  }
+  return out;
 }
 
 const ACTION_ID_TO_ENUM: Record<string, PlayerAction> = {
@@ -173,6 +190,15 @@ export class GameSession {
     } else {
       setAutoPlayMode(false);
       game.setupPlayers(false);
+    }
+
+    if (options.initialScores) {
+      for (const player of game.getAllPlayers()) {
+        const inherited = options.initialScores[player.name];
+        if (typeof inherited === 'number' && Number.isFinite(inherited)) {
+          player.score = inherited;
+        }
+      }
     }
 
     const handler = new GameEventHandler(game, TileManager.getInstance());
