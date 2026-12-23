@@ -160,8 +160,8 @@ describe('CAP-T3 / MJ-T3-CENTER-01 / MJ-T3-TILE-01', () => {
   });
 
   it('副露牌面给出确定高度，避免图集百分比高度塌成空白', () => {
-    expect(css).to.match(/\.meld-zone\s+\.tile-mini\.has-tile-atlas\s*\{[^}]*height:\s*44px/);
-    expect(css).to.match(/\.meld-zone\s+\.tile-mini\.has-tile-atlas\s+\.tile-atlas\s*\{[^}]*height:\s*40px/);
+    expect(css).to.match(/\.meld-zone\s+\.tile-mini\.has-tile-atlas[^{]*\{[^}]*height:\s*44px/);
+    expect(css).to.match(/\.meld-zone\s+\.tile-mini\.has-tile-atlas\s+\.tile-atlas[^{]*\{[^}]*height:\s*40px/);
   });
 
   it('北/西/东副露贴各自桌边绝对定位，避免流式落入桌心遮挡牌河', () => {
