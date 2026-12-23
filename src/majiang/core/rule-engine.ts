@@ -463,19 +463,24 @@ export class RuleEngine {
   }
   
   /**
-   * 是否听牌：13 张暗牌再摸（或打入）任一种牌即可和，经 canHu 判定，故鬼可代用。
+   * 听口：13 张暗牌再摸（或打入）哪些牌即可和，经 canHu 判定，故鬼可代用。
    * 向听数不认鬼，所以托管/听牌提示不能只看 calculateShanten。
-   * ponytail: 每次调用枚举 34 种牌各跑一次 canHu；上限是快照每次都会调用，升级路径是按手牌指纹缓存。
+   * ponytail: 每次调用枚举 34 种牌各跑一次 canHu；Session 按局面指纹缓存。
    */
-  static isTing(player: Player, ghost: GhostIdentity | null = null): boolean {
+  static getWaitingTiles(player: Player, ghost: GhostIdentity | null = null): Tile[] {
     const seen = new Set<string>();
+    const waits: Tile[] = [];
     for (const candidate of createFullTileSet()) {
       const key = `${candidate.type}-${candidate.value}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      if (this.canHu(player, candidate, {}, { ghost })) return true;
+      if (this.canHu(player, candidate, {}, { ghost })) waits.push(candidate);
     }
-    return false;
+    return waits;
+  }
+
+  static isTing(player: Player, ghost: GhostIdentity | null = null): boolean {
+    return this.getWaitingTiles(player, ghost).length > 0;
   }
 
   /**
