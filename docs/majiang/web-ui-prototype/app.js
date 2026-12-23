@@ -442,7 +442,7 @@ function openGhostDiscardConfirm(tileIndex, tile) {
   if (confirmBtn) confirmBtn.textContent = (UiCopy.table && UiCopy.table.ghostDiscardConfirm) || "确认打出";
   if (tileEl) {
     tileEl.innerHTML = "";
-    applyTileVisual(tileEl, tile, { assetClassName: "tile-asset tile-asset--mini" });
+    applyTileVisual(tileEl, tile, { assetClassName: "tile-asset tile-asset--target" });
   }
   modal.classList.remove("hidden");
   // 默认聚焦「取消」，避免连按 Enter 误打鬼牌
