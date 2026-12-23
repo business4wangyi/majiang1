@@ -410,7 +410,48 @@ function closeOverlay(overlayId, focusTargetId) {
 }
 
 function hasOpenOverlay() {
-  return !document.getElementById("actionExplainDrawer").classList.contains("hidden") || !document.getElementById("replayModal").classList.contains("hidden") || !document.getElementById("resultModal").classList.contains("hidden");
+  const ghostModal = document.getElementById("ghostDiscardModal");
+  return (
+    !document.getElementById("actionExplainDrawer").classList.contains("hidden") ||
+    !document.getElementById("replayModal").classList.contains("hidden") ||
+    !document.getElementById("resultModal").classList.contains("hidden") ||
+    Boolean(ghostModal && !ghostModal.classList.contains("hidden"))
+  );
+}
+
+function openGhostDiscardConfirm(tileIndex, tile) {
+  const modal = document.getElementById("ghostDiscardModal");
+  if (!modal) {
+    submitAction("discard", undefined, { confirmedGhostDiscard: true });
+    return;
+  }
+  appState.pendingGhostDiscard = { tileIndex, tile };
+  appState.lastFocusedElement = document.activeElement;
+  const titleEl = document.getElementById("ghostDiscardTitle");
+  const msgEl = document.getElementById("ghostDiscardMessage");
+  const tileEl = document.getElementById("ghostDiscardTile");
+  const cancelBtn = document.getElementById("ghostDiscardCancelBtn");
+  const confirmBtn = document.getElementById("ghostDiscardConfirmBtn");
+  const label = normalizeTileLabel(tile);
+  if (titleEl) titleEl.textContent = (UiCopy.table && UiCopy.table.ghostDiscardTitle) || "确认打出鬼牌？";
+  if (msgEl) {
+    const hint = (UiCopy.table && UiCopy.table.ghostDiscardHint) || "鬼牌可代替任意牌凑胡，打出后不可撤销。";
+    msgEl.textContent = `「${label}」是本局鬼牌，${hint}`;
+  }
+  if (cancelBtn) cancelBtn.textContent = (UiCopy.table && UiCopy.table.ghostDiscardCancel) || "取消";
+  if (confirmBtn) confirmBtn.textContent = (UiCopy.table && UiCopy.table.ghostDiscardConfirm) || "确认打出";
+  if (tileEl) {
+    tileEl.innerHTML = "";
+    applyTileVisual(tileEl, tile, { assetClassName: "tile-asset tile-asset--mini" });
+  }
+  modal.classList.remove("hidden");
+  // 默认聚焦「取消」，避免连按 Enter 误打鬼牌
+  if (cancelBtn) cancelBtn.focus();
+}
+
+function closeGhostDiscardConfirm() {
+  appState.pendingGhostDiscard = null;
+  return closeOverlay("ghostDiscardModal");
 }
 
 function getVisibleActionButtons() {
@@ -2027,12 +2068,21 @@ async function createGame() {
   }
 }
 
-async function submitAction(actionId, chiCombinationIndex) {
+async function submitAction(actionId, chiCombinationIndex, options) {
   if (appState.phase === "table_loading" || appState.tableSnapshot.phase === "ended") {
     appState.inlineError = makeRecoverableError("本局已结束或仍在加载，当前不可提交动作");
     showToast("当前不可操作", "error");
     rerender();
     return;
+  }
+  if (actionId === "discard" && !(options && options.confirmedGhostDiscard)) {
+    const currentModel = getCurrentViewModel();
+    const selectedIndex = appState.selectedTileIndex;
+    const selectedTile = selectedIndex === null ? null : currentModel.selfHand[selectedIndex];
+    if (selectedTile && isGhostHandTile(selectedTile, currentModel)) {
+      openGhostDiscardConfirm(selectedIndex, selectedTile);
+      return;
+    }
   }
   if (actionId === "chi" && !Number.isInteger(chiCombinationIndex)) {
     const currentModel = getCurrentViewModel();
@@ -2273,10 +2323,42 @@ function bindEvents() {
     }
   });
 
+  const ghostDiscardModal = document.getElementById("ghostDiscardModal");
+  const ghostDiscardCancelBtn = document.getElementById("ghostDiscardCancelBtn");
+  const ghostDiscardConfirmBtn = document.getElementById("ghostDiscardConfirmBtn");
+  if (ghostDiscardModal) {
+    ghostDiscardModal.addEventListener("click", (event) => {
+      if (event.target === ghostDiscardModal) {
+        closeGhostDiscardConfirm();
+      }
+    });
+  }
+  if (ghostDiscardCancelBtn) {
+    ghostDiscardCancelBtn.addEventListener("click", () => {
+      closeGhostDiscardConfirm();
+    });
+  }
+  if (ghostDiscardConfirmBtn) {
+    ghostDiscardConfirmBtn.addEventListener("click", async () => {
+      const pending = appState.pendingGhostDiscard;
+      closeGhostDiscardConfirm();
+      if (!pending) return;
+      const currentModel = getCurrentViewModel();
+      const canDiscard =
+        !currentModel.autoHost &&
+        currentModel.phase === "player_turn" &&
+        (currentModel.availableActions || []).some((a) => a.id === "discard" && a.available);
+      if (!canDiscard) return;
+      appState.selectedTileIndex = pending.tileIndex;
+      await submitAction("discard", undefined, { confirmedGhostDiscard: true });
+    });
+  }
+
   const handleKeyboardShortcut = (event) => {
     const model = getCurrentViewModel();
     if (event.key === "Escape") {
       const closed =
+        closeGhostDiscardConfirm() ||
         closeOverlay("actionExplainDrawer", "openActionExplainDrawerBtn") ||
         closeOverlay("replayModal") ||
         closeOverlay("resultModal", "openResult");

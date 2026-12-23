@@ -280,6 +280,18 @@ describe('F-Table 局内桌心与响应', () => {
     expect(js).to.not.match(/RuleEngine\.can(Hu|Peng|Gang)/);
     expect(js).to.not.match(/computeGhostFromIndicator/);
   });
+
+  it('鬼牌局打出鬼牌时触发二次确认弹窗；默认聚焦取消防误触', () => {
+    const uiCopy = fs.readFileSync(path.join(protoRoot, 'ui-copy.js'), 'utf8');
+    expect(html).to.match(/id=["']ghostDiscardModal["']/);
+    expect(html).to.match(/id=["']ghostDiscardConfirmBtn["']/);
+    expect(html).to.match(/id=["']ghostDiscardCancelBtn["']/);
+    expect(js).to.match(/function openGhostDiscardConfirm/);
+    expect(js).to.match(/actionId === ["']discard["'][\s\S]{0,320}isGhostHandTile/);
+    expect(js).to.match(/confirmedGhostDiscard:\s*true/);
+    expect(js).to.match(/cancelBtn\.focus\(\)/);
+    expect(uiCopy).to.match(/ghostDiscardTitle:\s*["']确认打出鬼牌？["']/);
+  });
 });
 
 describe('ResultModal 广东结算范式合同', () => {

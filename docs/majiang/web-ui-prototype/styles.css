@@ -3821,6 +3821,60 @@ td {
   grid-template-columns: 1fr;
 }
 
+.ghost-discard-modal-panel {
+  max-width: 360px;
+  width: min(92vw, 360px);
+  padding: 20px;
+}
+
+.ghost-discard-title {
+  margin: 0 0 12px;
+  font-size: 18px;
+  color: #f6e7c1;
+}
+
+.ghost-discard-body {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ghost-discard-tile {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 60px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 0 0 2px #d9a74a;
+}
+
+.ghost-discard-message {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #e6efe8;
+}
+
+#ghostDiscardModal .ghost-discard-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.ghost-discard-confirm-btn {
+  background: linear-gradient(180deg, #d85a4a, #b23b2c);
+  border-color: rgba(255, 210, 200, 0.45);
+  color: #fff;
+}
+
+.ghost-discard-confirm-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
 .result-diag {
   margin-top: 8px;
   border-radius: 8px;

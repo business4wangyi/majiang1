@@ -66,6 +66,10 @@
     wallEmptyLabel: "空",
     wallEmptyHint: "牌山已空",
     robKongLabel: "抢杠胡",
+    ghostDiscardTitle: "确认打出鬼牌？",
+    ghostDiscardHint: "鬼牌可代替任意牌凑胡，打出后不可撤销。",
+    ghostDiscardConfirm: "确认打出",
+    ghostDiscardCancel: "取消",
     /** 验收模式可显示；正式对局必须隐藏 */
     responseConventionNote: "响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验",
   };

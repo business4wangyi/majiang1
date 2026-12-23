@@ -425,6 +425,20 @@
       </div>
     </div>
 
+    <div id="ghostDiscardModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ghostDiscardTitle">
+      <div class="modal-content ghost-discard-modal-panel" tabindex="-1">
+        <h2 id="ghostDiscardTitle" class="ghost-discard-title">确认打出鬼牌？</h2>
+        <div class="ghost-discard-body">
+          <span id="ghostDiscardTile" class="ghost-discard-tile" aria-hidden="true"></span>
+          <p id="ghostDiscardMessage" class="ghost-discard-message">本张为鬼牌，可代替任意牌凑胡，打出后不可撤销。</p>
+        </div>
+        <div class="modal-actions ghost-discard-actions">
+          <button id="ghostDiscardCancelBtn" type="button" class="action-btn action-secondary">取消</button>
+          <button id="ghostDiscardConfirmBtn" type="button" class="action-btn ghost-discard-confirm-btn">确认打出</button>
+        </div>
+      </div>
+    </div>
+
     <script src="./ui-copy.js"></script>
     <script src="./view-model-adapter.js"></script>
     <script src="./app.js"></script>
