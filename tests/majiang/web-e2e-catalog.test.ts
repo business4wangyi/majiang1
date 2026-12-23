@@ -3,10 +3,10 @@ import { expect } from 'chai';
 const catalog = require('../../scripts/test/majiang-web-e2e-catalog');
 
 describe('majiang-web-e2e-catalog', () => {
-  it('E01–E19 齐全且 id 唯一', () => {
+  it('E01–E20 齐全且 id 唯一', () => {
     const cases = catalog.getE2eCases();
     expect(cases.map((c: { id: string }) => c.id)).to.deep.equal(
-      Array.from({ length: 19 }, (_, i) => `E${String(i + 1).padStart(2, '0')}`)
+      Array.from({ length: 20 }, (_, i) => `E${String(i + 1).padStart(2, '0')}`)
     );
   });
 
@@ -14,7 +14,7 @@ describe('majiang-web-e2e-catalog', () => {
     const smoke = catalog.casesForSuite('smoke').map((c: { id: string }) => c.id);
     const full = catalog.casesForSuite('full').map((c: { id: string }) => c.id);
     expect(smoke).to.deep.equal(['E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08', 'E19']);
-    expect(full).to.have.length(19);
+    expect(full).to.have.length(20);
   });
 
   it('每条有 runner；E16/E18 已装夹具不 defer；E17 诚实 defer', () => {
@@ -31,5 +31,7 @@ describe('majiang-web-e2e-catalog', () => {
     expect(byId.E18.defer).to.not.equal(true);
     expect(byId.E18.fixture).to.equal('chi-multi-ready');
     expect(byId.E18.runner).to.equal('chiMultiSelect');
+    expect(byId.E20.runner).to.equal('tingBarAutoHost');
+    expect(byId.E20.tier).to.equal('full');
   });
 });

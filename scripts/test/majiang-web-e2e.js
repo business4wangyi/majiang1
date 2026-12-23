@@ -815,6 +815,56 @@ async function assertTsumoReadyViaUi(base) {
   });
 }
 
+/** E20：14 张出牌态听角标 + 浮层；13 张听口条点托管 → 终局弹结算 */
+async function assertTingBarAutoHostViaUi(base) {
+  const start = async (page, fixture) => {
+    await page.goto(`${base}/index.html?fixture=${fixture}`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 60000,
+    });
+    await page.waitForFunction(() => window.__majiangApiBridgeInstalled === true, null, {
+      timeout: 10000,
+    });
+    await Promise.all([
+      page.waitForResponse(
+        (r) => r.url().includes('/games') && r.request().method() === 'POST' && r.status() === 201,
+        { timeout: 60000 }
+      ),
+      page.click('#startGameBtn'),
+    ]);
+  };
+  return withBrowser(async (page) => {
+    await start(page, 'ting-discard-ready');
+    await page.waitForSelector('#handTiles .tile-ting-mark', { timeout: 30000 });
+    const markCount = await page.$$eval('#handTiles .tile-ting-mark', (nodes) => nodes.length);
+    // 摸到的牌可能已被预选，再点会直接打出；选一张非摸牌的听角标牌
+    await page.click('#handTiles .tile--ting-hint:not(.tile--drawn)');
+    await page.waitForSelector('#discardTingTip:not(.hidden)', { timeout: 10000 });
+    const tip = ((await page.textContent('#discardTingTip')) || '').trim();
+    if (!tip.startsWith('打出后 听')) throw new Error(`E20 discardTingTip unexpected: ${tip}`);
+
+    await start(page, 'hu-ready');
+    await page.waitForSelector('#tingBar:not(.hidden) #autoHostBtn:not([disabled])', {
+      timeout: 30000,
+    });
+    const barText = ((await page.textContent('#tingWaits')) || '').trim();
+    if (!/^听 .+ 剩\d/.test(barText)) throw new Error(`E20 tingWaits unexpected: ${barText}`);
+    await Promise.all([
+      page.waitForResponse(
+        (r) => r.url().includes('/actions') && r.request().method() === 'POST',
+        { timeout: 60000 }
+      ),
+      page.click('#autoHostBtn'),
+    ]);
+    await page.waitForFunction(() => {
+      const api = window.__majiangE2e;
+      return api && !api.isSubmitting() && api.getPhase() === 'ended';
+    }, null, { timeout: 30000 });
+    await page.waitForSelector('#resultModal:not(.hidden)', { timeout: 10000 });
+    return { markCount, tip, barText, ended: true };
+  });
+}
+
 async function assertDrawReadyViaUi(base) {
   return withBrowser(async (page) => {
     await page.goto(`${base}/index.html?fixture=draw-ready`, {
@@ -1246,6 +1296,7 @@ async function main() {
     },
     chiMultiSelect: () => withApiServer((base) => assertChiMultiSelectViaUi(base)),
     replayAndRecent: () => withApiServer((base) => assertReplayAndRecentViaUi(base)),
+    tingBarAutoHost: () => withApiServer((base) => assertTingBarAutoHostViaUi(base)),
   };
 
   let failed = 0;

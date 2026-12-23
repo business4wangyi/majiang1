@@ -53,6 +53,13 @@ const CASES = [
     runner: 'replayAndRecent',
     fixture: 'hu-ready',
   },
+  {
+    id: 'E20',
+    title: '听口条与托管终局',
+    tier: 'full',
+    runner: 'tingBarAutoHost',
+    fixture: 'hu-ready',
+  },
 ];
 
 function getE2eCases() {
