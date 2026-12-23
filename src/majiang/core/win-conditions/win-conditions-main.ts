@@ -363,7 +363,17 @@ export class WinConditions {
 
     // 根据分数排序，选择分数最高的胡牌类型
     matchedDetectors.sort((a, b) => b.getScore() - a.getScore());
-    const bestDetector = matchedDetectors[0];
+    let bestDetector = matchedDetectors[0];
+
+    // 加番型（isBaseWin=false）只靠花色组成判定，不校验面子将眼，不能单独和牌；
+    // 仅在鸡胡已通过结构校验时，让分值更高的加番型替代鸡胡（鸡胡是无番兜底）
+    if (bestDetector.getHuType() === HuType.PING_HU) {
+      const fan = WinConditionRegistry.getAllDetectors()
+        .filter(d => !d.isBaseWin && d.getScore() > bestDetector.getScore() &&
+          d.detect(handTiles, revealedSets, player, gameState, extraOptions))
+        .sort((a, b) => b.getScore() - a.getScore())[0];
+      if (fan) bestDetector = fan;
+    }
 
     const result = {
       canHu: true,
