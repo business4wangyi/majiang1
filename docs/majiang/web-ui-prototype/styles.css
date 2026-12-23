@@ -2620,7 +2620,6 @@ body {
   box-shadow: 0 0 0 1px rgba(232, 180, 76, 0.55);
 }
 .ting-bar.hidden { display: none; }
-.ting-wait.is-exhausted {
 .ting-bar__waits {
   display: inline-flex;
   align-items: center;
@@ -2671,10 +2670,11 @@ body {
   line-height: 1.1;
   color: #f6dca0;
 }
+.ting-wait.is-exhausted {
   opacity: 0.4;
-  text-decoration: line-through;
 }
 .ting-wait.is-exhausted .ting-wait__count {
+  text-decoration: line-through;
 }
 .ting-bar__host {
   padding: 3px 14px;
