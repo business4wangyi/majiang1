@@ -1111,7 +1111,11 @@ async function submitAutoHost(enabled) {
       }
       return;
     }
+    appState.selectedTileIndex = null;
     appState.tableSnapshot = result.nextModel;
+    if (result.openResult) {
+      document.getElementById("resultModal").classList.remove("hidden");
+    }
   } finally {
     appState.submitting = false;
     rerender();

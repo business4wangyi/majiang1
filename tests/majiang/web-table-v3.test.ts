@@ -367,6 +367,14 @@ describe('自动托管 Web 开关贴槽', () => {
     expect(js).to.match(/autoHost[\s\S]{0,200}return/);
   });
 
+  it('app.js：开托管后服务端打到终局，须清空选牌并弹结算（否则卡死在终局桌面）', () => {
+    const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+    const body = js.match(/async function submitAutoHost[\s\S]*?\n}\n/)?.[0] || '';
+    expect(body, '须能截取 submitAutoHost').to.not.equal('');
+    expect(body).to.match(/selectedTileIndex\s*=\s*null/);
+    expect(body).to.match(/openResult[\s\S]{0,120}resultModal/);
+  });
+
   it('app.js：可开托管时高亮开关并提示已听牌', () => {
     const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
     expect(js).to.match(/is-ting-hint/);
