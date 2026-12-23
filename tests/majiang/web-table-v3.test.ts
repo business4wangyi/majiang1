@@ -397,6 +397,18 @@ describe('听口条与托管入口', () => {
     expect(css).to.not.match(/\.ting-badge/);
     expect(css).to.not.match(/\.auto-host-toggle/);
   });
+
+  it('14 张出牌态：带听角标，选中浮出「打出后 听 …」', () => {
+    expect(html).to.match(/id="discardTingTip"/);
+    expect(js).to.match(/discardTingHints/);
+    expect(js).to.match(/tile-ting-mark/);
+    expect(js).to.match(/打出后 听 /);
+    const body = js.match(/function renderDiscardTingTip[\s\S]*?\n}\n/)?.[0] || '';
+    expect(body, '须能截取 renderDiscardTingTip').to.match(/selectedTileIndex/);
+    expect(body).to.match(/appendTingWaits/);
+    expect(css).to.match(/\.tile-ting-mark/);
+    expect(css).to.match(/\.discard-ting-tip/);
+  });
 });
 
 describe('响应动作条：圆形印章钮', () => {

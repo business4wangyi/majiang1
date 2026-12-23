@@ -2646,6 +2646,30 @@ body {
   background: rgba(120, 190, 255, 0.28);
   box-shadow: 0 0 0 1px rgba(120, 190, 255, 0.8);
 }
+.discard-ting-tip {
+  width: fit-content;
+  margin: 0 auto 6px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: #ffe6b0;
+  background: rgba(20, 14, 6, 0.55);
+}
+.discard-ting-tip.hidden { display: none; }
+.hand-tiles .tile .tile-ting-mark {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  color: #1d1408;
+  background: linear-gradient(180deg, #ffd978, #e8b44c);
+  pointer-events: none;
+  z-index: 2;
+}
 
 .action-reason {
   color: rgba(255, 230, 176, 0.55);

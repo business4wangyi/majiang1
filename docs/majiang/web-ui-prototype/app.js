@@ -1030,6 +1030,7 @@ function renderHand(model) {
     model.phase === "player_turn" &&
     (model.availableActions || []).some((a) => a.id === "discard" && a.available);
   const huReady = (model.availableActions || []).some((a) => a.id === "hu" && a.available);
+  const tingHintIndexes = new Set((model.discardTingHints || []).map((h) => h.tileIndex));
   handDisplayOrder(model).forEach((idx) => {
     const tile = model.selfHand[idx];
     const btn = document.createElement("button");
@@ -1042,8 +1043,18 @@ function renderHand(model) {
     if (appState.selectedTileIndex === idx && model.phase === "response_window") btn.classList.add("tile--response-focus");
     if (appState.selectedTileIndex === idx) btn.classList.add("selected");
     applyTileVisual(btn, tile, { assetClassName: "tile-asset tile-asset--hand" });
+    const tingHint = tingHintIndexes.has(idx);
+    if (tingHint) {
+      btn.classList.add("tile--ting-hint");
+      const mark = document.createElement("span");
+      mark.className = "tile-ting-mark";
+      mark.textContent = "听";
+      mark.setAttribute("aria-hidden", "true");
+      btn.appendChild(mark);
+    }
     const ghostMark = isGhostHandTile(tile, model) ? "，鬼" : "";
-    btn.setAttribute("aria-label", `手牌 ${tile}${ghostMark}${appState.selectedTileIndex === idx ? "，已选中" : ""}`);
+    const tingMark = tingHint ? "，打出可听" : "";
+    btn.setAttribute("aria-label", `手牌 ${tile}${ghostMark}${tingMark}${appState.selectedTileIndex === idx ? "，已选中" : ""}`);
     btn.setAttribute("aria-pressed", appState.selectedTileIndex === idx ? "true" : "false");
     btn.disabled = lockHand || hosting;
     if (hosting) btn.setAttribute("aria-disabled", "true");
@@ -1092,6 +1103,15 @@ function renderTingBar(model) {
   const quiet = model.phase === "ended" || appState.phase === "table_loading" || hosting;
   if (hasWaits && !appState.lastTingHint && !quiet) showToast("已听牌，可点托管自动胡牌");
   appState.lastTingHint = hasWaits;
+}
+
+function renderDiscardTingTip(model) {
+  const tip = document.getElementById("discardTingTip");
+  if (!tip) return;
+  const hint = (model.discardTingHints || []).find((h) => h.tileIndex === appState.selectedTileIndex);
+  tip.classList.toggle("hidden", !hint);
+  tip.textContent = hint ? "打出后 听 " : "";
+  if (hint) appendTingWaits(tip, hint.waits);
 }
 
 function bindAutoHostBtn() {
@@ -1747,6 +1767,7 @@ function rerender() {
   renderRiver(model);
   renderHand(model);
   renderTingBar(model);
+  renderDiscardTingTip(model);
   renderActionBar(model);
   renderTimeline(model);
   renderDiagnostics(model);
