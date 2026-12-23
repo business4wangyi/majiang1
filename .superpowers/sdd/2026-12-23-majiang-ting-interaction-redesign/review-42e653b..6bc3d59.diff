@@ -1,0 +1,523 @@
+# Review package: 42e653b..HEAD
+
+## Commits
+6bc3d59 feat(majiang): 快照下发听口 tingWaits 与出牌听提示 discardTingHints，可开托管改为听口非空
+
+## Files changed
+ src/majiang/session/game-session.ts   | 81 +++++++++++++++++++++++++++++---
+ src/majiang/session/table-snapshot.ts | 21 ++++++++-
+ tests/majiang/auto-host.test.ts       | 31 ++++++------
+ tests/majiang/ting-waits.test.ts      | 88 +++++++++++++++++++++++++++++++++++
+ 4 files changed, 198 insertions(+), 23 deletions(-)
+
+## Diff
+diff --git a/src/majiang/session/game-session.ts b/src/majiang/session/game-session.ts
+index f9dbe39..7a4e08d 100644
+--- a/src/majiang/session/game-session.ts
++++ b/src/majiang/session/game-session.ts
+@@ -5,23 +5,25 @@ import { RuleEngine } from '../core/rule-engine';
+ import { FengValue, Tile, TileType } from '../core/tile';
+ import { TileManager } from '../core/tile-manager';
+ import { GameEventHandler } from '../ui/game-event-handler';
+ import * as input from '../ui/input';
+ import { AUTO_PLAY_MODE, setAutoPlayMode } from '../config/runtime-state';
+ import { pickDiscardIndex } from '../strategy/heuristics';
+ import { AutoTrainPlayerStat, AutoTrainResult } from './auto-train-result';
+ import {
+   BuildTableSnapshotOptions,
+   ReplaySeatId,
++  TableDiscardTingHint,
+   TableReplayEntry,
+   TableReplayMarker,
+   TableSnapshot,
++  TableTingWait,
+   buildReplayBoard,
+   buildReplaySeatSummary,
+   buildTableSnapshotFromGame,
+ } from './table-snapshot';
+ import { tuidaohuGhostEntry, tuidaohuNoGhostEntry } from '../core/tuidaohu-non-goals';
+ 
+ const REPLAY_SEAT_IDS = ['east', 'south', 'west', 'north'] as const;
+ 
+ export type GameSessionMode = 'auto' | 'api';
+ 
+@@ -123,20 +125,25 @@ export class GameSession {
+   readonly mode: GameSessionMode;
+   readonly gameId: string;
+   readonly fixture?: SessionFixtureId;
+   private readonly handler: GameEventHandler;
+   private started = false;
+   /** 关键节点复盘（开局/出牌/吃碰杠过/胡/流局）；不记每摸 */
+   private readonly replayTimeline: TableReplayEntry[] = [];
+   private replaySeq = 0;
+   private replayEndedLogged = false;
+   private autoHost = false;
++  private tingCache: {
++    key: string;
++    tingWaits: TableTingWait[];
++    discardTingHints: TableDiscardTingHint[];
++  } | null = null;
+ 
+   private constructor(
+     game: Game,
+     handler: GameEventHandler,
+     mode: GameSessionMode,
+     gameId: string,
+     fixture?: SessionFixtureId
+   ) {
+     this.game = game;
+     this.handler = handler;
+@@ -310,50 +317,110 @@ export class GameSession {
+     return this.game.state;
+   }
+ 
+   /** CAP-ENG-SNAP：引擎权威快照，可供 createTableViewModelFromSnapshot */
+   getTableSnapshot(options?: BuildTableSnapshotOptions): TableSnapshot {
+     // nextTurn/currentPlayerDraw 自摸后可能已 ENDED 但未走 markWinnerStats；快照出口幂等补结算
+     if (this.game.state === GameState.ENDED) {
+       this.handler.settleEndedRound();
+       this.appendReplayEndIfNeeded();
+     }
++    const ting = this.computeTingInfo();
+     const defaults: BuildTableSnapshotOptions = {
+       gameId: this.gameId,
+       selfSeatId: this.selfSeatId(),
+       resultTypeHint: this.handler.getLastWinKind() ?? undefined,
+       winPresentation: this.handler.getLastWinPresentation() ?? undefined,
+       replay: { timeline: this.replayTimeline },
+       autoHost: this.autoHost,
+       canEnableAutoHost: this.computeCanEnableAutoHost(),
++      tingWaits: ting.tingWaits,
++      discardTingHints: ting.discardTingHints,
+     };
+     return buildTableSnapshotFromGame(this.game, { ...defaults, ...options });
+   }
+ 
+   private computeCanEnableAutoHost(): boolean {
+-    if (this.game.state === GameState.ENDED) return false;
+-    // auto 模式无人类：不可开托管（避免 getHumanPlayer 抛错打断快照出口）
++    return this.computeTingInfo().tingWaits.length > 0;
++  }
++
++  /** 听口与出牌听提示；只调 core getWaitingTiles，不改胡牌公式。按局面指纹缓存。 */
++  private computeTingInfo(): { tingWaits: TableTingWait[]; discardTingHints: TableDiscardTingHint[] } {
++    const empty = { tingWaits: [], discardTingHints: [] };
++    if (this.game.state === GameState.ENDED) return empty;
++    // auto 模式无人类：不算听口（避免 getHumanPlayer 抛错打断快照出口）
+     const human = this.game.getAllPlayers().find((p) => p.type === PlayerType.HUMAN);
+-    if (!human) return false;
+-    if (RuleEngine.calculateShanten(human) === 0) return true;
+-    // 鬼可代用时向听数不认，改用 canHu 枚举；仅在等摸牌的 13 张态判定（摸牌后需先打牌）
+-    return !human.needsToDiscard() && RuleEngine.isTing(human, this.game.ghostTile);
++    if (!human) return empty;
++    const key = `${this.fingerprint()}|${this.game.getAllPlayers().map((p) => (p.revealedSets || []).length).join(',')}`;
++    if (this.tingCache?.key === key) return this.tingCache;
++
++    const ghost = this.game.ghostTile;
++    const visible = this.visibleTileCounts(human);
++    const toWaits = (p: Player): TableTingWait[] =>
++      RuleEngine.getWaitingTiles(p, ghost).map((w) => {
++        const tile = w.toString();
++        return { tile, remaining: Math.max(0, 4 - (visible.get(tile) ?? 0)) };
++      });
++
++    let tingWaits: TableTingWait[] = [];
++    const discardTingHints: TableDiscardTingHint[] = [];
++    if (!human.needsToDiscard()) {
++      tingWaits = toWaits(human);
++    } else if (this.game.getCurrentPlayer()?.id === human.id) {
++      const indicesByTile = new Map<string, number[]>();
++      human.handTiles.forEach((tile, i) => {
++        const k = tile.toString();
++        indicesByTile.set(k, [...(indicesByTile.get(k) ?? []), i]);
++      });
++      for (const indices of indicesByTile.values()) {
++        const probe = new Player(human.id, 'probe', PlayerType.AI);
++        probe.handTiles = human.handTiles.filter((_, i) => i !== indices[0]);
++        probe.revealedSets = human.revealedSets;
++        const waits = toWaits(probe);
++        if (waits.length === 0) continue;
++        for (const tileIndex of indices) discardTingHints.push({ tileIndex, waits });
++      }
++      discardTingHints.sort((a, b) => a.tileIndex - b.tileIndex);
++    }
++    this.tingCache = { key, tingWaits, discardTingHints };
++    return this.tingCache;
++  }
++
++  /** 自己手牌 + 四家牌河 + 四家副露（他家暗杠为牌背不计）；被碰/杠的牌仍在出牌者牌河，按 id 去重 */
++  private visibleTileCounts(human: Player): Map<string, number> {
++    const seenIds = new Set<number>();
++    const counts = new Map<string, number>();
++    const add = (tile: Tile) => {
++      if (seenIds.has(tile.id)) return;
++      seenIds.add(tile.id);
++      const k = tile.toString();
++      counts.set(k, (counts.get(k) ?? 0) + 1);
++    };
++    human.handTiles.forEach(add);
++    for (const p of this.game.getAllPlayers()) {
++      (p.discardedTiles || []).forEach(add);
++      for (const set of p.revealedSets || []) {
++        if (set.source === 'an' && p !== human) continue;
++        set.tiles.forEach(add);
++      }
++    }
++    return counts;
+   }
+ 
+   /** Session 元动作：开/关自动托管；不查 availableActions，不跑 fingerprint 无变化断言 */
+   private async applyAutoHostMeta(enabled: unknown): Promise<TableSnapshot> {
+     if (typeof enabled !== 'boolean') {
+       throw new SessionActionError('auto_host.enabled must be boolean');
+     }
+     if (enabled) {
+       if (!this.computeCanEnableAutoHost()) {
+-        throw new SessionActionError('auto_host requires shanten 0 and not ended');
++        throw new SessionActionError('auto_host requires ting waits and not ended');
+       }
+       this.autoHost = true;
+       await this.runAutoHostLoop();
+       return this.getTableSnapshot();
+     }
+     if (!this.autoHost) {
+       throw new SessionActionError('auto_host already off');
+     }
+     this.autoHost = false;
+     return this.getTableSnapshot();
+diff --git a/src/majiang/session/table-snapshot.ts b/src/majiang/session/table-snapshot.ts
+index 20734c2..31fccbd 100644
+--- a/src/majiang/session/table-snapshot.ts
++++ b/src/majiang/session/table-snapshot.ts
+@@ -130,40 +130,57 @@ export interface TableSnapshot {
+     responseHint: string;
+   };
+   responseContext: {
+     sourcePlayerId: string;
+     tile: string;
+     highlightedRiverSeatId: string;
+     remainingMs: number | null;
+   };
+   /** 当前是否开着托管（Session 权威；UI 只读） */
+   autoHost: boolean;
+-  /** 向听=0 且未终局时可开（UI 灰显/隐藏依据；禁止 UI 自算向听） */
++  /** tingWaits 非空且未终局时可开（UI 灰显依据；禁止 UI 自算向听） */
+   canEnableAutoHost: boolean;
++  /** 13 张态听口与剩余张数（Session 权威；UI 只读） */
++  tingWaits: TableTingWait[];
++  /** 14 张出牌态：打出后能听的手牌（Session 权威；UI 只读） */
++  discardTingHints: TableDiscardTingHint[];
++}
++
++export interface TableTingWait {
++  tile: string;
++  remaining: number;
++}
++
++export interface TableDiscardTingHint {
++  /** selfHand 下标 */
++  tileIndex: number;
++  waits: TableTingWait[];
+ }
+ 
+ export interface BuildTableSnapshotOptions {
+   gameId?: string;
+   /** 视角座位，默认 south（与原型一致） */
+   selfSeatId?: 'east' | 'south' | 'west' | 'north';
+   /** 胡牌形态提示（自摸/荣和）；缺省时有赢家则按 tsumo */
+   resultTypeHint?: 'tsumo' | 'ron';
+   /** 胡时/结算写入的展示字段；禁止 UI 自造番型 */
+   winPresentation?: {
+     winningTile?: string | null;
+     isRobbingKong?: boolean;
+     fanLines?: TableResultFanLine[];
+   };
+   /** Session 记事时间线；缺省空数组 */
+   replay?: { timeline: TableReplayEntry[] };
+   autoHost?: boolean;
+   canEnableAutoHost?: boolean;
++  tingWaits?: TableTingWait[];
++  discardTingHints?: TableDiscardTingHint[];
+ }
+ 
+ function formatScoreDelta(delta: number): string {
+   if (!Number.isFinite(delta) || delta === 0) return '0';
+   return delta > 0 ? `+${delta}` : String(delta);
+ }
+ 
+ const SEAT_IDS = ['east', 'south', 'west', 'north'] as const;
+ const WIND_LABELS = ['东', '南', '西', '北'] as const;
+ 
+@@ -495,12 +512,14 @@ export function buildTableSnapshotFromGame(
+       responseHint: '',
+     },
+     responseContext: {
+       sourcePlayerId: pending ? seatIdAt(pending.fromPlayerId) : '',
+       tile: pending?.tile ? pending.tile.toString() : lastTile ? lastTile.toString() : '',
+       highlightedRiverSeatId: pending ? seatIdAt(pending.fromPlayerId) : '',
+       remainingMs: null,
+     },
+     autoHost: options.autoHost ?? false,
+     canEnableAutoHost: options.canEnableAutoHost ?? false,
++    tingWaits: options.tingWaits ?? [],
++    discardTingHints: options.discardTingHints ?? [],
+   };
+ }
+diff --git a/tests/majiang/auto-host.test.ts b/tests/majiang/auto-host.test.ts
+index f003cdb..a380c51 100644
+--- a/tests/majiang/auto-host.test.ts
++++ b/tests/majiang/auto-host.test.ts
+@@ -31,35 +31,36 @@ describe('自动托管 auto-host（Session 托管环）', function () {
+       gameId: 'ah-snap-default',
+       fixture: 'discard-ready',
+     });
+     session.start();
+     const snap = session.getTableSnapshot();
+     expect(snap).to.have.property('autoHost', false);
+     expect(snap).to.have.property('canEnableAutoHost');
+     expect(snap.canEnableAutoHost).to.be.a('boolean');
+   });
+ 
+-  it('tsumo-ready：可开托管；未开时能胡不自动终局', async () => {
++  it('tsumo-ready：14 张态不可开托管（先胡或出牌）；未开时能胡不自动终局', async () => {
+     const session = GameSession.create({
+       mode: 'api',
+       gameId: 'ah-no-auto-hu',
+       fixture: 'tsumo-ready',
+     });
+     session.start();
+     const before = session.getTableSnapshot();
+-    expect(before.canEnableAutoHost).to.equal(true);
++    expect(before.canEnableAutoHost).to.equal(false);
++    expect(before.tingWaits).to.deep.equal([]);
+     expect(before.availableActions.some((a) => a.id === 'hu' && a.available)).to.equal(true);
+     expect(before.phase).to.equal('player_turn');
+     expect(session.getState()).to.not.equal(GameState.ENDED);
+   });
+ 
+-  it('向听不为 0 时 enabled:true → SessionActionError 400，autoHost 仍为 false', async () => {
++  it('不听时 enabled:true → SessionActionError 400，autoHost 仍为 false', async () => {
+     const session = GameSession.create({
+       mode: 'api',
+       gameId: 'ah-reject',
+       fixture: 'discard-ready',
+     });
+     session.start();
+     const human = session.game.getAllPlayers().find((p) => p.type === PlayerType.HUMAN)!;
+     // discard-ready 手牌随机；一律换成高向听散牌，避免偶发听牌与「14 一万→向听 0」陷阱
+     const { Tile, TileType, FengValue } = await import('../../src/majiang/core/tile');
+     human.handTiles = [
+@@ -91,76 +92,77 @@ describe('自动托管 auto-host（Session 托管环）', function () {
+     expect(err).to.be.instanceOf(SessionActionError);
+     expect((err as SessionActionError).statusCode).to.equal(400);
+     expect(session.getTableSnapshot().autoHost).to.equal(false);
+     expect(session.fingerprint()).to.equal(fp);
+   });
+ 
+   it('已听时可开关：enabled true → autoHost true；再 false → 关闭', async () => {
+     const session = GameSession.create({
+       mode: 'api',
+       gameId: 'ah-toggle',
+-      fixture: 'tsumo-ready',
++      fixture: 'ting-off-ready',
+     });
+     session.start();
+     expect(session.getTableSnapshot().canEnableAutoHost).to.equal(true);
+ 
+-    // Task 2 阶段：开托管只改标志（Task 3 前环未接，不会自动胡）
+-    // 若 Task 3 已合并，本用例改为「开后立刻终局」见 Task 3/4
+     const on = await session.applyAction({ id: 'auto_host', enabled: true });
+     expect(on.autoHost).to.equal(true);
+ 
+     // 若环已接通且已终局，关托管应 400 或不可关——Task 4 用未终局夹具覆盖「可关」
+     if (session.getState() !== GameState.ENDED) {
+       const off = await session.applyAction({ id: 'auto_host', enabled: false });
+       expect(off.autoHost).to.equal(false);
+     }
+   });
+ 
+-  it('tsumo-ready：开托管后无需人手 hu，对局进入 ended', async () => {
++  it('托管环：14 张能自摸时代胡至 ended（直驱环，入口已不允许 14 张开托管）', async () => {
+     const session = GameSession.create({
+       mode: 'api',
+       gameId: 'ah-auto-tsumo',
+       fixture: 'tsumo-ready',
+     });
+     session.start();
+-    const snap = await session.applyAction({ id: 'auto_host', enabled: true });
+-    expect(snap.autoHost).to.equal(true);
+-    expect(snap.phase).to.equal('ended');
++    const s = session as unknown as { autoHost: boolean; runAutoHostLoop(): Promise<void> };
++    s.autoHost = true;
++    await s.runAutoHostLoop();
+     expect(session.getState()).to.equal(GameState.ENDED);
+   });
+ 
+   it('hu-ready：开托管后响应窗自动荣和至 ended', async () => {
+     const session = GameSession.create({
+       mode: 'api',
+       gameId: 'ah-auto-ron',
+       fixture: 'hu-ready',
+     });
+     session.start();
+     const snap = await session.applyAction({ id: 'auto_host', enabled: true });
+     expect(snap.phase).to.equal('ended');
+     expect(session.getState()).to.equal(GameState.ENDED);
+   });
+ 
+-  it('ting-discard-ready：开托管后无需人手 discard，推进至 ended（流局或胡）', async () => {
++  it('ting-discard-ready：14 张态不可开托管；直驱托管环可代打至 ended', async () => {
+     const session = GameSession.create({
+       mode: 'api',
+       gameId: 'ah-ting-discard',
+       fixture: 'ting-discard-ready',
+     });
+     session.start();
+     const before = session.getTableSnapshot();
+-    expect(before.canEnableAutoHost).to.equal(true);
++    expect(before.canEnableAutoHost).to.equal(false);
++    expect(before.discardTingHints.length).to.be.greaterThan(0);
+     expect(before.availableActions.some((a) => a.id === 'discard' && a.available)).to.equal(true);
+     expect(before.availableActions.some((a) => a.id === 'hu' && a.available)).to.equal(false);
+ 
+-    const snap = await session.applyAction({ id: 'auto_host', enabled: true });
+-    expect(snap.phase).to.equal('ended');
++    const s = session as unknown as { autoHost: boolean; runAutoHostLoop(): Promise<void> };
++    s.autoHost = true;
++    await s.runAutoHostLoop();
++    expect(session.getState()).to.equal(GameState.ENDED);
+   });
+ 
+   it('关托管：enabled false 后 autoHost=false，且不再自动执行', async () => {
+     const session = GameSession.create({
+       mode: 'api',
+       gameId: 'ah-off-meta',
+       fixture: 'ting-off-ready',
+     });
+     session.start();
+     const on = await session.applyAction({ id: 'auto_host', enabled: true });
+@@ -266,21 +268,20 @@ describe('自动托管 auto-host（Session 托管环）', function () {
+       },
+     ];
+     human.handTiles = [
+       new Tile(TileType.WAN, 4, 9911),
+       new Tile(TileType.WAN, 4, 9912),
+       new Tile(TileType.WAN, 6, 9913),
+       new Tile(TileType.WAN, 6, 9914),
+       new Tile(TileType.TIAO, 5, 9915),
+       new Tile(TileType.TIAO, 6, 9916),
+       new Tile(TileType.TIAO, 7, 9917),
+-      new Tile(TileType.TIAO, 2, 9918),
+     ];
+     expect(RuleEngine.calculateShanten(human)).to.equal(0);
+     expect(session.getTableSnapshot().canEnableAutoHost).to.equal(true);
+   });
+ 
+   it('api-bridge：auto_host 请求体包含 enabled', () => {
+     const fs = require('fs');
+     const path = require('path');
+     const bridge = fs.readFileSync(
+       path.join(__dirname, '../../docs/majiang/web-ui-prototype/api-bridge.js'),
+diff --git a/tests/majiang/ting-waits.test.ts b/tests/majiang/ting-waits.test.ts
+index bfd95b7..e2dc1d2 100644
+--- a/tests/majiang/ting-waits.test.ts
++++ b/tests/majiang/ting-waits.test.ts
+@@ -91,10 +91,98 @@ describe('托管夹具为真听牌', function () {
+       const session = GameSession.create({ mode: 'api', gameId: `tw-${fixture}`, fixture });
+       session.start();
+       const human = session.game.getAllPlayers().find((p) => p.type === PlayerType.HUMAN)!;
+       expect(labels(RuleEngine.getWaitingTiles(human, session.game.ghostTile))).to.deep.equal([
+         '6筒',
+         '9筒',
+       ]);
+     });
+   }
+ });
++
++describe('Session 快照听口字段', function () {
++  this.timeout(60000);
++  let logStub: sinon.SinonStub;
++  let askStub: sinon.SinonStub;
++  beforeEach(() => {
++    logStub = sinon.stub(console, 'log');
++    askStub = sinon.stub(input, 'askQuestion').resolves('n');
++    setAutoPlayMode(false);
++  });
++  afterEach(() => {
++    logStub.restore();
++    askStub.restore();
++  });
++
++  it('ting-peng-ready：13 张态 tingWaits 有值、discardTingHints 为空、canEnableAutoHost 一致', () => {
++    const session = GameSession.create({ mode: 'api', gameId: 'tw-snap-peng', fixture: 'ting-peng-ready' });
++    session.start();
++    const snap = session.getTableSnapshot();
++    expect(snap.tingWaits.map((w) => w.tile)).to.deep.equal(['6筒', '9筒']);
++    for (const w of snap.tingWaits) expect(w.remaining).to.be.within(0, 4);
++    expect(snap.discardTingHints).to.deep.equal([]);
++    expect(snap.canEnableAutoHost).to.equal(snap.tingWaits.length > 0);
++  });
++
++  it('ting-discard-ready：14 张出牌态 discardTingHints 非空且索引合法，tingWaits 为空，不可开托管', () => {
++    const session = GameSession.create({ mode: 'api', gameId: 'tw-snap-discard', fixture: 'ting-discard-ready' });
++    session.start();
++    const snap = session.getTableSnapshot();
++    expect(snap.tingWaits).to.deep.equal([]);
++    expect(snap.canEnableAutoHost).to.equal(false);
++    expect(snap.discardTingHints.length).to.be.greaterThan(0);
++    for (const h of snap.discardTingHints) {
++      expect(h.tileIndex).to.be.within(0, snap.selfHand.length - 1);
++      expect(h.waits.length).to.be.greaterThan(0);
++    }
++    const byTile = Object.fromEntries(
++      snap.discardTingHints.map((h) => [snap.selfHand[h.tileIndex], h.waits.map((w) => w.tile)])
++    );
++    expect(byTile['1筒']).to.deep.equal(['东风']);
++    expect(byTile['东风']).to.deep.equal(['1筒']);
++  });
++
++  it('剩余张数：手牌+牌河+明副露，被碰那张只计一次，最小为 0', () => {
++    const session = GameSession.create({ mode: 'api', gameId: 'tw-remaining' });
++    session.start();
++    expect(session.game.ghostTile).to.equal(null);
++    const players = session.game.getAllPlayers();
++    const human = players.find((p) => p.type === PlayerType.HUMAN)!;
++    const [other, third] = players.filter((p) => p !== human);
++    for (const p of players) {
++      p.discardedTiles = [];
++      p.revealedSets = [];
++    }
++    human.handTiles = [
++      t(W, 1), t(W, 1), t(W, 1), t(W, 2), t(W, 3), t(W, 4),
++      t(W, 5), t(W, 6), t(W, 7), t(S, 5), t(S, 5), t(P, 7), t(P, 8),
++    ];
++    const claimed = t(P, 6);
++    other.discardedTiles.push(t(P, 6), claimed);
++    third.revealedSets = [{ type: 'PENG', tiles: [claimed, t(P, 6), t(P, 6)] } as TileSet];
++    expect(session.getTableSnapshot().tingWaits).to.deep.equal([
++      { tile: '6筒', remaining: 0 },
++      { tile: '9筒', remaining: 4 },
++    ]);
++  });
++
++  it('他家暗杠不计入剩余张数', () => {
++    const session = GameSession.create({ mode: 'api', gameId: 'tw-angang' });
++    session.start();
++    const players = session.game.getAllPlayers();
++    const human = players.find((p) => p.type === PlayerType.HUMAN)!;
++    const other = players.find((p) => p !== human)!;
++    for (const p of players) {
++      p.discardedTiles = [];
++      p.revealedSets = [];
++    }
++    human.handTiles = [
++      t(W, 1), t(W, 1), t(W, 1), t(W, 2), t(W, 3), t(W, 4),
++      t(W, 5), t(W, 6), t(W, 7), t(S, 5), t(S, 5), t(P, 7), t(P, 8),
++    ];
++    other.revealedSets = [
++      { type: 'GANG', source: 'an', tiles: [t(P, 9), t(P, 9), t(P, 9), t(P, 9)] } as TileSet,
++    ];
++    const nine = session.getTableSnapshot().tingWaits.find((w) => w.tile === '9筒');
++    expect(nine?.remaining).to.equal(4);
++  });
++});

@@ -1,0 +1,170 @@
+# Review package: 11fb6cc..HEAD
+
+## Commits
+42e653b fix(majiang): ting-peng-ready 与 ting-off-ready 夹具改为真听牌手牌
+
+## Files changed
+ src/majiang/session/game-session.ts | 30 +++++++++++++++---------------
+ tests/majiang/ting-waits.test.ts    | 31 +++++++++++++++++++++++++++++++
+ 2 files changed, 46 insertions(+), 15 deletions(-)
+
+## Diff
+diff --git a/src/majiang/session/game-session.ts b/src/majiang/session/game-session.ts
+index 95ed3d1..f9dbe39 100644
+--- a/src/majiang/session/game-session.ts
++++ b/src/majiang/session/game-session.ts
+@@ -1112,21 +1112,21 @@ export class GameSession {
+     }
+ 
+     const wall = TileManager.getInstance();
+     while (wall.getRemainingTiles() > 0) {
+       wall.drawTile();
+     }
+   }
+ 
+   /**
+    * 听牌响应窗：可碰不可胡 → 托管应自动过。
+-   * ponytail: brief 的 55+孤张 向听≠0；改为 455 条（仍两张 5 条）以过安装断言，不改 core。
++   * 手牌 111 234 567万 55条 78筒：真听 6筒/9筒，碰 5条 不胡。
+    */
+   private installTingPengReadyFixture(): void {
+     const players = this.game.getAllPlayers();
+     const human = this.getHumanPlayer();
+     const discarderIndex = 1;
+     this.game.setCurrentPlayerIndex(discarderIndex);
+     const discarder = players[discarderIndex];
+ 
+     for (const p of players) {
+       p.handTiles = p.handTiles.filter(
+@@ -1136,27 +1136,27 @@ export class GameSession {
+       );
+     }
+ 
+     human.handTiles = [
+       new Tile(TileType.WAN, 1, 9901),
+       new Tile(TileType.WAN, 1, 9902),
+       new Tile(TileType.WAN, 1, 9903),
+       new Tile(TileType.WAN, 2, 9904),
+       new Tile(TileType.WAN, 3, 9905),
+       new Tile(TileType.WAN, 4, 9906),
+-      new Tile(TileType.TIAO, 4, 9907),
+-      new Tile(TileType.TIAO, 5, 9908),
+-      new Tile(TileType.TIAO, 5, 9909),
+-      new Tile(TileType.TONG, 7, 9910),
+-      new Tile(TileType.TONG, 8, 9911),
+-      new Tile(TileType.TONG, 9, 9912),
+-      new Tile(TileType.FENG, FengValue.DONG, 9913),
++      new Tile(TileType.WAN, 5, 9907),
++      new Tile(TileType.WAN, 6, 9908),
++      new Tile(TileType.WAN, 7, 9909),
++      new Tile(TileType.TIAO, 5, 9910),
++      new Tile(TileType.TIAO, 5, 9911),
++      new Tile(TileType.TONG, 7, 9912),
++      new Tile(TileType.TONG, 8, 9913),
+     ];
+     human.sortHand();
+ 
+     if (RuleEngine.calculateShanten(human) !== 0) {
+       throw new Error('fixture ting-peng-ready: expected shanten 0');
+     }
+ 
+     const discarded = new Tile(TileType.TIAO, 5, 9914);
+     discarder.discardedTiles.push(discarded);
+     this.game.setLastDiscardedTile(discarded);
+@@ -1193,27 +1193,27 @@ export class GameSession {
+       );
+     }
+ 
+     human.handTiles = [
+       new Tile(TileType.WAN, 1, 9921),
+       new Tile(TileType.WAN, 1, 9922),
+       new Tile(TileType.WAN, 1, 9923),
+       new Tile(TileType.WAN, 2, 9924),
+       new Tile(TileType.WAN, 3, 9925),
+       new Tile(TileType.WAN, 4, 9926),
+-      new Tile(TileType.TIAO, 4, 9927),
+-      new Tile(TileType.TIAO, 5, 9928),
+-      new Tile(TileType.TIAO, 5, 9929),
+-      new Tile(TileType.TONG, 7, 9930),
+-      new Tile(TileType.TONG, 8, 9931),
+-      new Tile(TileType.TONG, 9, 9932),
+-      new Tile(TileType.FENG, FengValue.DONG, 9933),
++      new Tile(TileType.WAN, 5, 9927),
++      new Tile(TileType.WAN, 6, 9928),
++      new Tile(TileType.WAN, 7, 9929),
++      new Tile(TileType.TIAO, 5, 9930),
++      new Tile(TileType.TIAO, 5, 9931),
++      new Tile(TileType.TONG, 7, 9932),
++      new Tile(TileType.TONG, 8, 9933),
+     ];
+     human.sortHand();
+ 
+     if (RuleEngine.calculateShanten(human) !== 0) {
+       throw new Error('fixture ting-off-ready: expected shanten 0');
+     }
+ 
+     const discarded = new Tile(TileType.TIAO, 5, 9934);
+     discarder.discardedTiles.push(discarded);
+     this.game.setLastDiscardedTile(discarded);
+diff --git a/tests/majiang/ting-waits.test.ts b/tests/majiang/ting-waits.test.ts
+index 7728577..bfd95b7 100644
+--- a/tests/majiang/ting-waits.test.ts
++++ b/tests/majiang/ting-waits.test.ts
+@@ -1,15 +1,19 @@
+ import { expect } from 'chai';
++import sinon from 'sinon';
++import { setAutoPlayMode } from '../../src/majiang/config/runtime-state';
+ import { Player, PlayerType } from '../../src/majiang/core/player';
+ import { RuleEngine } from '../../src/majiang/core/rule-engine';
+ import { TileSet } from '../../src/majiang/core/rule-types';
+ import { Tile, TileType } from '../../src/majiang/core/tile';
++import { GameSession } from '../../src/majiang/session/game-session';
++import * as input from '../../src/majiang/ui/input';
+ 
+ let nextId = 6000;
+ const t = (type: TileType, value: number) => new Tile(type, value, nextId++);
+ const W = TileType.WAN;
+ const S = TileType.TIAO;
+ const P = TileType.TONG;
+ const F = TileType.FENG;
+ const GHOST_EAST = { type: F, value: 1 };
+ 
+ function mk(handTiles: Tile[], revealedSets: TileSet[] = []): Player {
+@@ -60,10 +64,37 @@ describe('RuleEngine.getWaitingTiles 听口', () => {
+ 
+   it('isTing 与 getWaitingTiles 非空一致（散牌不听）', () => {
+     const p = mk([
+       t(W, 1), t(W, 4), t(W, 7), t(S, 1), t(S, 4), t(S, 7),
+       t(P, 1), t(P, 4), t(P, 7), t(F, 1), t(F, 2), t(F, 3), t(F, 4),
+     ]);
+     expect(RuleEngine.getWaitingTiles(p, null)).to.have.length(0);
+     expect(RuleEngine.isTing(p, null)).to.equal(false);
+   });
+ });
++
++describe('托管夹具为真听牌', function () {
++  this.timeout(60000);
++  let logStub: sinon.SinonStub;
++  let askStub: sinon.SinonStub;
++  beforeEach(() => {
++    logStub = sinon.stub(console, 'log');
++    askStub = sinon.stub(input, 'askQuestion').resolves('n');
++    setAutoPlayMode(false);
++  });
++  afterEach(() => {
++    logStub.restore();
++    askStub.restore();
++  });
++
++  for (const fixture of ['ting-peng-ready', 'ting-off-ready'] as const) {
++    it(`${fixture}：人类 13 张手牌 canHu 真听 6筒 9筒`, () => {
++      const session = GameSession.create({ mode: 'api', gameId: `tw-${fixture}`, fixture });
++      session.start();
++      const human = session.game.getAllPlayers().find((p) => p.type === PlayerType.HUMAN)!;
++      expect(labels(RuleEngine.getWaitingTiles(human, session.game.ghostTile))).to.deep.equal([
++        '6筒',
++        '9筒',
++      ]);
++    });
++  }
++});

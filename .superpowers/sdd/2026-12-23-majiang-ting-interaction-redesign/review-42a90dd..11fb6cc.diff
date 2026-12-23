@@ -1,0 +1,134 @@
+# Review package: 42a90dd..HEAD
+
+## Commits
+11fb6cc feat(majiang): 新增 RuleEngine.getWaitingTiles 返回听口牌，isTing 复用
+
+## Files changed
+ src/majiang/core/rule-engine.ts  | 15 ++++++---
+ tests/majiang/ting-waits.test.ts | 69 ++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 79 insertions(+), 5 deletions(-)
+
+## Diff
+diff --git a/src/majiang/core/rule-engine.ts b/src/majiang/core/rule-engine.ts
+index dd8592e..06b51fa 100644
+--- a/src/majiang/core/rule-engine.ts
++++ b/src/majiang/core/rule-engine.ts
+@@ -456,33 +456,38 @@ export class RuleEngine {
+     const sevenPairsShanten =
+       revealedSetsCount === 0 ? this.calculateSevenPairsShanten(handTiles) : Infinity;
+     const thirteenOrphansShanten =
+       revealedSetsCount === 0 ? this.calculateThirteenOrphansShanten(handTiles) : Infinity;
+     
+     // 返回最小的向听数
+     return Math.min(regularShanten, sevenPairsShanten, thirteenOrphansShanten);
+   }
+   
+   /**
+-   * 是否听牌：13 张暗牌再摸（或打入）任一种牌即可和，经 canHu 判定，故鬼可代用。
++   * 听口：13 张暗牌再摸（或打入）哪些牌即可和，经 canHu 判定，故鬼可代用。
+    * 向听数不认鬼，所以托管/听牌提示不能只看 calculateShanten。
+-   * ponytail: 每次调用枚举 34 种牌各跑一次 canHu；上限是快照每次都会调用，升级路径是按手牌指纹缓存。
++   * ponytail: 每次调用枚举 34 种牌各跑一次 canHu；Session 按局面指纹缓存。
+    */
+-  static isTing(player: Player, ghost: GhostIdentity | null = null): boolean {
++  static getWaitingTiles(player: Player, ghost: GhostIdentity | null = null): Tile[] {
+     const seen = new Set<string>();
++    const waits: Tile[] = [];
+     for (const candidate of createFullTileSet()) {
+       const key = `${candidate.type}-${candidate.value}`;
+       if (seen.has(key)) continue;
+       seen.add(key);
+-      if (this.canHu(player, candidate, {}, { ghost })) return true;
++      if (this.canHu(player, candidate, {}, { ghost })) waits.push(candidate);
+     }
+-    return false;
++    return waits;
++  }
++
++  static isTing(player: Player, ghost: GhostIdentity | null = null): boolean {
++    return this.getWaitingTiles(player, ghost).length > 0;
+   }
+ 
+   /**
+    * 计算普通和牌的向听数 (四组面子+一对将牌)
+    * @param handTiles 手牌
+    * @param revealedSetsCount 已亮出的副露面子数（吃/碰/杠）
+    * @returns 向听数
+    */
+   static calculateRegularShanten(handTiles: Tile[], revealedSetsCount: number = 0): number {
+     // 排序手牌，便于计算
+diff --git a/tests/majiang/ting-waits.test.ts b/tests/majiang/ting-waits.test.ts
+new file mode 100644
+index 0000000..7728577
+--- /dev/null
++++ b/tests/majiang/ting-waits.test.ts
+@@ -0,0 +1,69 @@
++import { expect } from 'chai';
++import { Player, PlayerType } from '../../src/majiang/core/player';
++import { RuleEngine } from '../../src/majiang/core/rule-engine';
++import { TileSet } from '../../src/majiang/core/rule-types';
++import { Tile, TileType } from '../../src/majiang/core/tile';
++
++let nextId = 6000;
++const t = (type: TileType, value: number) => new Tile(type, value, nextId++);
++const W = TileType.WAN;
++const S = TileType.TIAO;
++const P = TileType.TONG;
++const F = TileType.FENG;
++const GHOST_EAST = { type: F, value: 1 };
++
++function mk(handTiles: Tile[], revealedSets: TileSet[] = []): Player {
++  const p = new Player(0, '测试', PlayerType.HUMAN);
++  p.handTiles = handTiles;
++  p.revealedSets = revealedSets;
++  return p;
++}
++
++const labels = (tiles: Tile[]) => tiles.map((x) => x.toString());
++
++describe('RuleEngine.getWaitingTiles 听口', () => {
++  it('门清多面听：111 234 567万 55条 78筒 → 听 6筒 9筒', () => {
++    const p = mk([
++      t(W, 1), t(W, 1), t(W, 1), t(W, 2), t(W, 3), t(W, 4),
++      t(W, 5), t(W, 6), t(W, 7), t(S, 5), t(S, 5), t(P, 7), t(P, 8),
++    ]);
++    expect(labels(RuleEngine.getWaitingTiles(p, null))).to.deep.equal(['6筒', '9筒']);
++  });
++
++  it('单钓：111 234万 345条 789筒 东 → 只听 东风', () => {
++    const p = mk([
++      t(W, 1), t(W, 1), t(W, 1), t(W, 2), t(W, 3), t(W, 4),
++      t(S, 3), t(S, 4), t(S, 5), t(P, 7), t(P, 8), t(P, 9), t(F, 1),
++    ]);
++    expect(labels(RuleEngine.getWaitingTiles(p, null))).to.deep.equal(['东风']);
++  });
++
++  it('带副露对倒：碰 9万 碰 东 + 44万 66万 567条 → 听 4万 6万', () => {
++    const p = mk(
++      [t(W, 4), t(W, 4), t(W, 6), t(W, 6), t(S, 5), t(S, 6), t(S, 7)],
++      [
++        { type: 'PENG', tiles: [t(W, 9), t(W, 9), t(W, 9)] },
++        { type: 'PENG', tiles: [t(F, 1), t(F, 1), t(F, 1)] },
++      ] as TileSet[]
++    );
++    expect(labels(RuleEngine.getWaitingTiles(p, null))).to.deep.equal(['4万', '6万']);
++  });
++
++  it('鬼代用：无鬼不听；鬼=东风时听口含 3筒', () => {
++    const p = mk([
++      t(W, 1), t(W, 2), t(W, 3), t(W, 4), t(W, 5), t(W, 6), t(W, 7), t(W, 8), t(W, 9),
++      t(P, 1), t(P, 2), t(F, 1), t(F, 2),
++    ]);
++    expect(RuleEngine.getWaitingTiles(p, null)).to.have.length(0);
++    expect(labels(RuleEngine.getWaitingTiles(p, GHOST_EAST))).to.include('3筒');
++  });
++
++  it('isTing 与 getWaitingTiles 非空一致（散牌不听）', () => {
++    const p = mk([
++      t(W, 1), t(W, 4), t(W, 7), t(S, 1), t(S, 4), t(S, 7),
++      t(P, 1), t(P, 4), t(P, 7), t(F, 1), t(F, 2), t(F, 3), t(F, 4),
++    ]);
++    expect(RuleEngine.getWaitingTiles(p, null)).to.have.length(0);
++    expect(RuleEngine.isTing(p, null)).to.equal(false);
++  });
++});

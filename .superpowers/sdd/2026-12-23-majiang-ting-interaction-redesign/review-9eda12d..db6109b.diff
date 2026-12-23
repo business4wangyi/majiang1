@@ -1,0 +1,228 @@
+# Review package: 9eda12d..HEAD
+
+## Commits
+db6109b feat(majiang-ui): 14 张出牌态听角标与打出后听口浮层
+
+## Files changed
+ docs/majiang/web-ui-prototype/app.js     | 23 ++++++++++++++++++++++-
+ docs/majiang/web-ui-prototype/index.html |  1 +
+ docs/majiang/web-ui-prototype/styles.css | 24 ++++++++++++++++++++++++
+ tests/majiang/web-table-v3.test.ts       | 12 ++++++++++++
+ 4 files changed, 59 insertions(+), 1 deletion(-)
+
+## Diff
+diff --git a/docs/majiang/web-ui-prototype/app.js b/docs/majiang/web-ui-prototype/app.js
+index dcfe733..f65ce20 100644
+--- a/docs/majiang/web-ui-prototype/app.js
++++ b/docs/majiang/web-ui-prototype/app.js
+@@ -1023,34 +1023,45 @@ function isGhostHandTile(tile, model) {
+ function renderHand(model) {
+   const hand = document.getElementById("handTiles");
+   hand.innerHTML = "";
+   const lockHand = model.phase === "ended" || appState.phase === "table_loading" || appState.submitting;
+   const hosting = Boolean(model.autoHost);
+   const canDiscard =
+     !hosting &&
+     model.phase === "player_turn" &&
+     (model.availableActions || []).some((a) => a.id === "discard" && a.available);
+   const huReady = (model.availableActions || []).some((a) => a.id === "hu" && a.available);
++  const tingHintIndexes = new Set((model.discardTingHints || []).map((h) => h.tileIndex));
+   handDisplayOrder(model).forEach((idx) => {
+     const tile = model.selfHand[idx];
+     const btn = document.createElement("button");
+     btn.type = "button";
+     btn.className = "tile";
+     btn.dataset.handIndex = String(idx);
+     if (idx === model.drawnTileIndex) btn.classList.add("tile--drawn");
+     if (isGhostHandTile(tile, model)) btn.classList.add("tile--ghost");
+     if (model.phase === "response_window" && tile === model.responseContext.tile) btn.classList.add("tile--response-match");
+     if (appState.selectedTileIndex === idx && model.phase === "response_window") btn.classList.add("tile--response-focus");
+     if (appState.selectedTileIndex === idx) btn.classList.add("selected");
+     applyTileVisual(btn, tile, { assetClassName: "tile-asset tile-asset--hand" });
++    const tingHint = tingHintIndexes.has(idx);
++    if (tingHint) {
++      btn.classList.add("tile--ting-hint");
++      const mark = document.createElement("span");
++      mark.className = "tile-ting-mark";
++      mark.textContent = "听";
++      mark.setAttribute("aria-hidden", "true");
++      btn.appendChild(mark);
++    }
+     const ghostMark = isGhostHandTile(tile, model) ? "，鬼" : "";
+-    btn.setAttribute("aria-label", `手牌 ${tile}${ghostMark}${appState.selectedTileIndex === idx ? "，已选中" : ""}`);
++    const tingMark = tingHint ? "，打出可听" : "";
++    btn.setAttribute("aria-label", `手牌 ${tile}${ghostMark}${tingMark}${appState.selectedTileIndex === idx ? "，已选中" : ""}`);
+     btn.setAttribute("aria-pressed", appState.selectedTileIndex === idx ? "true" : "false");
+     btn.disabled = lockHand || hosting;
+     if (hosting) btn.setAttribute("aria-disabled", "true");
+     btn.addEventListener("click", () => {
+       appState.inlineError = null;
+       // 托管中禁选手牌出牌（只读快照 autoHost，不在 UI 算向听）
+       if (model.autoHost) return;
+       if (canDiscard && appState.selectedTileIndex === idx && !huReady) {
+         submitAction("discard");
+         return;
+@@ -1087,20 +1098,29 @@ function renderTingBar(model) {
+   appendTingWaits(waitsEl, waits);
+   btn.textContent = hosting ? "托管中 · 取消" : "托管";
+   btn.disabled = appState.submitting || (!hosting && !model.canEnableAutoHost);
+   btn.setAttribute("aria-pressed", hosting ? "true" : "false");
+   // 只在「刚进入听牌」时提示一次（听口来自快照，UI 不算向听）
+   const quiet = model.phase === "ended" || appState.phase === "table_loading" || hosting;
+   if (hasWaits && !appState.lastTingHint && !quiet) showToast("已听牌，可点托管自动胡牌");
+   appState.lastTingHint = hasWaits;
+ }
+ 
++function renderDiscardTingTip(model) {
++  const tip = document.getElementById("discardTingTip");
++  if (!tip) return;
++  const hint = (model.discardTingHints || []).find((h) => h.tileIndex === appState.selectedTileIndex);
++  tip.classList.toggle("hidden", !hint);
++  tip.textContent = hint ? "打出后 听 " : "";
++  if (hint) appendTingWaits(tip, hint.waits);
++}
++
+ function bindAutoHostBtn() {
+   const btn = document.getElementById("autoHostBtn");
+   if (!btn || btn.dataset.bound === "1") return;
+   btn.dataset.bound = "1";
+   btn.addEventListener("click", () => {
+     submitAutoHost(!(appState.tableSnapshot && appState.tableSnapshot.autoHost));
+   });
+ }
+ 
+ async function submitAutoHost(enabled) {
+@@ -1740,20 +1760,21 @@ function rerender() {
+   const tablePage = document.getElementById("tablePage");
+   tablePage.classList.toggle("is-response-window", model.phase === "response_window");
+   setGlobalSyncError(model.globalError);
+   setInlineError(appState.inlineError);
+   renderStatus(model);
+   renderFeedback(model);
+   renderSeats(model);
+   renderRiver(model);
+   renderHand(model);
+   renderTingBar(model);
++  renderDiscardTingTip(model);
+   renderActionBar(model);
+   renderTimeline(model);
+   renderDiagnostics(model);
+   renderResult(model);
+   renderResponseBeam(model);
+   renderResponseCallout(model);
+   const secondary = document.getElementById("secondaryContext");
+   secondary.classList.toggle("hidden", !appState.contextExpanded);
+   document.getElementById("toggleContextBtn").textContent = appState.contextExpanded ? "收起局势细节" : "展开局势细节";
+   const diagnosticsContent = document.getElementById("diagnosticsContent");
+diff --git a/docs/majiang/web-ui-prototype/index.html b/docs/majiang/web-ui-prototype/index.html
+index 7c79294..516ae88 100644
+--- a/docs/majiang/web-ui-prototype/index.html
++++ b/docs/majiang/web-ui-prototype/index.html
+@@ -299,20 +299,21 @@
+ 
+         <section class="hand-panel">
+           <div class="hand-head">
+             <span>你的手牌</span>
+             <span id="actionReason" class="action-reason"></span>
+           </div>
+           <div id="tingBar" class="ting-bar hidden">
+             <span id="tingWaits" class="ting-bar__waits" role="status" aria-live="polite"></span>
+             <button id="autoHostBtn" type="button" class="ting-bar__host">托管</button>
+           </div>
++          <p id="discardTingTip" class="discard-ting-tip hidden" role="status" aria-live="polite"></p>
+           <div class="hand-row">
+             <div id="selfMeldList" class="meld-list meld-list--self hidden" aria-label="己方副露"></div>
+             <div id="handTiles" class="hand-tiles" role="group" aria-label="手牌区，可用左右方向键选择"></div>
+           </div>
+         </section>
+         </section>
+       </div>
+       <div id="responseBeam" class="response-beam hidden" aria-hidden="true"><span class="response-beam-head"></span></div>
+ 
+       <section class="action-reason-list-panel">
+diff --git a/docs/majiang/web-ui-prototype/styles.css b/docs/majiang/web-ui-prototype/styles.css
+index 727a010..3d59259 100644
+--- a/docs/majiang/web-ui-prototype/styles.css
++++ b/docs/majiang/web-ui-prototype/styles.css
+@@ -2639,20 +2639,44 @@ body {
+ }
+ .ting-bar.is-hosting {
+   background: rgba(30, 72, 112, 0.78);
+   box-shadow: 0 0 0 1px rgba(120, 190, 255, 0.8);
+ }
+ .ting-bar.is-hosting .ting-bar__host {
+   color: #eaf4ff;
+   background: rgba(120, 190, 255, 0.28);
+   box-shadow: 0 0 0 1px rgba(120, 190, 255, 0.8);
+ }
++.discard-ting-tip {
++  width: fit-content;
++  margin: 0 auto 6px;
++  padding: 2px 12px;
++  border-radius: 999px;
++  font-size: 0.85rem;
++  color: #ffe6b0;
++  background: rgba(20, 14, 6, 0.55);
++}
++.discard-ting-tip.hidden { display: none; }
++.hand-tiles .tile .tile-ting-mark {
++  position: absolute;
++  top: 2px;
++  left: 2px;
++  padding: 0 5px;
++  border-radius: 999px;
++  font-size: 11px;
++  font-weight: 700;
++  line-height: 16px;
++  color: #1d1408;
++  background: linear-gradient(180deg, #ffd978, #e8b44c);
++  pointer-events: none;
++  z-index: 2;
++}
+ 
+ .action-reason {
+   color: rgba(255, 230, 176, 0.55);
+   font-weight: 600;
+   font-size: 10px;
+   letter-spacing: 0.02em;
+ }
+ 
+ .action-reason:empty {
+   display: none;
+diff --git a/tests/majiang/web-table-v3.test.ts b/tests/majiang/web-table-v3.test.ts
+index 5aac935..8b45c61 100644
+--- a/tests/majiang/web-table-v3.test.ts
++++ b/tests/majiang/web-table-v3.test.ts
+@@ -390,20 +390,32 @@ describe('听口条与托管入口', () => {
+     expect(body).to.match(/ended/);
+     expect(body).to.match(/table_loading/);
+   });
+ 
+   it('样式：剩 0 灰显、托管态换色；旧角标样式已删', () => {
+     expect(css).to.match(/\.ting-wait\.is-exhausted/);
+     expect(css).to.match(/\.ting-bar\.is-hosting/);
+     expect(css).to.not.match(/\.ting-badge/);
+     expect(css).to.not.match(/\.auto-host-toggle/);
+   });
++
++  it('14 张出牌态：带听角标，选中浮出「打出后 听 …」', () => {
++    expect(html).to.match(/id="discardTingTip"/);
++    expect(js).to.match(/discardTingHints/);
++    expect(js).to.match(/tile-ting-mark/);
++    expect(js).to.match(/打出后 听 /);
++    const body = js.match(/function renderDiscardTingTip[\s\S]*?\n}\n/)?.[0] || '';
++    expect(body, '须能截取 renderDiscardTingTip').to.match(/selectedTileIndex/);
++    expect(body).to.match(/appendTingWaits/);
++    expect(css).to.match(/\.tile-ting-mark/);
++    expect(css).to.match(/\.discard-ting-tip/);
++  });
+ });
+ 
+ describe('响应动作条：圆形印章钮', () => {
+   const protoRoot = path.resolve(__dirname, '../../docs/majiang/web-ui-prototype');
+   const html = fs.readFileSync(path.join(protoRoot, 'index.html'), 'utf8');
+   const css = fs.readFileSync(path.join(protoRoot, 'styles.css'), 'utf8');
+   const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+ 
+   it('renderSeatActionSignal 不再渲染「可」徽章，信号节点恒隐藏', () => {
+     const fn = js.match(/function renderSeatActionSignal[\s\S]*?\n\}/);

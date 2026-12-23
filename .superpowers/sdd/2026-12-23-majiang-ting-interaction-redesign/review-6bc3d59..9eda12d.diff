@@ -1,0 +1,408 @@
+# Review package: 6bc3d59..HEAD
+
+## Commits
+9eda12d feat(majiang-ui): 手牌上方听口条与托管按钮，移除托管勾选框与已听牌角标
+
+## Files changed
+ docs/majiang/web-ui-prototype/app.js               | 71 ++++++++++++----------
+ docs/majiang/web-ui-prototype/index.html           |  9 ++-
+ docs/majiang/web-ui-prototype/styles.css           | 56 +++++++++--------
+ .../majiang/web-ui-prototype/view-model-adapter.js |  2 +
+ tests/majiang/web-table-v3.test.ts                 | 45 +++++++++-----
+ 5 files changed, 107 insertions(+), 76 deletions(-)
+
+## Diff
+diff --git a/docs/majiang/web-ui-prototype/app.js b/docs/majiang/web-ui-prototype/app.js
+index 83b2444..dcfe733 100644
+--- a/docs/majiang/web-ui-prototype/app.js
++++ b/docs/majiang/web-ui-prototype/app.js
+@@ -1055,63 +1055,72 @@ function renderHand(model) {
+         submitAction("discard");
+         return;
+       }
+       appState.selectedTileIndex = idx;
+       rerender();
+     });
+     hand.appendChild(btn);
+   });
+ }
+ 
+-function renderAutoHostToggle(model) {
+-  const el = document.getElementById("autoHostToggle");
+-  if (!el) return;
+-  el.checked = Boolean(model.autoHost);
+-  const canOn = Boolean(model.canEnableAutoHost);
+-  // 已开时可关；未开时仅 canEnable 可点
+-  el.disabled = model.autoHost ? false : !canOn;
+-  el.setAttribute("aria-disabled", el.disabled ? "true" : "false");
+-  el.parentElement && el.parentElement.classList.toggle("is-disabled", el.disabled);
+-  const tingHint = canOn && !model.autoHost;
+-  el.parentElement && el.parentElement.classList.toggle("is-ting-hint", tingHint);
+-  // 常驻角标：只要当前手牌听牌就显示（不随托管开关隐藏），避免只靠一次性 toast
+-  const tingBadge = document.getElementById("tingBadge");
+-  if (tingBadge) tingBadge.classList.toggle("hidden", !canOn);
+-  // 只在「刚进入听牌」时提示一次（听牌判定来自快照，UI 不算向听）
+-  if (tingHint && !appState.lastTingHint) showToast("已听牌，可勾选「托管」自动胡牌");
+-  appState.lastTingHint = tingHint;
+-}
+-
+-function bindAutoHostToggle() {
+-  const el = document.getElementById("autoHostToggle");
+-  if (!el || el.dataset.bound === "1") return;
+-  el.dataset.bound = "1";
+-  el.addEventListener("change", () => {
+-    const enabled = Boolean(el.checked);
+-    submitAutoHost(enabled);
++function appendTingWaits(container, waits) {
++  waits.forEach((w, i) => {
++    if (i > 0) container.appendChild(document.createTextNode(" · "));
++    const item = document.createElement("span");
++    item.className = w.remaining === 0 ? "ting-wait is-exhausted" : "ting-wait";
++    item.textContent = `${w.tile} 剩${w.remaining}`;
++    container.appendChild(item);
++  });
++}
++
++function renderTingBar(model) {
++  const bar = document.getElementById("tingBar");
++  const waitsEl = document.getElementById("tingWaits");
++  const btn = document.getElementById("autoHostBtn");
++  if (!bar || !waitsEl || !btn) return;
++  const waits = model.tingWaits || [];
++  const hosting = Boolean(model.autoHost);
++  const hasWaits = waits.length > 0;
++  // 托管中即使听口为空也要留着「取消」入口
++  bar.classList.toggle("hidden", !hasWaits && !hosting);
++  bar.classList.toggle("is-hosting", hosting);
++  waitsEl.textContent = hasWaits ? "听 " : "";
++  appendTingWaits(waitsEl, waits);
++  btn.textContent = hosting ? "托管中 · 取消" : "托管";
++  btn.disabled = appState.submitting || (!hosting && !model.canEnableAutoHost);
++  btn.setAttribute("aria-pressed", hosting ? "true" : "false");
++  // 只在「刚进入听牌」时提示一次（听口来自快照，UI 不算向听）
++  const quiet = model.phase === "ended" || appState.phase === "table_loading" || hosting;
++  if (hasWaits && !appState.lastTingHint && !quiet) showToast("已听牌，可点托管自动胡牌");
++  appState.lastTingHint = hasWaits;
++}
++
++function bindAutoHostBtn() {
++  const btn = document.getElementById("autoHostBtn");
++  if (!btn || btn.dataset.bound === "1") return;
++  btn.dataset.bound = "1";
++  btn.addEventListener("click", () => {
++    submitAutoHost(!(appState.tableSnapshot && appState.tableSnapshot.autoHost));
+   });
+ }
+ 
+ async function submitAutoHost(enabled) {
+   const handler = appState.actionHandler || defaultActionHandler;
+   appState.submitting = true;
+   rerender();
+   try {
+     const result = await handler({
+       actionId: "auto_host",
+       payload: { enabled },
+       model: getCurrentViewModel(),
+     });
+     if (!result.ok) {
+-      // 恢复 checkbox
+-      const el = document.getElementById("autoHostToggle");
+-      if (el) el.checked = Boolean(appState.tableSnapshot && appState.tableSnapshot.autoHost);
+       showToast((result.error && result.error.message) || "托管切换失败", "error");
+       if (result.snapshot || result.nextModel) {
+         appState.tableSnapshot = result.snapshot || result.nextModel;
+       }
+       return;
+     }
+     appState.selectedTileIndex = null;
+     appState.tableSnapshot = result.nextModel;
+     if (result.openResult) {
+       document.getElementById("resultModal").classList.remove("hidden");
+@@ -1730,21 +1739,21 @@ function rerender() {
+   primeDrawnSelection(model);
+   const tablePage = document.getElementById("tablePage");
+   tablePage.classList.toggle("is-response-window", model.phase === "response_window");
+   setGlobalSyncError(model.globalError);
+   setInlineError(appState.inlineError);
+   renderStatus(model);
+   renderFeedback(model);
+   renderSeats(model);
+   renderRiver(model);
+   renderHand(model);
+-  renderAutoHostToggle(model);
++  renderTingBar(model);
+   renderActionBar(model);
+   renderTimeline(model);
+   renderDiagnostics(model);
+   renderResult(model);
+   renderResponseBeam(model);
+   renderResponseCallout(model);
+   const secondary = document.getElementById("secondaryContext");
+   secondary.classList.toggle("hidden", !appState.contextExpanded);
+   document.getElementById("toggleContextBtn").textContent = appState.contextExpanded ? "收起局势细节" : "展开局势细节";
+   const diagnosticsContent = document.getElementById("diagnosticsContent");
+@@ -2036,21 +2045,21 @@ async function submitAction(actionId, chiCombinationIndex) {
+       diagnostics: { ...appState.tableSnapshot.diagnostics, syncError: String(err && err.message ? err.message : err) },
+     });
+     showToast("状态同步失败", "error");
+   } finally {
+     appState.submitting = false;
+     rerender();
+   }
+ }
+ 
+ function bindEvents() {
+-  bindAutoHostToggle();
++  bindAutoHostBtn();
+   document.getElementById("startGameBtn").addEventListener("click", createGame);
+   const lobbyErrorRetry = document.getElementById("lobbyErrorRetry");
+   if (lobbyErrorRetry) {
+     lobbyErrorRetry.addEventListener("click", createGame);
+   }
+   const modeGhost = document.getElementById("modeGhost");
+   const modePlain = document.getElementById("modePlain");
+   if (modeGhost) {
+     modeGhost.addEventListener("click", () => selectLobbyMode(true));
+   }
+diff --git a/docs/majiang/web-ui-prototype/index.html b/docs/majiang/web-ui-prototype/index.html
+index 1a1dc45..7c79294 100644
+--- a/docs/majiang/web-ui-prototype/index.html
++++ b/docs/majiang/web-ui-prototype/index.html
+@@ -293,27 +293,26 @@
+           <button type="button" class="action-btn action-seal action-pass" data-action-id="pass" data-phase-scope="response">过</button>
+           <button type="button" class="action-btn action-seal action-confirm-cancel" data-action-id="confirm" data-phase-scope="turn" hidden>确认</button>
+           <button type="button" class="action-btn action-seal action-confirm-cancel" data-action-id="cancel" data-phase-scope="turn" hidden>取消</button>
+           <button id="openResult" type="button" class="action-btn action-seal action-secondary action-btn-aux">查看结算</button>
+         </section>
+         <p id="responseConventionNote" class="response-convention-note hidden" role="note">响应条按 GD-CONV 暂定排布 · 缺真机静帧 · 待人验</p>
+ 
+         <section class="hand-panel">
+           <div class="hand-head">
+             <span>你的手牌</span>
+-            <label class="auto-host-toggle" title="听牌后可托管">
+-              <input id="autoHostToggle" type="checkbox" />
+-              <span>托管</span>
+-            </label>
+-            <span id="tingBadge" class="ting-badge hidden" role="status">已听牌</span>
+             <span id="actionReason" class="action-reason"></span>
+           </div>
++          <div id="tingBar" class="ting-bar hidden">
++            <span id="tingWaits" class="ting-bar__waits" role="status" aria-live="polite"></span>
++            <button id="autoHostBtn" type="button" class="ting-bar__host">托管</button>
++          </div>
+           <div class="hand-row">
+             <div id="selfMeldList" class="meld-list meld-list--self hidden" aria-label="己方副露"></div>
+             <div id="handTiles" class="hand-tiles" role="group" aria-label="手牌区，可用左右方向键选择"></div>
+           </div>
+         </section>
+         </section>
+       </div>
+       <div id="responseBeam" class="response-beam hidden" aria-hidden="true"><span class="response-beam-head"></span></div>
+ 
+       <section class="action-reason-list-panel">
+diff --git a/docs/majiang/web-ui-prototype/styles.css b/docs/majiang/web-ui-prototype/styles.css
+index 3c8bc91..727a010 100644
+--- a/docs/majiang/web-ui-prototype/styles.css
++++ b/docs/majiang/web-ui-prototype/styles.css
+@@ -2599,56 +2599,60 @@ body {
+ .hand-head {
+   display: flex;
+   align-items: center;
+   gap: 0.35rem;
+   margin: 0 0 4px;
+   padding: 0 4px;
+   font-size: 0.85rem;
+   color: rgba(255, 230, 176, 0.72);
+ }
+ 
+-.auto-host-toggle {
+-  display: inline-flex;
++.ting-bar {
++  display: flex;
+   align-items: center;
+-  gap: 0.35rem;
+-  margin-left: 0.75rem;
+-  font-size: 0.85rem;
+-  user-select: none;
+-}
+-.auto-host-toggle.is-disabled {
+-  opacity: 0.45;
+-}
+-.auto-host-toggle.is-ting-hint {
+-  padding: 2px 8px;
++  gap: 10px;
++  width: fit-content;
++  margin: 0 auto 6px;
++  padding: 3px 4px 3px 14px;
+   border-radius: 999px;
++  font-size: 0.9rem;
+   color: #ffe6b0;
+-  background: rgba(232, 180, 76, 0.22);
+-  box-shadow: 0 0 0 1px rgba(232, 180, 76, 0.7);
+-  animation: ting-hint-pulse 1.6s ease-in-out infinite;
++  background: rgba(20, 14, 6, 0.62);
++  box-shadow: 0 0 0 1px rgba(232, 180, 76, 0.55);
+ }
+-@keyframes ting-hint-pulse {
+-  50% { box-shadow: 0 0 10px 2px rgba(232, 180, 76, 0.75); }
++.ting-bar.hidden { display: none; }
++.ting-wait.is-exhausted {
++  opacity: 0.4;
++  text-decoration: line-through;
+ }
+-@media (prefers-reduced-motion: reduce) {
+-  .auto-host-toggle.is-ting-hint { animation: none; }
+-}
+-.ting-badge {
+-  margin-left: 8px;
+-  padding: 2px 10px;
++.ting-bar__host {
++  padding: 3px 14px;
++  border: none;
+   border-radius: 999px;
+   font-weight: 700;
+-  font-size: 12px;
+   color: #1d1408;
+   background: linear-gradient(180deg, #ffd978, #e8b44c);
+-  box-shadow: 0 0 8px 1px rgba(232, 180, 76, 0.6);
++  cursor: pointer;
++}
++.ting-bar__host:disabled {
++  opacity: 0.45;
++  cursor: not-allowed;
++}
++.ting-bar.is-hosting {
++  background: rgba(30, 72, 112, 0.78);
++  box-shadow: 0 0 0 1px rgba(120, 190, 255, 0.8);
++}
++.ting-bar.is-hosting .ting-bar__host {
++  color: #eaf4ff;
++  background: rgba(120, 190, 255, 0.28);
++  box-shadow: 0 0 0 1px rgba(120, 190, 255, 0.8);
+ }
+-.ting-badge.hidden { display: none; }
+ 
+ .action-reason {
+   color: rgba(255, 230, 176, 0.55);
+   font-weight: 600;
+   font-size: 10px;
+   letter-spacing: 0.02em;
+ }
+ 
+ .action-reason:empty {
+   display: none;
+diff --git a/docs/majiang/web-ui-prototype/view-model-adapter.js b/docs/majiang/web-ui-prototype/view-model-adapter.js
+index 1a6ecab..242e605 100644
+--- a/docs/majiang/web-ui-prototype/view-model-adapter.js
++++ b/docs/majiang/web-ui-prototype/view-model-adapter.js
+@@ -113,20 +113,22 @@
+       resultSummary: source.resultSummary || null,
+       diagnostics: source.diagnostics || {},
+       replay: source.replay || { timeline: [] },
+       globalError: modelError,
+       submitting: Boolean(source.submitting),
+       recoverable,
+       retryAction,
+       diagnosticContext,
+       autoHost: Boolean(source.autoHost),
+       canEnableAutoHost: Boolean(source.canEnableAutoHost),
++      tingWaits: Array.isArray(source.tingWaits) ? source.tingWaits : [],
++      discardTingHints: Array.isArray(source.discardTingHints) ? source.discardTingHints : [],
+     };
+   }
+ 
+   function createDefaultLobbyState() {
+     return {
+       players: 4,
+       aiType: "RuleBased + AlphaZero Adapter",
+       ruleSet: "广东推倒胡",
+       baseScore: 25000,
+       editable: false,
+diff --git a/tests/majiang/web-table-v3.test.ts b/tests/majiang/web-table-v3.test.ts
+index eed7a30..5aac935 100644
+--- a/tests/majiang/web-table-v3.test.ts
++++ b/tests/majiang/web-table-v3.test.ts
+@@ -340,52 +340,69 @@ describe('ResultModal 广东结算范式合同', () => {
+     expect(css).to.match(/result-score-card|\.result-score-cards/);
+     expect(css).to.match(/restartBtn|result-restart|#restartBtn/);
+     // 禁止四列同级大按钮宫格继续绑在结算操作区
+     const actions = css.match(/#resultModal[\s\S]{0,1200}\.modal-actions\s*\{[^}]+\}|\.result-modal-actions\s*\{[^}]+\}/);
+     if (actions) {
+       expect(actions[0]).to.not.match(/grid-template-columns:\s*repeat\(\s*4/);
+     }
+   });
+ });
+ 
+-describe('自动托管 Web 开关贴槽', () => {
++describe('听口条与托管入口', () => {
+   const protoRoot = path.resolve(__dirname, '../../docs/majiang/web-ui-prototype');
+   const html = fs.readFileSync(path.join(protoRoot, 'index.html'), 'utf8');
++  const css = fs.readFileSync(path.join(protoRoot, 'styles.css'), 'utf8');
++  const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
++  const adapter = fs.readFileSync(path.join(protoRoot, 'view-model-adapter.js'), 'utf8');
+ 
+-  it('手牌标题旁有托管开关，文案为托管且不含立直', () => {
+-    expect(html).to.match(/id="autoHostToggle"/);
+-    expect(html).to.match(/托管/);
++  it('删除旧勾选框与已听牌角标；听口条末尾为托管按钮', () => {
++    expect(html).to.not.match(/id="autoHostToggle"/);
++    expect(html).to.not.match(/id="tingBadge"/);
++    expect(html).to.match(/id="tingBar"[\s\S]*?id="tingWaits"[\s\S]*?id="autoHostBtn"/);
+     expect(html).to.not.match(/立直/);
+-    const head = html.match(/class="hand-head"[\s\S]*?<\/div>/);
+-    expect(head?.[0] || '').to.match(/autoHostToggle/);
++  });
++
++  it('适配层透传听口字段；app.js 只读快照，不自算听口', () => {
++    expect(adapter).to.match(/tingWaits/);
++    expect(js).to.match(/model\.tingWaits/);
++    expect(js).to.match(/托管中 · 取消/);
++    expect(js).to.match(/剩\$\{/);
++    expect(js).to.not.match(/getWaitingTiles|calculateShanten|canHu/);
+   });
+ 
+   it('app.js：托管中禁止手牌出牌点击', () => {
+-    const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+-    expect(js).to.match(/autoHost/);
+     expect(js).to.match(/canEnableAutoHost/);
+-    // 点击手牌路径须读取 autoHost 并 early-return
+     expect(js).to.match(/autoHost[\s\S]{0,200}return/);
+   });
+ 
+   it('app.js：开托管后服务端打到终局，须清空选牌并弹结算（否则卡死在终局桌面）', () => {
+-    const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+     const body = js.match(/async function submitAutoHost[\s\S]*?\n}\n/)?.[0] || '';
+     expect(body, '须能截取 submitAutoHost').to.not.equal('');
+     expect(body).to.match(/selectedTileIndex\s*=\s*null/);
+     expect(body).to.match(/openResult[\s\S]{0,120}resultModal/);
++    expect(body).to.not.match(/autoHostToggle/);
++  });
++
++  it('首次听牌提示一次：终局 / 加载中 / 托管中不提示', () => {
++    const body = js.match(/function renderTingBar[\s\S]*?\n}\n/)?.[0] || '';
++    expect(body, '须能截取 renderTingBar').to.not.equal('');
++    expect(body).to.match(/已听牌，可点托管自动胡牌/);
++    expect(body).to.match(/lastTingHint/);
++    expect(body).to.match(/ended/);
++    expect(body).to.match(/table_loading/);
+   });
+ 
+-  it('app.js：可开托管时高亮开关并提示已听牌', () => {
+-    const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+-    expect(js).to.match(/is-ting-hint/);
+-    expect(js).to.match(/已听牌/);
++  it('样式：剩 0 灰显、托管态换色；旧角标样式已删', () => {
++    expect(css).to.match(/\.ting-wait\.is-exhausted/);
++    expect(css).to.match(/\.ting-bar\.is-hosting/);
++    expect(css).to.not.match(/\.ting-badge/);
++    expect(css).to.not.match(/\.auto-host-toggle/);
+   });
+ });
+ 
+ describe('响应动作条：圆形印章钮', () => {
+   const protoRoot = path.resolve(__dirname, '../../docs/majiang/web-ui-prototype');
+   const html = fs.readFileSync(path.join(protoRoot, 'index.html'), 'utf8');
+   const css = fs.readFileSync(path.join(protoRoot, 'styles.css'), 'utf8');
+   const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+ 
+   it('renderSeatActionSignal 不再渲染「可」徽章，信号节点恒隐藏', () => {

@@ -1,0 +1,156 @@
+# Review package: 87ac988..HEAD
+
+## Commits
+94985b5 fix(majiang-ui): 托管打到终局后隐藏听口条，isTing 恢复提前返回
+
+## Files changed
+ docs/majiang/web-ui-prototype/app.js | 2 +-
+ scripts/test/majiang-web-e2e.js      | 1 +
+ src/majiang/core/rule-engine.ts      | 8 +++++++-
+ tests/majiang/ting-waits.test.ts     | 1 +
+ tests/majiang/web-table-v3.test.ts   | 5 +++++
+ 5 files changed, 15 insertions(+), 2 deletions(-)
+
+## Diff
+diff --git a/docs/majiang/web-ui-prototype/app.js b/docs/majiang/web-ui-prototype/app.js
+index f65ce20..a381da2 100644
+--- a/docs/majiang/web-ui-prototype/app.js
++++ b/docs/majiang/web-ui-prototype/app.js
+@@ -1085,21 +1085,21 @@ function appendTingWaits(container, waits) {
+ 
+ function renderTingBar(model) {
+   const bar = document.getElementById("tingBar");
+   const waitsEl = document.getElementById("tingWaits");
+   const btn = document.getElementById("autoHostBtn");
+   if (!bar || !waitsEl || !btn) return;
+   const waits = model.tingWaits || [];
+   const hosting = Boolean(model.autoHost);
+   const hasWaits = waits.length > 0;
+   // 托管中即使听口为空也要留着「取消」入口
+-  bar.classList.toggle("hidden", !hasWaits && !hosting);
++  bar.classList.toggle("hidden", model.phase === "ended" || (!hasWaits && !hosting));
+   bar.classList.toggle("is-hosting", hosting);
+   waitsEl.textContent = hasWaits ? "听 " : "";
+   appendTingWaits(waitsEl, waits);
+   btn.textContent = hosting ? "托管中 · 取消" : "托管";
+   btn.disabled = appState.submitting || (!hosting && !model.canEnableAutoHost);
+   btn.setAttribute("aria-pressed", hosting ? "true" : "false");
+   // 只在「刚进入听牌」时提示一次（听口来自快照，UI 不算向听）
+   const quiet = model.phase === "ended" || appState.phase === "table_loading" || hosting;
+   if (hasWaits && !appState.lastTingHint && !quiet) showToast("已听牌，可点托管自动胡牌");
+   appState.lastTingHint = hasWaits;
+diff --git a/scripts/test/majiang-web-e2e.js b/scripts/test/majiang-web-e2e.js
+index 7a1ba41..a6395a8 100644
+--- a/scripts/test/majiang-web-e2e.js
++++ b/scripts/test/majiang-web-e2e.js
+@@ -854,20 +854,21 @@ async function assertTingBarAutoHostViaUi(base) {
+         (r) => r.url().includes('/actions') && r.request().method() === 'POST',
+         { timeout: 60000 }
+       ),
+       page.click('#autoHostBtn'),
+     ]);
+     await page.waitForFunction(() => {
+       const api = window.__majiangE2e;
+       return api && !api.isSubmitting() && api.getPhase() === 'ended';
+     }, null, { timeout: 30000 });
+     await page.waitForSelector('#resultModal:not(.hidden)', { timeout: 10000 });
++    await page.waitForSelector('#tingBar.hidden', { state: 'attached', timeout: 10000 });
+     return { markCount, tip, barText, ended: true };
+   });
+ }
+ 
+ async function assertDrawReadyViaUi(base) {
+   return withBrowser(async (page) => {
+     await page.goto(`${base}/index.html?fixture=draw-ready`, {
+       waitUntil: 'domcontentloaded',
+       timeout: 60000,
+     });
+diff --git a/src/majiang/core/rule-engine.ts b/src/majiang/core/rule-engine.ts
+index 06b51fa..918e4e7 100644
+--- a/src/majiang/core/rule-engine.ts
++++ b/src/majiang/core/rule-engine.ts
+@@ -473,21 +473,27 @@ export class RuleEngine {
+     for (const candidate of createFullTileSet()) {
+       const key = `${candidate.type}-${candidate.value}`;
+       if (seen.has(key)) continue;
+       seen.add(key);
+       if (this.canHu(player, candidate, {}, { ghost })) waits.push(candidate);
+     }
+     return waits;
+   }
+ 
+   static isTing(player: Player, ghost: GhostIdentity | null = null): boolean {
+-    return this.getWaitingTiles(player, ghost).length > 0;
++    const seen = new Set<string>();
++    return createFullTileSet().some((candidate) => {
++      const key = `${candidate.type}-${candidate.value}`;
++      if (seen.has(key)) return false;
++      seen.add(key);
++      return this.canHu(player, candidate, {}, { ghost });
++    });
+   }
+ 
+   /**
+    * 计算普通和牌的向听数 (四组面子+一对将牌)
+    * @param handTiles 手牌
+    * @param revealedSetsCount 已亮出的副露面子数（吃/碰/杠）
+    * @returns 向听数
+    */
+   static calculateRegularShanten(handTiles: Tile[], revealedSetsCount: number = 0): number {
+     // 排序手牌，便于计算
+diff --git a/tests/majiang/ting-waits.test.ts b/tests/majiang/ting-waits.test.ts
+index e2dc1d2..c3e1fbd 100644
+--- a/tests/majiang/ting-waits.test.ts
++++ b/tests/majiang/ting-waits.test.ts
+@@ -25,20 +25,21 @@ function mk(handTiles: Tile[], revealedSets: TileSet[] = []): Player {
+ 
+ const labels = (tiles: Tile[]) => tiles.map((x) => x.toString());
+ 
+ describe('RuleEngine.getWaitingTiles 听口', () => {
+   it('门清多面听：111 234 567万 55条 78筒 → 听 6筒 9筒', () => {
+     const p = mk([
+       t(W, 1), t(W, 1), t(W, 1), t(W, 2), t(W, 3), t(W, 4),
+       t(W, 5), t(W, 6), t(W, 7), t(S, 5), t(S, 5), t(P, 7), t(P, 8),
+     ]);
+     expect(labels(RuleEngine.getWaitingTiles(p, null))).to.deep.equal(['6筒', '9筒']);
++    expect(RuleEngine.isTing(p, null)).to.equal(true);
+   });
+ 
+   it('单钓：111 234万 345条 789筒 东 → 只听 东风', () => {
+     const p = mk([
+       t(W, 1), t(W, 1), t(W, 1), t(W, 2), t(W, 3), t(W, 4),
+       t(S, 3), t(S, 4), t(S, 5), t(P, 7), t(P, 8), t(P, 9), t(F, 1),
+     ]);
+     expect(labels(RuleEngine.getWaitingTiles(p, null))).to.deep.equal(['东风']);
+   });
+ 
+diff --git a/tests/majiang/web-table-v3.test.ts b/tests/majiang/web-table-v3.test.ts
+index 8b45c61..b8b8ecc 100644
+--- a/tests/majiang/web-table-v3.test.ts
++++ b/tests/majiang/web-table-v3.test.ts
+@@ -384,20 +384,25 @@ describe('听口条与托管入口', () => {
+ 
+   it('首次听牌提示一次：终局 / 加载中 / 托管中不提示', () => {
+     const body = js.match(/function renderTingBar[\s\S]*?\n}\n/)?.[0] || '';
+     expect(body, '须能截取 renderTingBar').to.not.equal('');
+     expect(body).to.match(/已听牌，可点托管自动胡牌/);
+     expect(body).to.match(/lastTingHint/);
+     expect(body).to.match(/ended/);
+     expect(body).to.match(/table_loading/);
+   });
+ 
++  it('托管打到终局后听口条隐藏（autoHost 仍为 true）', () => {
++    const body = js.match(/function renderTingBar[\s\S]*?\n}\n/)?.[0] || '';
++    expect(body).to.match(/phase === "ended" \|\| \(!hasWaits && !hosting\)/);
++  });
++
+   it('样式：剩 0 灰显、托管态换色；旧角标样式已删', () => {
+     expect(css).to.match(/\.ting-wait\.is-exhausted/);
+     expect(css).to.match(/\.ting-bar\.is-hosting/);
+     expect(css).to.not.match(/\.ting-badge/);
+     expect(css).to.not.match(/\.auto-host-toggle/);
+   });
+ 
+   it('14 张出牌态：带听角标，选中浮出「打出后 听 …」', () => {
+     expect(html).to.match(/id="discardTingTip"/);
+     expect(js).to.match(/discardTingHints/);
