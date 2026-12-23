@@ -300,12 +300,11 @@
         <section class="hand-panel">
           <div class="hand-head">
             <span>你的手牌</span>
-            <label class="auto-host-toggle" title="听牌后可托管">
-              <input id="autoHostToggle" type="checkbox" />
-              <span>托管</span>
-            </label>
-            <span id="tingBadge" class="ting-badge hidden" role="status">已听牌</span>
             <span id="actionReason" class="action-reason"></span>
+          </div>
+          <div id="tingBar" class="ting-bar hidden">
+            <span id="tingWaits" class="ting-bar__waits" role="status" aria-live="polite"></span>
+            <button id="autoHostBtn" type="button" class="ting-bar__host">托管</button>
           </div>
           <div class="hand-row">
             <div id="selfMeldList" class="meld-list meld-list--self hidden" aria-label="己方副露"></div>

@@ -347,38 +347,55 @@ describe('ResultModal 广东结算范式合同', () => {
   });
 });
 
-describe('自动托管 Web 开关贴槽', () => {
+describe('听口条与托管入口', () => {
   const protoRoot = path.resolve(__dirname, '../../docs/majiang/web-ui-prototype');
   const html = fs.readFileSync(path.join(protoRoot, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(protoRoot, 'styles.css'), 'utf8');
+  const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
+  const adapter = fs.readFileSync(path.join(protoRoot, 'view-model-adapter.js'), 'utf8');
 
-  it('手牌标题旁有托管开关，文案为托管且不含立直', () => {
-    expect(html).to.match(/id="autoHostToggle"/);
-    expect(html).to.match(/托管/);
+  it('删除旧勾选框与已听牌角标；听口条末尾为托管按钮', () => {
+    expect(html).to.not.match(/id="autoHostToggle"/);
+    expect(html).to.not.match(/id="tingBadge"/);
+    expect(html).to.match(/id="tingBar"[\s\S]*?id="tingWaits"[\s\S]*?id="autoHostBtn"/);
     expect(html).to.not.match(/立直/);
-    const head = html.match(/class="hand-head"[\s\S]*?<\/div>/);
-    expect(head?.[0] || '').to.match(/autoHostToggle/);
+  });
+
+  it('适配层透传听口字段；app.js 只读快照，不自算听口', () => {
+    expect(adapter).to.match(/tingWaits/);
+    expect(js).to.match(/model\.tingWaits/);
+    expect(js).to.match(/托管中 · 取消/);
+    expect(js).to.match(/剩\$\{/);
+    expect(js).to.not.match(/getWaitingTiles|calculateShanten|canHu/);
   });
 
   it('app.js：托管中禁止手牌出牌点击', () => {
-    const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
-    expect(js).to.match(/autoHost/);
     expect(js).to.match(/canEnableAutoHost/);
-    // 点击手牌路径须读取 autoHost 并 early-return
     expect(js).to.match(/autoHost[\s\S]{0,200}return/);
   });
 
   it('app.js：开托管后服务端打到终局，须清空选牌并弹结算（否则卡死在终局桌面）', () => {
-    const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
     const body = js.match(/async function submitAutoHost[\s\S]*?\n}\n/)?.[0] || '';
     expect(body, '须能截取 submitAutoHost').to.not.equal('');
     expect(body).to.match(/selectedTileIndex\s*=\s*null/);
     expect(body).to.match(/openResult[\s\S]{0,120}resultModal/);
+    expect(body).to.not.match(/autoHostToggle/);
   });
 
-  it('app.js：可开托管时高亮开关并提示已听牌', () => {
-    const js = fs.readFileSync(path.join(protoRoot, 'app.js'), 'utf8');
-    expect(js).to.match(/is-ting-hint/);
-    expect(js).to.match(/已听牌/);
+  it('首次听牌提示一次：终局 / 加载中 / 托管中不提示', () => {
+    const body = js.match(/function renderTingBar[\s\S]*?\n}\n/)?.[0] || '';
+    expect(body, '须能截取 renderTingBar').to.not.equal('');
+    expect(body).to.match(/已听牌，可点托管自动胡牌/);
+    expect(body).to.match(/lastTingHint/);
+    expect(body).to.match(/ended/);
+    expect(body).to.match(/table_loading/);
+  });
+
+  it('样式：剩 0 灰显、托管态换色；旧角标样式已删', () => {
+    expect(css).to.match(/\.ting-wait\.is-exhausted/);
+    expect(css).to.match(/\.ting-bar\.is-hosting/);
+    expect(css).to.not.match(/\.ting-badge/);
+    expect(css).to.not.match(/\.auto-host-toggle/);
   });
 });
 

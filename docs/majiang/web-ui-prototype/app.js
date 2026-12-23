@@ -1062,32 +1062,44 @@ function renderHand(model) {
   });
 }
 
-function renderAutoHostToggle(model) {
-  const el = document.getElementById("autoHostToggle");
-  if (!el) return;
-  el.checked = Boolean(model.autoHost);
-  const canOn = Boolean(model.canEnableAutoHost);
-  // 已开时可关；未开时仅 canEnable 可点
-  el.disabled = model.autoHost ? false : !canOn;
-  el.setAttribute("aria-disabled", el.disabled ? "true" : "false");
-  el.parentElement && el.parentElement.classList.toggle("is-disabled", el.disabled);
-  const tingHint = canOn && !model.autoHost;
-  el.parentElement && el.parentElement.classList.toggle("is-ting-hint", tingHint);
-  // 常驻角标：只要当前手牌听牌就显示（不随托管开关隐藏），避免只靠一次性 toast
-  const tingBadge = document.getElementById("tingBadge");
-  if (tingBadge) tingBadge.classList.toggle("hidden", !canOn);
-  // 只在「刚进入听牌」时提示一次（听牌判定来自快照，UI 不算向听）
-  if (tingHint && !appState.lastTingHint) showToast("已听牌，可勾选「托管」自动胡牌");
-  appState.lastTingHint = tingHint;
+function appendTingWaits(container, waits) {
+  waits.forEach((w, i) => {
+    if (i > 0) container.appendChild(document.createTextNode(" · "));
+    const item = document.createElement("span");
+    item.className = w.remaining === 0 ? "ting-wait is-exhausted" : "ting-wait";
+    item.textContent = `${w.tile} 剩${w.remaining}`;
+    container.appendChild(item);
+  });
 }
 
-function bindAutoHostToggle() {
-  const el = document.getElementById("autoHostToggle");
-  if (!el || el.dataset.bound === "1") return;
-  el.dataset.bound = "1";
-  el.addEventListener("change", () => {
-    const enabled = Boolean(el.checked);
-    submitAutoHost(enabled);
+function renderTingBar(model) {
+  const bar = document.getElementById("tingBar");
+  const waitsEl = document.getElementById("tingWaits");
+  const btn = document.getElementById("autoHostBtn");
+  if (!bar || !waitsEl || !btn) return;
+  const waits = model.tingWaits || [];
+  const hosting = Boolean(model.autoHost);
+  const hasWaits = waits.length > 0;
+  // 托管中即使听口为空也要留着「取消」入口
+  bar.classList.toggle("hidden", !hasWaits && !hosting);
+  bar.classList.toggle("is-hosting", hosting);
+  waitsEl.textContent = hasWaits ? "听 " : "";
+  appendTingWaits(waitsEl, waits);
+  btn.textContent = hosting ? "托管中 · 取消" : "托管";
+  btn.disabled = appState.submitting || (!hosting && !model.canEnableAutoHost);
+  btn.setAttribute("aria-pressed", hosting ? "true" : "false");
+  // 只在「刚进入听牌」时提示一次（听口来自快照，UI 不算向听）
+  const quiet = model.phase === "ended" || appState.phase === "table_loading" || hosting;
+  if (hasWaits && !appState.lastTingHint && !quiet) showToast("已听牌，可点托管自动胡牌");
+  appState.lastTingHint = hasWaits;
+}
+
+function bindAutoHostBtn() {
+  const btn = document.getElementById("autoHostBtn");
+  if (!btn || btn.dataset.bound === "1") return;
+  btn.dataset.bound = "1";
+  btn.addEventListener("click", () => {
+    submitAutoHost(!(appState.tableSnapshot && appState.tableSnapshot.autoHost));
   });
 }
 
@@ -1102,9 +1114,6 @@ async function submitAutoHost(enabled) {
       model: getCurrentViewModel(),
     });
     if (!result.ok) {
-      // 恢复 checkbox
-      const el = document.getElementById("autoHostToggle");
-      if (el) el.checked = Boolean(appState.tableSnapshot && appState.tableSnapshot.autoHost);
       showToast((result.error && result.error.message) || "托管切换失败", "error");
       if (result.snapshot || result.nextModel) {
         appState.tableSnapshot = result.snapshot || result.nextModel;
@@ -1737,7 +1746,7 @@ function rerender() {
   renderSeats(model);
   renderRiver(model);
   renderHand(model);
-  renderAutoHostToggle(model);
+  renderTingBar(model);
   renderActionBar(model);
   renderTimeline(model);
   renderDiagnostics(model);
@@ -2043,7 +2052,7 @@ async function submitAction(actionId, chiCombinationIndex) {
 }
 
 function bindEvents() {
-  bindAutoHostToggle();
+  bindAutoHostBtn();
   document.getElementById("startGameBtn").addEventListener("click", createGame);
   const lobbyErrorRetry = document.getElementById("lobbyErrorRetry");
   if (lobbyErrorRetry) {

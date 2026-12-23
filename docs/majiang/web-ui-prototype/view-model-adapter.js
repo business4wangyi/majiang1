@@ -120,6 +120,8 @@
       diagnosticContext,
       autoHost: Boolean(source.autoHost),
       canEnableAutoHost: Boolean(source.canEnableAutoHost),
+      tingWaits: Array.isArray(source.tingWaits) ? source.tingWaits : [],
+      discardTingHints: Array.isArray(source.discardTingHints) ? source.discardTingHints : [],
     };
   }
 

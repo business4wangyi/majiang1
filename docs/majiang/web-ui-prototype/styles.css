@@ -2606,42 +2606,46 @@ body {
   color: rgba(255, 230, 176, 0.72);
 }
 
-.auto-host-toggle {
-  display: inline-flex;
+.ting-bar {
+  display: flex;
   align-items: center;
-  gap: 0.35rem;
-  margin-left: 0.75rem;
-  font-size: 0.85rem;
-  user-select: none;
-}
-.auto-host-toggle.is-disabled {
-  opacity: 0.45;
-}
-.auto-host-toggle.is-ting-hint {
-  padding: 2px 8px;
+  gap: 10px;
+  width: fit-content;
+  margin: 0 auto 6px;
+  padding: 3px 4px 3px 14px;
   border-radius: 999px;
+  font-size: 0.9rem;
   color: #ffe6b0;
-  background: rgba(232, 180, 76, 0.22);
-  box-shadow: 0 0 0 1px rgba(232, 180, 76, 0.7);
-  animation: ting-hint-pulse 1.6s ease-in-out infinite;
+  background: rgba(20, 14, 6, 0.62);
+  box-shadow: 0 0 0 1px rgba(232, 180, 76, 0.55);
 }
-@keyframes ting-hint-pulse {
-  50% { box-shadow: 0 0 10px 2px rgba(232, 180, 76, 0.75); }
+.ting-bar.hidden { display: none; }
+.ting-wait.is-exhausted {
+  opacity: 0.4;
+  text-decoration: line-through;
 }
-@media (prefers-reduced-motion: reduce) {
-  .auto-host-toggle.is-ting-hint { animation: none; }
-}
-.ting-badge {
-  margin-left: 8px;
-  padding: 2px 10px;
+.ting-bar__host {
+  padding: 3px 14px;
+  border: none;
   border-radius: 999px;
   font-weight: 700;
-  font-size: 12px;
   color: #1d1408;
   background: linear-gradient(180deg, #ffd978, #e8b44c);
-  box-shadow: 0 0 8px 1px rgba(232, 180, 76, 0.6);
+  cursor: pointer;
 }
-.ting-badge.hidden { display: none; }
+.ting-bar__host:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.ting-bar.is-hosting {
+  background: rgba(30, 72, 112, 0.78);
+  box-shadow: 0 0 0 1px rgba(120, 190, 255, 0.8);
+}
+.ting-bar.is-hosting .ting-bar__host {
+  color: #eaf4ff;
+  background: rgba(120, 190, 255, 0.28);
+  box-shadow: 0 0 0 1px rgba(120, 190, 255, 0.8);
+}
 
 .action-reason {
   color: rgba(255, 230, 176, 0.55);
