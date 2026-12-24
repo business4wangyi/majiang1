@@ -21,18 +21,22 @@ describe('p1-params · 默认值与搜索范围', () => {
       defenseOwnShantenMin: 2,
       dangerHonor: 1,
       dangerSuit: 2,
+      dangerMiddle: 2,
       ukeireTolerance: 0,
+      defenseDangerWeight: 0,
     });
   });
 
   it('搜索范围与设计文档一致，且默认值落在范围内、在步长格点上', () => {
     expect(P1_PARAM_SPACE).to.deep.equal({
-      defenseTilesLeftMax: { min: 12, max: 72, step: 4 },
+      defenseTilesLeftMax: { min: 12, max: 84, step: 4 },
       defenseOpponentMeldsMin: { min: 1, max: 3, step: 1 },
       defenseOwnShantenMin: { min: 1, max: 4, step: 1 },
       dangerHonor: { min: 0, max: 3, step: 1 },
       dangerSuit: { min: 1, max: 3, step: 1 },
+      dangerMiddle: { min: 1, max: 5, step: 1 },
       ukeireTolerance: { min: 0, max: 4, step: 1 },
+      defenseDangerWeight: { min: 0, max: 6, step: 1 },
     });
     for (const k of Object.keys(P1_PARAM_SPACE) as Array<keyof P1Params>) {
       const { min, max, step } = P1_PARAM_SPACE[k];

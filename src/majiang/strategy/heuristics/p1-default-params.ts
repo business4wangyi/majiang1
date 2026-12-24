@@ -7,5 +7,7 @@ export const DEFAULT_P1_PARAMS: P1Params = {
   defenseOwnShantenMin: 2,
   dangerHonor: 1,
   dangerSuit: 2,
+  dangerMiddle: 2,
   ukeireTolerance: 0,
+  defenseDangerWeight: 0,
 };
