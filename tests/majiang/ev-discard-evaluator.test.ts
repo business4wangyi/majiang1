@@ -14,8 +14,7 @@ function tid() {
 describe('ev-discard-evaluator · 进攻期望', () => {
   it('有明显孤张字牌时，应优先打出该孤张（offense 主导）', () => {
     const id = tid();
-    // plan 顺子手在 calculateRegularShanten（向听下限 0）下打孤张 ukeire=0，
-    // 拆中张反而 ukeire 虚高；与 P1 discard-ranker 测例同构，改用刻子向。
+    // 与 P1 discard-ranker 测例同构的刻子向手牌：孤张字牌打出后向听最低。
     const handTiles = [
       new Tile(TileType.WAN, 1, id.next()),
       new Tile(TileType.WAN, 1, id.next()),

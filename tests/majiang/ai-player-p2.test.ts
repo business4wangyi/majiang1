@@ -10,8 +10,7 @@ describe('AIPlayer · P2 接入', () => {
 
   it('p2 在孤张字牌局面应打出字牌', () => {
     const ai = new AIPlayer('测P2出牌', 'p2');
-    // brief 顺子手在 calculateRegularShanten（向听下限 0）下打孤张 ukeire=0，
-    // 拆中张反而 ukeire 虚高；与 Task1/P1、ev-discard-evaluator 同构，改用刻子向。
+    // 与 P1 discard-ranker、ev-discard-evaluator 同构的刻子向手牌。
     let n = 1;
     ai.handTiles = [
       new Tile(TileType.WAN, 1, n++),

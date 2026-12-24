@@ -40,9 +40,24 @@ function cloneProbe(handTiles: Tile[], revealedSets: TileSet[], dropIndex: numbe
   return p;
 }
 
-function countUkeire(probe: Player): number {
-  const base = RuleEngine.calculateShanten(probe);
-  let kinds = 0;
+function countSeen(ctx: DiscardRankContext): Map<string, number> {
+  const seen = new Map<string, number>();
+  const all = [
+    ...ctx.handTiles,
+    ...ctx.revealedSets.flatMap((s) => s.tiles),
+    ...(ctx.visibleDiscards ?? []),
+  ];
+  for (const t of all) seen.set(tileKey(t), (seen.get(tileKey(t)) ?? 0) + 1);
+  return seen;
+}
+
+function countUkeire(
+  probe: Player,
+  seen: Map<string, number>,
+  ghost: GhostIdentity | null
+): number {
+  const base = RuleEngine.calculateShanten(probe, ghost);
+  let total = 0;
   let syntheticId = 10_000;
   for (const type of Object.values(TileType)) {
     const max = SUIT_MAX[type as TileType] ?? 0;
@@ -55,10 +70,12 @@ function countUkeire(probe: Player): number {
         tiles: s.tiles.map(t => t.clone()),
         source: s.source
       }));
-      if (RuleEngine.calculateShanten(trial) < base) kinds += 1;
+      if (RuleEngine.calculateShanten(trial, ghost) < base) {
+        total += Math.max(0, 4 - (seen.get(tileKey(drawn)) ?? 0));
+      }
     }
   }
-  return kinds;
+  return total;
 }
 
 function tileKey(t: Tile): string {
@@ -77,10 +94,12 @@ export function scoreDiscardCandidates(
   legacyValueAt: (index: number, tile: Tile) => number = () => 0
 ): DiscardCandidateScore[] {
   const { handTiles, revealedSets } = ctx;
+  const ghost = ctx.ghost ?? null;
+  const seen = countSeen(ctx);
   const scores: DiscardCandidateScore[] = handTiles.map((tile, index) => {
     const probe = cloneProbe(handTiles, revealedSets, index);
-    const shantenAfter = RuleEngine.calculateShanten(probe);
-    const ukeire = countUkeire(probe);
+    const shantenAfter = RuleEngine.calculateShanten(probe, ghost);
+    const ukeire = countUkeire(probe, seen, ghost);
     return {
       index,
       tile,

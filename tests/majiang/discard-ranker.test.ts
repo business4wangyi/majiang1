@@ -1,6 +1,7 @@
 import { expect } from 'chai';
 import { Game } from '../../src/majiang/core/game';
 import { Tile, TileType } from '../../src/majiang/core/tile';
+import { TileSet } from '../../src/majiang/core/rule-types';
 import { TileManager } from '../../src/majiang/core/tile-manager';
 import { AIPlayer } from '../../src/majiang/strategy/agents/ai-player';
 import { pickDiscardIndex, scoreDiscardCandidates } from '../../src/majiang/strategy/heuristics/discard-ranker';
@@ -44,8 +45,7 @@ describe('discard-ranker · 向听主排序', () => {
 describe('discard-ranker · 有效牌破平', () => {
   it('向听差相同时，应选择 ukeire 更大的弃牌', () => {
     const id = tid();
-    // brief 顺子手在 calculateRegularShanten（向听下限 0）下全员 sh=0、ukeire 恒 0，无法破平；
-    // 改用刻子向：打出后 sh≥1，同 shanten 组内风孤张 ukeire 高于孤张条。
+    // 刻子向手牌：打出后 sh≥1，同 shanten 组内风孤张 ukeire（剩余张数）高于孤张条。
     const handTiles = [
       new Tile(TileType.WAN, 2, id.next()),
       new Tile(TileType.WAN, 2, id.next()),
@@ -147,5 +147,78 @@ describe('GameEventHandler · 可见弃牌', () => {
     // clone：改源不应污染收集结果
     players[0].discardedTiles[0].value = 5;
     expect(visible[0].value).to.equal(1);
+  });
+});
+
+describe('discard-ranker · 有效牌按剩余张数', () => {
+  it('自家已碰三张的牌不再算有效：应留东打南', () => {
+    const id = tid();
+    const handTiles = [
+      new Tile(TileType.WAN, 1, id.next()), new Tile(TileType.WAN, 2, id.next()),
+      new Tile(TileType.WAN, 3, id.next()), new Tile(TileType.WAN, 4, id.next()),
+      new Tile(TileType.WAN, 5, id.next()), new Tile(TileType.WAN, 6, id.next()),
+      new Tile(TileType.WAN, 7, id.next()), new Tile(TileType.WAN, 8, id.next()),
+      new Tile(TileType.WAN, 9, id.next()),
+      new Tile(TileType.FENG, 1, id.next()), // 东
+      new Tile(TileType.FENG, 2, id.next()), // 南（第 4 张，已碰三张）
+    ];
+    const revealedSets: TileSet[] = [{
+      type: 'PENG',
+      tiles: [
+        new Tile(TileType.FENG, 2, id.next()),
+        new Tile(TileType.FENG, 2, id.next()),
+        new Tile(TileType.FENG, 2, id.next()),
+      ],
+    }];
+    const scores = scoreDiscardCandidates({ handTiles, revealedSets });
+    const dropNan = scores.find((s) => s.tile.type === TileType.FENG && s.tile.value === 2)!;
+    const dropDong = scores.find((s) => s.tile.type === TileType.FENG && s.tile.value === 1)!;
+    expect(dropNan.ukeire).to.equal(3); // 单钓东，剩 3 张
+    expect(dropDong.ukeire).to.equal(0); // 单钓南，已绝张
+    const picked = handTiles[pickDiscardIndex({ handTiles, revealedSets })];
+    expect(picked.type).to.equal(TileType.FENG);
+    expect(picked.value).to.equal(2);
+  });
+
+  it('可见弃牌扣减剩余张数', () => {
+    const id = tid();
+    const handTiles = [
+      new Tile(TileType.WAN, 1, id.next()), new Tile(TileType.WAN, 2, id.next()),
+      new Tile(TileType.WAN, 3, id.next()), new Tile(TileType.WAN, 4, id.next()),
+      new Tile(TileType.WAN, 5, id.next()), new Tile(TileType.WAN, 6, id.next()),
+      new Tile(TileType.WAN, 7, id.next()), new Tile(TileType.WAN, 8, id.next()),
+      new Tile(TileType.WAN, 9, id.next()), new Tile(TileType.TIAO, 1, id.next()),
+      new Tile(TileType.TIAO, 2, id.next()), new Tile(TileType.TIAO, 3, id.next()),
+      new Tile(TileType.FENG, 1, id.next()), // 东
+      new Tile(TileType.FENG, 2, id.next()), // 南
+    ];
+    const visibleDiscards = [
+      new Tile(TileType.FENG, 2, id.next()),
+      new Tile(TileType.FENG, 2, id.next()),
+    ];
+    const scores = scoreDiscardCandidates({ handTiles, revealedSets: [], visibleDiscards });
+    const dropDong = scores.find((s) => s.tile.type === TileType.FENG && s.tile.value === 1)!;
+    const dropNan = scores.find((s) => s.tile.type === TileType.FENG && s.tile.value === 2)!;
+    expect(dropDong.ukeire).to.equal(1); // 单钓南：4 - 手里 1 - 河里 2
+    expect(dropNan.ukeire).to.equal(3); // 单钓东：4 - 手里 1
+  });
+
+  it('传入本局鬼时 shantenAfter 认鬼', () => {
+    const id = tid();
+    const handTiles = [
+      new Tile(TileType.WAN, 1, id.next()), new Tile(TileType.WAN, 2, id.next()),
+      new Tile(TileType.WAN, 3, id.next()), new Tile(TileType.WAN, 4, id.next()),
+      new Tile(TileType.WAN, 5, id.next()), new Tile(TileType.WAN, 6, id.next()),
+      new Tile(TileType.WAN, 7, id.next()), new Tile(TileType.WAN, 8, id.next()),
+      new Tile(TileType.WAN, 9, id.next()),
+      new Tile(TileType.TONG, 1, id.next()), new Tile(TileType.TONG, 2, id.next()),
+      new Tile(TileType.FENG, 1, id.next()), // 东 = 鬼
+      new Tile(TileType.FENG, 2, id.next()),
+      new Tile(TileType.FENG, 3, id.next()),
+    ];
+    const ghost = { type: TileType.FENG, value: 1 };
+    const scores = scoreDiscardCandidates({ handTiles, revealedSets: [], ghost });
+    const dropXi = scores.find((s) => s.tile.type === TileType.FENG && s.tile.value === 3)!;
+    expect(dropXi.shantenAfter).to.equal(0);
   });
 });
