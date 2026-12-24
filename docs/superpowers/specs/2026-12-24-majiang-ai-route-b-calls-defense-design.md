@@ -1,6 +1,6 @@
 # 设计：P1 吃碰杠决策 + 后期防守（路线 B）
 
-> **状态**：用户已批设计（2026-12-24：两步分做、仅 P1、合计 40% 达标、误差 1.5 个百分点），待审阅本文件  
+> **状态**：已实施（2026-12-24）；第一步 44.43%，第二步 43.42%（闸门：达标）  
 > **日期**：2026-12-24  
 > **前序**：`docs/superpowers/specs/2026-12-24-majiang-ai-shanten-fix-design.md`（路线 A：P1 14.55% → 38.45%）  
 > **评测脚本**：`scripts/training/majiang/battle-p1-vs-legacy-1000.ts`（复用，不改计数口径）
@@ -110,3 +110,4 @@ graph TB
 |------|----------------------|-------------|---------|------|------|
 | 路线 A 基线 | 38.45% | — | — | — | `models/majiang/battle-p1-vs-legacy-1000-shanten-fix.json` |
 | 第一步 吃碰杠决策 | 44.43% | 997 | 0 | ≥ 36.95 通过 | `models/majiang/battle-p1-vs-legacy-1000-route-b-calls.json` |
+| 第二步 后期防守 | 43.42% | 995 | 0 | ≥ 42.93 且 ≥ 40 达标 | `models/majiang/battle-p1-vs-legacy-1000-route-b-defense.json` |
