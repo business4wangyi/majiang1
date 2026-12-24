@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import { Tile, TileType } from '../../src/majiang/core/tile';
 import { isDefenseMode } from '../../src/majiang/strategy/heuristics/defense-mode';
 import { pickDiscardIndex } from '../../src/majiang/strategy/heuristics/discard-ranker';
+import { AIPlayer } from '../../src/majiang/strategy/agents/ai-player';
 
 const W = TileType.WAN;
 const S = TileType.TIAO;
@@ -58,5 +59,36 @@ describe('discard-ranker · 危险模式排序', () => {
     const off = pickDiscardIndex({ handTiles, revealedSets: [], visibleDiscards, defense: false });
     expect(off).to.equal(base);
     expect(handTiles[base].type === F && handTiles[base].value === 1).to.equal(false);
+  });
+});
+
+describe('AIPlayer · 后期防守接入', () => {
+  const late = { tilesLeft: 20, opponentMeldCounts: [2, 0, 0] };
+
+  it('P1 危险模式下打现物东', () => {
+    const ai = new AIPlayer('P1', 'p1');
+    ai.handTiles = scatteredHand();
+    ai.setVisibleDiscards([new Tile(F, 1, nextId++)]);
+    ai.setTableInfo(late);
+    const idx = ai.getAIMove();
+    expect(ai.handTiles[idx].type).to.equal(F);
+    expect(ai.handTiles[idx].value).to.equal(1);
+  });
+
+  it('P1 未设置桌面信息时退化为原排序（不打东）', () => {
+    const ai = new AIPlayer('P1', 'p1');
+    ai.handTiles = scatteredHand();
+    ai.setVisibleDiscards([new Tile(F, 1, nextId++)]);
+    const idx = ai.getAIMove();
+    expect(ai.handTiles[idx].type === F && ai.handTiles[idx].value === 1).to.equal(false);
+  });
+
+  it('P1 牌墙还多时不进危险模式（不打东）', () => {
+    const ai = new AIPlayer('P1', 'p1');
+    ai.handTiles = scatteredHand();
+    ai.setVisibleDiscards([new Tile(F, 1, nextId++)]);
+    ai.setTableInfo({ ...late, tilesLeft: 60 });
+    const idx = ai.getAIMove();
+    expect(ai.handTiles[idx].type === F && ai.handTiles[idx].value === 1).to.equal(false);
   });
 });

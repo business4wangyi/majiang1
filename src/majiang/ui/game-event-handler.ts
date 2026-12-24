@@ -70,6 +70,17 @@ export class GameEventHandler {
     return this.game.ghostTile;
   }
 
+  /** 牌墙剩余张数与各对手副露组数，供 AI 判定后期防守；窄 API，不暴露整局 Game */
+  public collectTableInfo(self: Player): { tilesLeft: number; opponentMeldCounts: number[] } {
+    return {
+      tilesLeft: this.game.getRemainingTiles(),
+      opponentMeldCounts: this.game
+        .getAllPlayers()
+        .filter((p) => p.id !== self.id)
+        .map((p) => p.revealedSets?.length ?? 0),
+    };
+  }
+
   /** P1 评估后不碰 / 不杠时返回 true；人类与其他策略一律 false（照旧执行） */
   private aiDeclinesCall(player: Player, action: 'peng' | 'gang', tile: Tile): boolean {
     if (!(player instanceof AIPlayer)) return false;

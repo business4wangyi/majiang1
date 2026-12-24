@@ -8,6 +8,8 @@ import { chooseDiscardIndexRespectingGhost, pickDiscardIndex } from '../heuristi
 import { pickDiscardIndexByEv } from '../heuristics/ev-discard-evaluator';
 import { GhostIdentity } from '../../core/ghost';
 import { bestChiIndex, shouldGang, shouldPeng } from '../heuristics/call-evaluator';
+import { RuleEngine } from '../../core/rule-engine';
+import { isDefenseMode } from '../heuristics/defense-mode';
 
 /** 弃牌策略：legacy=旧权重（默认）；p1=向听排序；p2=期望值（试用，需显式打开） */
 export type DiscardStrategy = 'p1' | 'p2' | 'legacy';
@@ -26,6 +28,7 @@ export class AIPlayer extends Player {
   private visibleDiscards: Tile[] = [];
   private discardStrategy: DiscardStrategy = 'legacy';
   private ghostTile: GhostIdentity | null = null;
+  private tableInfo: { tilesLeft: number; opponentMeldCounts: number[] } | null = null;
 
   public setVisibleDiscards(tiles: Tile[]): void {
     this.visibleDiscards = tiles.map(t => t.clone());
@@ -33,6 +36,10 @@ export class AIPlayer extends Player {
 
   public setGhostTile(ghost: GhostIdentity | null): void {
     this.ghostTile = ghost;
+  }
+
+  public setTableInfo(info: { tilesLeft: number; opponentMeldCounts: number[] }): void {
+    this.tableInfo = { tilesLeft: info.tilesLeft, opponentMeldCounts: [...info.opponentMeldCounts] };
   }
 
   public setDiscardStrategy(strategy: DiscardStrategy): void {
@@ -179,6 +186,7 @@ export class AIPlayer extends Player {
     await AIPlayer.pauseForThinking();
     this.setGhostTile(gameEventHandler.getGhostTile());
     this.setVisibleDiscards(gameEventHandler.collectVisibleDiscards());
+    this.setTableInfo(gameEventHandler.collectTableInfo(this));
     try {
       // 埋点：AI出牌决策
       const discardIndex = this.getAIMove();
@@ -317,8 +325,12 @@ export class AIPlayer extends Player {
         return this.pickFallbackDiscardIndex();
       }
 
+      const defense = this.tableInfo !== null && isDefenseMode({
+        ...this.tableInfo,
+        ownShanten: RuleEngine.calculateShanten(this, this.ghostTile),
+      });
       const index = pickDiscardIndex(
-        ctx,
+        { ...ctx, defense },
         (i, tile) => this.evaluateTileValue(tile, i)
       );
       if (index >= 0 && index < this.handTiles.length) {
