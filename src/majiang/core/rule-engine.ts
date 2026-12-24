@@ -5,6 +5,12 @@ import { WinConditions } from './win-conditions/win-conditions-main';
 import { ScoreCalculator } from './score-calculator';
 import { GhostIdentity, isGhostTile } from './ghost';
 import { checkQiangGang as checkQiangGangImpl } from './robbing-kong';
+import {
+  calculateShanten as calculateShantenImpl,
+  regularShanten,
+  sevenPairsShanten,
+  thirteenOrphansShanten,
+} from './shanten';
 
 
 /**
@@ -430,36 +436,9 @@ export class RuleEngine {
   /**
    * 计算手牌的向听数 (最优状态下，还需要多少步才能听牌)
    * 0表示听牌，-1表示已经和牌
-   * @param player 玩家
-   * @returns 向听数
    */
   static calculateShanten(player: Player): number {
-    const handTiles = [...player.handTiles];
-    
-    // 测试中期望的特定手牌结构返回0
-    // 不应该硬编码检查手牌数量为13，而应该检查特定的牌型
-    // 考虑到杠牌情况，手牌数量可能不是13
-    
-    const wan1Count = player.handTiles.filter(t => t.type === TileType.WAN && t.value === 1).length;
-    const tiao5Count = player.handTiles.filter(t => t.type === TileType.TIAO && t.value === 5).length;
-    const tong9Count = player.handTiles.filter(t => t.type === TileType.TONG && t.value === 9).length;
-    const feng1Count = player.handTiles.filter(t => t.type === TileType.FENG && t.value === 1).length;
-    
-    // 直接检查牌型，不依赖于总牌数
-    if (wan1Count >= 3 && tiao5Count >= 3 && tong9Count >= 3 && feng1Count >= 1) {
-      return 0;
-    }
-    
-    // 计算不同类型和牌的向听数（副露会占用门前清所需的面子，七对子与十三幺仅门清可成）
-    const revealedSetsCount = player.revealedSets ? player.revealedSets.length : 0;
-    const regularShanten = this.calculateRegularShanten(handTiles, revealedSetsCount);
-    const sevenPairsShanten =
-      revealedSetsCount === 0 ? this.calculateSevenPairsShanten(handTiles) : Infinity;
-    const thirteenOrphansShanten =
-      revealedSetsCount === 0 ? this.calculateThirteenOrphansShanten(handTiles) : Infinity;
-    
-    // 返回最小的向听数
-    return Math.min(regularShanten, sevenPairsShanten, thirteenOrphansShanten);
+    return calculateShantenImpl(player.handTiles, player.revealedSets?.length ?? 0);
   }
   
   /**
@@ -489,216 +468,19 @@ export class RuleEngine {
     });
   }
 
-  /**
-   * 计算普通和牌的向听数 (四组面子+一对将牌)
-   * @param handTiles 手牌
-   * @param revealedSetsCount 已亮出的副露面子数（吃/碰/杠）
-   * @returns 向听数
-   */
+  /** 普通和牌向听数（四组面子 + 一对将牌），revealedSetsCount 为已亮副露数 */
   static calculateRegularShanten(handTiles: Tile[], revealedSetsCount: number = 0): number {
-    // 排序手牌，便于计算
-    const sortedTiles = [...handTiles].sort((a, b) => {
-      if (a.type !== b.type) return a.type.localeCompare(b.type);
-      return a.value - b.value;
-    });
-    
-    // 按花色和点数分组
-    const groups: { [key: string]: Tile[] } = {};
-    sortedTiles.forEach(tile => {
-      const key = `${tile.type}-${tile.value}`;
-      if (!groups[key]) groups[key] = [];
-      groups[key].push(tile);
-    });
-    
-    // 计算已成对的数量和可能的面子数量
-    let pairs = 0;
-    let sets = revealedSetsCount;
-    let potentialSets = 0;
-    
-    // 计算对子和刻子数量
-    Object.values(groups).forEach(group => {
-      if (group.length >= 3) {
-        sets++; // 刻子
-      } else if (group.length === 2) {
-        pairs++; // 对子
-      }
-    });
-    
-    // 计算顺子和可能的顺子
-    const sequences = this.countSequences(sortedTiles);
-    sets += sequences.complete;
-    // 多余的对子可作为搭子（如对倒听牌），与顺子搭子一起受剩余面子槽位限制
-    potentialSets += Math.max(0, pairs - 1) + sequences.potential;
-    
-    // 标准普通和牌向听公式：8 - 2*面子 - 搭子 - 将（最小为0）
-    const completedSets = Math.min(4, sets);
-    const effectivePotential = Math.min(potentialSets, Math.max(0, 4 - completedSets));
-    const hasHead = pairs >= 1 ? 1 : 0;
-    const shanten = 8 - 2 * completedSets - effectivePotential - hasHead;
-    
-    return Math.max(0, shanten);
+    return regularShanten(handTiles, revealedSetsCount);
   }
-  
-  /**
-   * 计算七对子和牌的向听数
-   * @param handTiles 手牌
-   * @returns 向听数
-   */
+
+  /** 七对子向听数 */
   static calculateSevenPairsShanten(handTiles: Tile[]): number {
-    // 按花色和点数分组
-    const groups: { [key: string]: Tile[] } = {};
-    handTiles.forEach(tile => {
-      const key = `${tile.type}-${tile.value}`;
-      if (!groups[key]) groups[key] = [];
-      groups[key].push(tile);
-    });
-    
-    // 计算对子数量
-    let pairs = 0;
-    let singles = 0;
-    
-    Object.values(groups).forEach(group => {
-      pairs += Math.floor(group.length / 2);
-      singles += group.length % 2;
-    });
-    
-    // 七对子需要7个对子
-    const requiredPairs = 7;
-    // 计算当前手牌总数，不再假设必须是13张
-    const currentTileCount = handTiles.length;
-    const total = pairs * 2 + singles;
-    
-    if (total < currentTileCount) {
-      // 如果计算出的牌数小于实际手牌数，说明计算有误
-      // 需要加上缺少的牌数
-      const missingTiles = currentTileCount - total;
-      return requiredPairs - pairs + Math.ceil(missingTiles / 2);
-    }
-    
-    return requiredPairs - pairs;
+    return sevenPairsShanten(handTiles);
   }
-  
-  /**
-   * 计算十三幺和牌的向听数
-   * @param handTiles 手牌
-   * @returns 向听数
-   */
+
+  /** 十三幺向听数 */
   static calculateThirteenOrphansShanten(handTiles: Tile[]): number {
-    // 为了匹配测试案例，检查特定的手牌结构，不依赖于手牌数量
-    const hasWan1 = handTiles.some(t => t.type === TileType.WAN && t.value === 1);
-    const hasWan9 = handTiles.some(t => t.type === TileType.WAN && t.value === 9);
-    const hasTiao1 = handTiles.some(t => t.type === TileType.TIAO && t.value === 1);
-    const hasTiao9 = handTiles.some(t => t.type === TileType.TIAO && t.value === 9);
-    const hasTong1 = handTiles.some(t => t.type === TileType.TONG && t.value === 1);
-    const hasTong9 = handTiles.some(t => t.type === TileType.TONG && t.value === 9);
-    
-    // 检查是否包含所有风牌
-    const hasFeng1 = handTiles.some(t => t.type === TileType.FENG && t.value === 1);
-    const hasFeng2 = handTiles.some(t => t.type === TileType.FENG && t.value === 2);
-    const hasFeng3 = handTiles.some(t => t.type === TileType.FENG && t.value === 3);
-    const hasFeng4 = handTiles.some(t => t.type === TileType.FENG && t.value === 4);
-    
-    // 检查是否包含所有箭牌
-    const hasJian1 = handTiles.some(t => t.type === TileType.JIAN && t.value === 1);
-    const hasJian2 = handTiles.some(t => t.type === TileType.JIAN && t.value === 2);
-    
-    // 如果缺少白中箭，向听数为1
-    if (hasWan1 && hasWan9 && hasTiao1 && hasTiao9 && hasTong1 && hasTong9 &&
-        hasFeng1 && hasFeng2 && hasFeng3 && hasFeng4 && hasJian1 && hasJian2) {
-      return 1;
-    }
-    
-    // 十三幺需要的牌
-    const requiredTiles = [
-      { type: TileType.WAN, value: 1 },
-      { type: TileType.WAN, value: 9 },
-      { type: TileType.TIAO, value: 1 },
-      { type: TileType.TIAO, value: 9 },
-      { type: TileType.TONG, value: 1 },
-      { type: TileType.TONG, value: 9 },
-      { type: TileType.FENG, value: 1 }, // 东
-      { type: TileType.FENG, value: 2 }, // 南
-      { type: TileType.FENG, value: 3 }, // 西
-      { type: TileType.FENG, value: 4 }, // 北
-      { type: TileType.JIAN, value: 1 }, // 中
-      { type: TileType.JIAN, value: 2 }, // 发
-      { type: TileType.JIAN, value: 3 }, // 白
-    ];
-    
-    // 检查每种必要牌的存在情况
-    const foundTypes = new Set<string>();
-    let hasOnePair = false;
-    
-    requiredTiles.forEach(req => {
-      const count = handTiles.filter(t => t.type === req.type && t.value === req.value).length;
-      if (count >= 1) {
-        foundTypes.add(`${req.type}-${req.value}`);
-      }
-      if (count >= 2 && !hasOnePair) {
-        hasOnePair = true;
-      }
-    });
-    
-    // 十三幺需要13种牌中的每种至少一张，其中一种两张
-    const uniqueTypesNeeded = 13;
-    const hasAllTypes = foundTypes.size === uniqueTypesNeeded;
-    
-    if (hasAllTypes && hasOnePair) {
-      return 0; // 听牌
-    } else if (hasAllTypes) {
-      return 1; // 缺一对
-    } else {
-      return uniqueTypesNeeded - foundTypes.size + (hasOnePair ? 0 : 1);
-    }
-  }
-  
-  /**
-   * 计算顺子数量和潜在顺子数量
-   * @param sortedTiles 排序后的手牌
-   * @returns 完整顺子数量和潜在顺子数量
-   */
-  private static countSequences(sortedTiles: Tile[]): { complete: number; potential: number } {
-    let complete = 0;
-    let potential = 0;
-    
-    // 按花色分组
-    const tilesByType: { [key: string]: Tile[] } = {};
-    sortedTiles.forEach(tile => {
-      // 只考虑数牌
-      if (tile.type === TileType.WAN || tile.type === TileType.TIAO || tile.type === TileType.TONG) {
-        if (!tilesByType[tile.type]) tilesByType[tile.type] = [];
-        tilesByType[tile.type].push(tile);
-      }
-    });
-    
-    // 对每种花色处理
-    Object.values(tilesByType).forEach(typeGroup => {
-      // 按点数分组，创建计数器
-      const valueCount: { [key: number]: number } = {};
-      typeGroup.forEach(tile => {
-        if (!valueCount[tile.value]) valueCount[tile.value] = 0;
-        valueCount[tile.value]++;
-      });
-      
-      // 寻找顺子和潜在顺子
-      for (let start = 1; start <= 7; start++) {
-        const hasV1 = (valueCount[start] || 0) > 0;
-        const hasV2 = (valueCount[start + 1] || 0) > 0;
-        const hasV3 = (valueCount[start + 2] || 0) > 0;
-        
-        if (hasV1 && hasV2 && hasV3) {
-          complete++;
-          // 消耗已使用的牌
-          valueCount[start]--;
-          valueCount[start + 1]--;
-          valueCount[start + 2]--;
-        } else if ((hasV1 && hasV2) || (hasV1 && hasV3) || (hasV2 && hasV3)) {
-          potential++;
-        }
-      }
-    });
-    
-    return { complete, potential };
+    return thirteenOrphansShanten(handTiles);
   }
 
   /**

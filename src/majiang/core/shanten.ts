@@ -1,0 +1,149 @@
+import { Tile, TileType } from './tile';
+
+/** [有将 0/1][面子数 0..4] → 最多搭子数；-1 表示该组合不可达 */
+type BlockTable = number[][];
+
+function emptyTable(): BlockTable {
+  return [
+    [-1, -1, -1, -1, -1],
+    [-1, -1, -1, -1, -1],
+  ];
+}
+
+function groupCounts(tiles: Tile[]): Array<{ counts: number[]; honor: boolean }> {
+  const wan = new Array(9).fill(0);
+  const tiao = new Array(9).fill(0);
+  const tong = new Array(9).fill(0);
+  const honors = new Array(7).fill(0);
+  for (const t of tiles) {
+    if (t.type === TileType.WAN) wan[t.value - 1]++;
+    else if (t.type === TileType.TIAO) tiao[t.value - 1]++;
+    else if (t.type === TileType.TONG) tong[t.value - 1]++;
+    else if (t.type === TileType.FENG) honors[t.value - 1]++;
+    else if (t.type === TileType.JIAN) honors[3 + t.value]++;
+  }
+  return [
+    { counts: wan, honor: false },
+    { counts: tiao, honor: false },
+    { counts: tong, honor: false },
+    { counts: honors, honor: true },
+  ];
+}
+
+// ponytail: 无上限 Map，键空间受单花色计数组合限制（实战远小于 5^9）；内存敏感时换 LRU。
+const tableCache = new Map<string, BlockTable>();
+
+function blockTable(counts: number[], honor: boolean): BlockTable {
+  const key = `${honor ? 'h' : 's'}${counts.join('')}`;
+  const cached = tableCache.get(key);
+  if (cached) return cached;
+
+  const table = emptyTable();
+  const c = [...counts];
+  const take = (idx: number[], next: () => void): void => {
+    for (const i of idx) c[i]--;
+    next();
+    for (const i of idx) c[i]++;
+  };
+  const dfs = (from: number, head: number, sets: number, tatsu: number): void => {
+    let i = from;
+    while (i < c.length && c[i] === 0) i++;
+    if (i === c.length) {
+      const s = Math.min(sets, 4);
+      if (tatsu > table[head][s]) table[head][s] = tatsu;
+      return;
+    }
+    const canSeq = !honor && i + 2 < c.length;
+    if (c[i] >= 3) take([i, i, i], () => dfs(i, head, sets + 1, tatsu));
+    if (canSeq && c[i + 1] > 0 && c[i + 2] > 0) {
+      take([i, i + 1, i + 2], () => dfs(i, head, sets + 1, tatsu));
+    }
+    if (c[i] >= 2) {
+      if (head === 0) take([i, i], () => dfs(i, 1, sets, tatsu));
+      take([i, i], () => dfs(i, head, sets, tatsu + 1));
+    }
+    if (!honor && i + 1 < c.length && c[i + 1] > 0) {
+      take([i, i + 1], () => dfs(i, head, sets, tatsu + 1));
+    }
+    if (canSeq && c[i + 2] > 0) take([i, i + 2], () => dfs(i, head, sets, tatsu + 1));
+    take([i], () => dfs(i + 1, head, sets, tatsu));
+  };
+  dfs(0, 0, 0, 0);
+  tableCache.set(key, table);
+  return table;
+}
+
+/** 普通牌型（四面子一将）：8 - 2×面子 - 搭子 - 将，面子 + 搭子 ≤ 4（含副露） */
+export function regularShanten(tiles: Tile[], meldCount: number): number {
+  let dp = emptyTable();
+  dp[0][0] = 0;
+  for (const group of groupCounts(tiles)) {
+    const t = blockTable(group.counts, group.honor);
+    const next = emptyTable();
+    for (let h1 = 0; h1 <= 1; h1++) {
+      for (let s1 = 0; s1 <= 4; s1++) {
+        if (dp[h1][s1] < 0) continue;
+        for (let h2 = 0; h1 + h2 <= 1; h2++) {
+          for (let s2 = 0; s2 <= 4; s2++) {
+            if (t[h2][s2] < 0) continue;
+            const s = Math.min(4, s1 + s2);
+            next[h1 + h2][s] = Math.max(next[h1 + h2][s], dp[h1][s1] + t[h2][s2]);
+          }
+        }
+      }
+    }
+    dp = next;
+  }
+  let best = 8;
+  for (let h = 0; h <= 1; h++) {
+    for (let s = 0; s <= 4; s++) {
+      if (dp[h][s] < 0) continue;
+      const sets = Math.min(4, s + meldCount);
+      const tatsu = Math.min(dp[h][s], 4 - sets);
+      best = Math.min(best, 8 - 2 * sets - tatsu - h);
+    }
+  }
+  return best;
+}
+
+function kindCounts(tiles: Tile[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const t of tiles) {
+    const key = `${t.type}-${t.value}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** 七对子（仅门清）：6 - 对子数 + max(0, 7 - 牌种数) */
+export function sevenPairsShanten(tiles: Tile[]): number {
+  const counts = kindCounts(tiles);
+  let pairs = 0;
+  for (const n of counts.values()) if (n >= 2) pairs++;
+  return 6 - pairs + Math.max(0, 7 - counts.size);
+}
+
+const ORPHAN_KEYS: string[] = [
+  `${TileType.WAN}-1`, `${TileType.WAN}-9`,
+  `${TileType.TIAO}-1`, `${TileType.TIAO}-9`,
+  `${TileType.TONG}-1`, `${TileType.TONG}-9`,
+  `${TileType.FENG}-1`, `${TileType.FENG}-2`, `${TileType.FENG}-3`, `${TileType.FENG}-4`,
+  `${TileType.JIAN}-1`, `${TileType.JIAN}-2`, `${TileType.JIAN}-3`,
+];
+
+/** 十三幺（仅门清）：13 - 幺九种数 - (有幺九对子 ? 1 : 0) */
+export function thirteenOrphansShanten(tiles: Tile[]): number {
+  const counts = kindCounts(tiles);
+  const kinds = ORPHAN_KEYS.filter((k) => (counts.get(k) ?? 0) >= 1).length;
+  const hasPair = ORPHAN_KEYS.some((k) => (counts.get(k) ?? 0) >= 2);
+  return 13 - kinds - (hasPair ? 1 : 0);
+}
+
+/** 向听数：0 = 听牌，-1 = 已和 */
+export function calculateShanten(handTiles: Tile[], meldCount: number): number {
+  let s = regularShanten(handTiles, meldCount);
+  if (meldCount === 0) {
+    s = Math.min(s, sevenPairsShanten(handTiles), thirteenOrphansShanten(handTiles));
+  }
+  return s;
+}

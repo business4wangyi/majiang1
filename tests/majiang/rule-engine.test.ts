@@ -371,7 +371,7 @@ describe('RuleEngine', () => {
       // 听牌，向听数为0
       expect(RuleEngine.calculateShanten(player)).to.equal(0);
       
-      // 一向听状态 - 差两步和牌
+      // 123456万 234条 789筒 + 单钓东：四面子 + 单张 = 听牌
       player.handTiles = [
         new Tile(TileType.WAN, 1, 1),
         new Tile(TileType.WAN, 2, 2),
@@ -388,9 +388,7 @@ describe('RuleEngine', () => {
         new Tile(TileType.FENG, 1, 13),
       ];
       
-      // 一向听
-      const shanten = RuleEngine.calculateShanten(player);
-      expect(shanten).to.be.at.most(2); // 由于简化算法，允许一定的误差
+      expect(RuleEngine.calculateShanten(player)).to.equal(0);
     });
 
     it('calculateShanten应计入副露并识别对倒与单钓听牌', () => {
@@ -455,9 +453,9 @@ describe('RuleEngine', () => {
         new Tile(TileType.TONG, 1, 13)
       ];
       
-      // 缺一对，向听数为1
+      // 六对 + 单张，七对子听牌
       const shanten = RuleEngine.calculateSevenPairsShanten(handTiles);
-      expect(shanten).to.equal(1);
+      expect(shanten).to.equal(0);
     });
     
     it('calculateThirteenOrphansShanten应正确计算十三幺向听数', () => {
@@ -506,9 +504,9 @@ describe('RuleEngine', () => {
         new Tile(TileType.FENG, 1, 13)
       ];
       
-      // 一向听（缺一张9筒）
+      // 听牌（等 6筒 / 9筒）
       const shanten = RuleEngine.calculateRegularShanten(handTiles);
-      expect(shanten).to.be.at.most(1);
+      expect(shanten).to.equal(0);
       
       // 完整的手牌
       const completeHandTiles = [
@@ -533,9 +531,9 @@ describe('RuleEngine', () => {
         new Tile(TileType.FENG, 1, 13)
       ];
       
-      // 听牌
+      // 已和
       const shantenComplete = RuleEngine.calculateRegularShanten(completeHandTiles);
-      expect(shantenComplete).to.equal(0);
+      expect(shantenComplete).to.equal(-1);
     });
   });
 
