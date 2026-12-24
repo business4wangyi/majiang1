@@ -10,6 +10,8 @@ export interface DiscardRankContext {
   visibleDiscards?: Tile[];
   /** 本局鬼；有值时优先留鬼，并用认鬼听牌结果挑选弃牌 */
   ghost?: GhostIdentity | null;
+  /** 后期防守：true 时危险度排第一（见 defense-mode.ts） */
+  defense?: boolean;
 }
 
 export interface DiscardCandidateScore {
@@ -111,6 +113,7 @@ export function scoreDiscardCandidates(
   });
 
   scores.sort((a, b) => {
+    if (ctx.defense && a.danger !== b.danger) return a.danger - b.danger;
     if (a.shantenAfter !== b.shantenAfter) return a.shantenAfter - b.shantenAfter;
     if (a.ukeire !== b.ukeire) return b.ukeire - a.ukeire;
     if (a.danger !== b.danger) return a.danger - b.danger;
