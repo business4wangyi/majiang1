@@ -106,13 +106,13 @@ export function createFullTileSet(): Tile[] {
   return tiles;
 }
 
-// 洗牌函数
-export function shuffleTiles(tiles: Tile[]): Tile[] {
+// 洗牌函数；random 仅评测时传入种子随机源，线上不传
+export function shuffleTiles(tiles: Tile[], random: () => number = Math.random): Tile[] {
   const shuffled = [...tiles];
   
   // Fisher-Yates 洗牌算法
   for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
   

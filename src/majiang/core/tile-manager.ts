@@ -13,6 +13,7 @@ export class TileManager {
   private tiles: Tile[] = [];
   private totalTiles: number = 0;
   private remainingTiles: number = 0;
+  private random: () => number = Math.random;
 
   private constructor() {
     this.reset();
@@ -28,11 +29,16 @@ export class TileManager {
     return TileManager.instance;
   }
 
+  /** 评测用：传入种子随机源让牌山可复现；不传恢复 Math.random */
+  public setRandomSource(random: () => number = Math.random): void {
+    this.random = random;
+  }
+
   /**
    * 重置牌山，用于新的一局游戏
    */
   public reset(): void {
-    this.tiles = shuffleTiles(createFullTileSet());
+    this.tiles = shuffleTiles(createFullTileSet(), this.random);
     this.totalTiles = this.tiles.length;
     this.remainingTiles = this.totalTiles;
     displayManager.printSuccess(`牌山初始化完成，总牌数: ${this.totalTiles}, 剩余牌数: ${this.remainingTiles}`);
