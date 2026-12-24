@@ -65,6 +65,20 @@ export class GameEventHandler {
     return out;
   }
 
+  /** 收集除 excludePlayer 外所有对手已亮出的副露明牌 */
+  public collectOpponentMeldTiles(excludePlayer: Player): Tile[] {
+    const out: Tile[] = [];
+    for (const p of this.game.getAllPlayers()) {
+      if (p === excludePlayer) continue;
+      for (const set of p.revealedSets ?? []) {
+        for (const t of set.tiles ?? []) {
+          out.push(t.clone());
+        }
+      }
+    }
+    return out;
+  }
+
   /** 本局鬼身份；无鬼局为 null。窄 API，不暴露整局 Game */
   public getGhostTile(): GhostIdentity | null {
     return this.game.ghostTile;
@@ -85,6 +99,8 @@ export class GameEventHandler {
   private aiDeclinesCall(player: Player, action: 'peng' | 'gang', tile: Tile): boolean {
     if (!(player instanceof AIPlayer)) return false;
     player.setGhostTile(this.game.ghostTile);
+    player.setVisibleDiscards(this.collectVisibleDiscards());
+    player.setVisibleMelds(this.collectOpponentMeldTiles(player));
     return !player.decideCall(action, tile);
   }
 
@@ -1493,6 +1509,8 @@ export class GameEventHandler {
         let chiIndex: number | undefined;
         if (nextPlayer instanceof AIPlayer) {
           nextPlayer.setGhostTile(this.game.ghostTile);
+          nextPlayer.setVisibleDiscards(this.collectVisibleDiscards());
+          nextPlayer.setVisibleMelds(this.collectOpponentMeldTiles(nextPlayer));
           chiIndex = nextPlayer.decideCall('chi', discardedTile);
         }
         if (chiIndex === -1) {

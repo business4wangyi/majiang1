@@ -6,6 +6,7 @@ import {
   DiscardCandidateScore,
   pickDiscardIndex,
 } from '../../src/majiang/strategy/heuristics/discard-ranker';
+import { bestChiIndex, shouldPeng } from '../../src/majiang/strategy/heuristics/call-evaluator';
 import { DEFAULT_P1_PARAMS, P1_PARAM_SPACE, P1Params } from '../../src/majiang/strategy/heuristics/p1-params';
 
 const W = TileType.WAN, S = TileType.TIAO, P = TileType.TONG, F = TileType.FENG, J = TileType.JIAN;
@@ -115,5 +116,56 @@ describe('p1-params · 策略读参数', () => {
       compareDiscardCandidates(a, b, true, { ...DEFAULT_P1_PARAMS, defenseDangerWeight: w });
     expect(cmp(3)).to.be.below(0);
     expect(cmp(0)).to.be.above(0);
+  });
+});
+
+describe('p1-offense · 对手副露明牌与鸣牌有效牌择优', () => {
+  it('对手副露明牌扣减已见牌，避免听死牌', () => {
+    // 听牌二选一：打 东风 听 红中（单吊），打 红中 听 东风（单吊）
+    const tiles = hand([
+      [W, 2], [W, 3], [W, 4],
+      [S, 2], [S, 3], [S, 4],
+      [P, 2], [P, 3], [P, 4],
+      [P, 7], [P, 8], [P, 9],
+      [F, 1], [J, 1],
+    ]);
+    // 对手副露已经亮出 3 张 东风（加上手牌 1 张共 4 张，听 东风 是死听）
+    const visibleMelds = hand([[F, 1], [F, 1], [F, 1]]);
+    const idx = pickDiscardIndex({ handTiles: tiles, revealedSets: [], visibleDiscards: [], visibleMelds });
+    expect(tiles[idx].type).to.equal(F);
+    expect(tiles[idx].value).to.equal(1);
+  });
+
+  it('碰后有效牌为 0（死听）时放弃碰', () => {
+    // 1 向听：碰 5万 后只剩单吊 东风 或 红中，但两者各有 3 张在场（加上手牌共 4 张 = 0 进张）
+    const tiles = hand([
+      [W, 2], [W, 3], [W, 4],
+      [S, 2], [S, 3], [S, 4],
+      [P, 2], [P, 3], [P, 4],
+      [W, 5], [W, 5], [F, 1], [J, 1],
+    ]);
+    const target = new Tile(W, 5, nextId++);
+    const deadVisible = hand([[F, 1], [F, 1], [F, 1], [J, 1], [J, 1], [J, 1]]);
+    expect(shouldPeng(tiles, [], target, null, deadVisible)).to.equal(false);
+    expect(shouldPeng(tiles, [], target, null, [])).to.equal(true);
+  });
+
+  it('多种吃法同降向听时，按剩余有效牌最多的吃法择优', () => {
+    // 已有雀头 F1,F1 + 两面子 + W2,W3,W5,W6 + 孤张 J1（1 向听），吃 4万 后打 J1 听牌：
+    // 吃 [2,3] 留 [5,6] 听 4/7万；吃 [5,6] 留 [2,3] 听 1/4万
+    const tiles = hand([
+      [S, 2], [S, 3], [S, 4],
+      [P, 2], [P, 3], [P, 4],
+      [F, 1], [F, 1],
+      [W, 2], [W, 3], [W, 5], [W, 6], [J, 1],
+    ]);
+    const target = new Tile(W, 4, nextId++);
+    const noSeven = hand([[W, 7], [W, 7], [W, 7], [W, 7]]);
+    const noOne = hand([[W, 1], [W, 1], [W, 1], [W, 1]]);
+    const idxNoSeven = bestChiIndex(tiles, [], target, null, noSeven);
+    const idxNoOne = bestChiIndex(tiles, [], target, null, noOne);
+    expect(idxNoSeven).to.not.equal(-1);
+    expect(idxNoOne).to.not.equal(-1);
+    expect(idxNoSeven).to.not.equal(idxNoOne);
   });
 });

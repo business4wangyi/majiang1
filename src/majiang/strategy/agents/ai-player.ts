@@ -27,6 +27,7 @@ export class AIPlayer extends Player {
   private static idCounter = 1;
 
   private visibleDiscards: Tile[] = [];
+  private visibleMelds: Tile[] = [];
   private discardStrategy: DiscardStrategy = 'legacy';
   private ghostTile: GhostIdentity | null = null;
   private tableInfo: { tilesLeft: number; opponentMeldCounts: number[] } | null = null;
@@ -34,6 +35,10 @@ export class AIPlayer extends Player {
 
   public setVisibleDiscards(tiles: Tile[]): void {
     this.visibleDiscards = tiles.map(t => t.clone());
+  }
+
+  public setVisibleMelds(tiles: Tile[]): void {
+    this.visibleMelds = tiles.map(t => t.clone());
   }
 
   public setGhostTile(ghost: GhostIdentity | null): void {
@@ -63,8 +68,9 @@ export class AIPlayer extends Player {
   public decideCall(action: 'peng' | 'gang' | 'chi', tile: Tile): boolean | number | undefined {
     if (this.discardStrategy !== 'p1') return action === 'chi' ? undefined : true;
     const sets = this.revealedSets ?? [];
-    if (action === 'chi') return bestChiIndex(this.handTiles, sets, tile, this.ghostTile);
-    if (action === 'peng') return shouldPeng(this.handTiles, sets, tile, this.ghostTile);
+    const visibleTiles = [...this.visibleDiscards, ...this.visibleMelds];
+    if (action === 'chi') return bestChiIndex(this.handTiles, sets, tile, this.ghostTile, visibleTiles);
+    if (action === 'peng') return shouldPeng(this.handTiles, sets, tile, this.ghostTile, visibleTiles);
     return shouldGang(this.handTiles, sets, tile, this.ghostTile);
   }
 
@@ -193,6 +199,7 @@ export class AIPlayer extends Player {
     await AIPlayer.pauseForThinking();
     this.setGhostTile(gameEventHandler.getGhostTile());
     this.setVisibleDiscards(gameEventHandler.collectVisibleDiscards());
+    this.setVisibleMelds(gameEventHandler.collectOpponentMeldTiles(this));
     this.setTableInfo(gameEventHandler.collectTableInfo(this));
     try {
       // 埋点：AI出牌决策
@@ -302,6 +309,7 @@ export class AIPlayer extends Player {
         handTiles: this.handTiles,
         revealedSets: this.revealedSets ?? [],
         visibleDiscards: this.visibleDiscards,
+        visibleMelds: this.visibleMelds,
         ghost: this.ghostTile
       };
 

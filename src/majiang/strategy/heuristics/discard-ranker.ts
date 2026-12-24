@@ -10,6 +10,8 @@ export interface DiscardRankContext {
   handTiles: Tile[];
   revealedSets: TileSet[];
   visibleDiscards?: Tile[];
+  /** 其他对手已亮出的副露明牌（只计入已见牌扣减，不作为熟张弃牌） */
+  visibleMelds?: Tile[];
   /** 本局鬼；有值时优先留鬼，并用认鬼听牌结果挑选弃牌 */
   ghost?: GhostIdentity | null;
   /** 后期防守：true 时危险度排第一（见 defense-mode.ts） */
@@ -52,6 +54,7 @@ function countSeen(ctx: DiscardRankContext): Map<string, number> {
     ...ctx.handTiles,
     ...ctx.revealedSets.flatMap((s) => s.tiles),
     ...(ctx.visibleDiscards ?? []),
+    ...(ctx.visibleMelds ?? []),
   ];
   for (const t of all) seen.set(tileKey(t), (seen.get(tileKey(t)) ?? 0) + 1);
   return seen;
@@ -61,7 +64,7 @@ const ALL_KINDS: Tile[] = Object.values(TileType).flatMap((type, t) =>
   Array.from({ length: SUIT_MAX[type] ?? 0 }, (_, v) => new Tile(type, v + 1, 10_000 + t * 10 + v))
 );
 
-function countUkeire(
+export function countUkeireForHand(
   rest: Tile[],
   meldCount: number,
   base: number,
@@ -132,7 +135,7 @@ export function scoreDiscardCandidates(
     if (!cached) {
       const rest = handTiles.filter((_, i) => i !== index);
       const shantenAfter = calculateShanten(rest, meldCount, ghost);
-      cached = { shantenAfter, ukeire: countUkeire(rest, meldCount, shantenAfter, seen, ghost) };
+      cached = { shantenAfter, ukeire: countUkeireForHand(rest, meldCount, shantenAfter, seen, ghost) };
       byKind.set(tileKey(tile), cached);
     }
     const { shantenAfter, ukeire } = cached;
