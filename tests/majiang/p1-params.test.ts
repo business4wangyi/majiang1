@@ -73,4 +73,47 @@ describe('p1-params · 策略读参数', () => {
     expect(cmp(1)).to.be.below(0);
     expect(cmp(2)).to.be.above(0);
   });
+
+  it('4 档危险度区分中张与幺九（硬防守优先打幺九）', () => {
+    const tiles = hand([
+      [W, 1], [W, 1], [S, 2], [S, 3], [S, 4], [S, 6], [S, 7],
+      [S, 8], [P, 5], [F, 1], [F, 2], [F, 3], [F, 4], [J, 1],
+    ]);
+    const params: P1Params = {
+      ...DEFAULT_P1_PARAMS,
+      dangerSuit: 1,
+      dangerMiddle: 4,
+      dangerHonor: 3,
+      defenseDangerWeight: 0,
+    };
+    const chosen = tiles[pickDiscardIndex({
+      handTiles: tiles,
+      revealedSets: [],
+      visibleDiscards: [],
+      defense: true,
+      params,
+    })];
+    expect(isHonor(chosen)).to.equal(false);
+    expect(chosen.value === 1 || chosen.value === 9).to.equal(true);
+  });
+
+  it('软防守（defenseDangerWeight > 0）同向听折算', () => {
+    const tile = new Tile(W, 5, nextId++);
+    const a: DiscardCandidateScore = { index: 0, tile, shantenAfter: 1, ukeire: 20, danger: 3, legacyValue: 0 };
+    const b: DiscardCandidateScore = { index: 1, tile, shantenAfter: 1, ukeire: 15, danger: 1, legacyValue: 0 };
+    const cmp = (w: number) =>
+      compareDiscardCandidates(a, b, true, { ...DEFAULT_P1_PARAMS, defenseDangerWeight: w });
+    expect(cmp(2)).to.be.below(0);
+    expect(cmp(3)).to.be.above(0);
+  });
+
+  it('软防守不拆向听 vs 硬防守拆向听', () => {
+    const tile = new Tile(W, 5, nextId++);
+    const a: DiscardCandidateScore = { index: 0, tile, shantenAfter: 1, ukeire: 10, danger: 4, legacyValue: 0 };
+    const b: DiscardCandidateScore = { index: 1, tile, shantenAfter: 2, ukeire: 20, danger: 0, legacyValue: 0 };
+    const cmp = (w: number) =>
+      compareDiscardCandidates(a, b, true, { ...DEFAULT_P1_PARAMS, defenseDangerWeight: w });
+    expect(cmp(3)).to.be.below(0);
+    expect(cmp(0)).to.be.above(0);
+  });
 });
