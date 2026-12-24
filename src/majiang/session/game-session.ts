@@ -78,6 +78,20 @@ export interface GameSessionOptions {
   enableGhost?: boolean;
   /** 续局继承：按玩家名传入的初始累计积分 */
   initialScores?: Record<string, number>;
+  /** api 模式人类决策限时（毫秒）；0 关闭；默认 DEFAULT_TURN_TIMEOUT_MS */
+  turnTimeoutMs?: number;
+}
+
+export const DEFAULT_TURN_TIMEOUT_MS = 15000;
+/** 客户端倒计时与服务端时钟的容差：剩余 ≤ 此值即接受 timeout */
+const TURN_TIMEOUT_GRACE_MS = 1000;
+
+export function parseTurnTimeoutMs(raw: unknown): number | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0) {
+    throw new SessionActionError('invalid turnTimeoutMs: expected non-negative number');
+  }
+  return raw;
 }
 
 /** CAP-API-GAME / CAP-WEB-BRIDGE：客户端提交的动作（状态机仍在服务端 Session） */
@@ -149,6 +163,9 @@ export class GameSession {
   private replaySeq = 0;
   private replayEndedLogged = false;
   private autoHost = false;
+  private turnTimeoutMs = DEFAULT_TURN_TIMEOUT_MS;
+  /** 人类决策点截止时间；按局面指纹在首次出快照时起算 */
+  private turnDeadline: { key: string; at: number } | null = null;
   private tingCache: {
     key: string;
     tingWaits: TableTingWait[];
@@ -202,9 +219,11 @@ export class GameSession {
     }
 
     const handler = new GameEventHandler(game, TileManager.getInstance());
-    // 抬高 currentRound，避免 handleGameEnd 按 AUTO_PLAY_ROUNDS 误判「还要下一局」；多局由 runRounds 外层驱动
-    handler.currentRound = Number.MAX_SAFE_INTEGER;
-    return new GameSession(game, handler, mode, gameId, options.fixture);
+    handler.externalRoundControl = true;
+    handler.sessionDrivesHuman = mode === 'api';
+    const session = new GameSession(game, handler, mode, gameId, options.fixture);
+    if (options.turnTimeoutMs !== undefined) session.turnTimeoutMs = options.turnTimeoutMs;
+    return session;
   }
 
   /** CAP-API-GAME：开局发牌，进入可出牌态（权威在服务端） */
@@ -281,6 +300,10 @@ export class GameSession {
     // 托管代打：开着时拒绝人手吃碰杠出牌/胡/过；关托管仍走上方元动作分支
     if (this.autoHost) {
       throw new SessionActionError('托管中请先关闭托管');
+    }
+
+    if (action.id === 'timeout') {
+      action = this.resolveTimeoutAction();
     }
 
     const before = this.fingerprint();
@@ -362,7 +385,39 @@ export class GameSession {
       tingWaits: ting.tingWaits,
       discardTingHints: ting.discardTingHints,
     };
-    return buildTableSnapshotFromGame(this.game, { ...defaults, ...options });
+    const snapshot = buildTableSnapshotFromGame(this.game, { ...defaults, ...options });
+    snapshot.responseContext.remainingMs = this.turnRemainingMs(snapshot.phase);
+    return snapshot;
+  }
+
+  /** 人类决策点剩余毫秒；非决策点 / 托管 / 关闭限时为 null */
+  private turnRemainingMs(phase: string): number | null {
+    const deciding = phase === 'player_turn' || phase === 'response_window';
+    if (this.mode !== 'api' || this.turnTimeoutMs <= 0 || this.autoHost || !deciding) {
+      this.turnDeadline = null;
+      return null;
+    }
+    const key = this.fingerprint();
+    if (this.turnDeadline?.key !== key) {
+      this.turnDeadline = { key, at: Date.now() + this.turnTimeoutMs };
+    }
+    return Math.max(0, this.turnDeadline.at - Date.now());
+  }
+
+  /** 超时默认动作：响应窗 = 过；出牌 = 打出刚摸的牌（无摸牌则最右一张） */
+  private resolveTimeoutAction(): SessionActionInput {
+    const snap = this.getTableSnapshot();
+    const remaining = snap.responseContext.remainingMs;
+    if (remaining === null) {
+      throw new SessionActionError('timeout not applicable');
+    }
+    if (remaining > TURN_TIMEOUT_GRACE_MS) {
+      throw new SessionActionError('turn not timed out yet');
+    }
+    if (snap.phase === 'response_window') {
+      return { id: 'pass' };
+    }
+    return { id: 'discard', tileIndex: snap.drawnTileIndex ?? snap.selfHand.length - 1 };
   }
 
   private computeCanEnableAutoHost(): boolean {

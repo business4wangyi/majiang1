@@ -12,7 +12,8 @@ cp -R docs/product/prd/_template docs/product/prd/$(date +%F)-your-slug
 
 然后：
 
-1. 改 `prd.md` 文首 `status` / 功能表；写需求前先扫本领域失败模式  
+0. 先在 [产品功能总清单](../majiang-feature-catalog.md) 新增或修改 `PF-*` 行（新能力状态「📋 规划」）  
+1. 改 `prd.md` 文首 `status` / 功能表（每行填「清单编号」）；写需求前先扫本领域失败模式  
 2. **人批**后把 `status` 改为 `approved`（Agent 不得自批）  
 3. 在 `ui/` 按 [ui/README.md](_template/ui/README.md) 放整页 hifi  
 4. 开发 / 合并时往 `human-verify-ledger.md` 登记待人验；**整页交付前**由用户核销清零  

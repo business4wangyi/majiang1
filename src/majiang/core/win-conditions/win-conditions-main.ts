@@ -529,6 +529,9 @@ export class WinConditions {
     if (player.diHuFlag) {
       additionalScores.push({ name: '地胡', score: 4 });
     }
+    // 抢杠胡 / 杠上开花 / 海底捞月 既是检测器又是加分项：已作主番型时不再重复加
+    const dupIndex = additionalScores.findIndex((item) => item.name === fanName);
+    if (dupIndex >= 0) additionalScores.splice(dupIndex, 1);
     const totalScore = baseScore + additionalScores.reduce((sum, item) => sum + item.score, 0);
     const description =
       fanName + (player.tianHuFlag ? ' [天胡]' : '') + (player.diHuFlag ? ' [地胡]' : '');

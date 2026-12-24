@@ -40,7 +40,17 @@
     const seats = (source.seats || []).map(normalizeSeat);
     const rawActions = (source.availableActions || []).map(normalizeAction).sort((a, b) => ACTION_ORDER.indexOf(a.id) - ACTION_ORDER.indexOf(b.id));
     const responseContext = source.responseContext || {};
-    const eventTimeline = Array.isArray(source.eventTimeline) ? source.eventTimeline : [];
+    // 服务端快照不单发事件流：回落到复盘关键节点（最新在上）与结算行的本局分变化
+    const replayTimeline = source.replay && Array.isArray(source.replay.timeline) ? source.replay.timeline : [];
+    const eventTimeline = Array.isArray(source.eventTimeline) ? source.eventTimeline : replayTimeline.slice().reverse();
+    const resultRows = source.resultSummary && Array.isArray(source.resultSummary.rows) ? source.resultSummary.rows : [];
+    const scoreDeltaTimeline = Array.isArray(source.scoreDeltaTimeline)
+      ? source.scoreDeltaTimeline
+      : resultRows.map((row) => ({
+          text: `${row.player} ${row.reason || ""}`.trim(),
+          delta: String(row.delta),
+          trend: String(row.delta).startsWith("-") ? "down" : "up",
+        }));
 
     const phase = source.phase || "table_loading";
     const scopedActionIds = PHASE_ACTION_SCOPE[phase] || [];
@@ -109,7 +119,7 @@
         remainingMs: Number.isFinite(responseContext.remainingMs) ? responseContext.remainingMs : null,
       },
       eventTimeline,
-      scoreDeltaTimeline: Array.isArray(source.scoreDeltaTimeline) ? source.scoreDeltaTimeline : [],
+      scoreDeltaTimeline,
       resultSummary: source.resultSummary || null,
       diagnostics: source.diagnostics || {},
       replay: source.replay || { timeline: [] },

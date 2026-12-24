@@ -68,6 +68,7 @@ flowchart TB
 
 ## Agent 开刀检查（最短）
 
+0. 本刀能力是否在 [功能总清单](./majiang-feature-catalog.md) 有 `PF-*` 行？无 → 先加「📋 规划」行。  
 1. 本刀是否有 **已批** PRD 功能编号？无 → 停在阶段 1。  
 2. 是否落入 **已批** UI 稿范围？无 → 停在阶段 2。  
 3. 是否扩了未批能力 / 未批页？是 → 打回，出决策卡。  
@@ -75,6 +76,7 @@ flowchart TB
 
 ## 相关
 
+- **产品功能总清单（CLI + Web 现状台账，PRD 功能行须引用 `PF-*`）**：[majiang-feature-catalog.md](./majiang-feature-catalog.md)  
 - 最小设计系统（大厅 + 局内桌状态句式）：[minimal-design-system.md](./minimal-design-system.md)  
 - PRD 模板（拷贝 `_template`）：[prd/README.md](./prd/README.md)  
 - 日常开刀短提示词与检查清单：[daily-cut-prompt.md](./daily-cut-prompt.md)

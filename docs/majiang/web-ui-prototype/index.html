@@ -50,7 +50,7 @@
                 <h2>推倒胡 · 鬼牌局</h2>
                 <p class="lobby-mode-blurb">开局翻指示牌，下一序数为鬼。鬼可代用，不可被碰杠。</p>
                 <div class="lobby-mode-chips" id="chipsGhost" aria-hidden="false">
-                  <span>翻鬼</span><span>抢杠胡</span><span>不能吃</span>
+                  <span>翻鬼</span><span>抢杠胡</span><span>可吃</span>
                 </div>
               </button>
               <button
@@ -63,7 +63,7 @@
                 <h2>推倒胡 · 无鬼局</h2>
                 <p class="lobby-mode-blurb">不翻鬼。其余规则相同，积分进同一会话累计池。</p>
                 <div class="lobby-mode-chips" id="chipsPlain" aria-hidden="true">
-                  <span>无鬼</span><span>抢杠胡</span><span>不能吃</span>
+                  <span>无鬼</span><span>抢杠胡</span><span>可吃</span>
                 </div>
               </button>
             </section>
@@ -186,10 +186,16 @@
                 <div class="score-round">东风局</div>
                 <div class="score-wall"><span class="score-wall-label">余牌</span><span id="scoreCoreWall">36</span></div>
                 <span id="ghostPill" class="ghost-pill hidden" aria-label="本局鬼">
+                  <span id="ghostIndicatorWrap" class="ghost-indicator hidden" aria-hidden="true">
+                    <span class="ghost-indicator-text">翻</span>
+                    <span id="ghostIndicatorTile" class="ghost-pill-tile"></span>
+                    <span class="ghost-indicator-arrow">→</span>
+                  </span>
                   <span class="ghost-pill-text">本局鬼</span>
                   <span id="ghostPillTile" class="ghost-pill-tile" aria-hidden="true"></span>
                 </span>
               </div>
+              <span id="turnTimer" class="turn-timer hidden" aria-hidden="true"></span>
             </div>
             <div class="latest-action-wrap center-detail-drawer table-aux">
               <div class="stage-keyline">

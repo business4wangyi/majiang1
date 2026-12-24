@@ -478,6 +478,22 @@ function seatById(model, seatId) {
   return (model.seats || []).find((seat) => seat.id === seatId) || null;
 }
 
+/** 响应窗出牌者相对自己的称呼（按出牌顺序：下家 / 对家 / 上家） */
+function responseSourceLabel(model) {
+  const self = SEAT_ORDER.indexOf(model.selfSeatId || "south");
+  const source = SEAT_ORDER.indexOf((model.responseContext && model.responseContext.sourcePlayerId) || "");
+  if (self < 0 || source < 0 || source === self) return "他家";
+  return ["", "下家", "对家", "上家"][(source - self + 4) % 4];
+}
+
+/** 响应窗当前可做的动作文案，如「可胡/碰」；只读快照 availableActions */
+function responseOptionsText(model) {
+  const labels = (model.availableActions || [])
+    .filter((a) => a.available && ["hu", "gang", "peng", "chi"].includes(a.id))
+    .map((a) => a.label);
+  return labels.length ? `可${labels.join("/")}` : "可响应";
+}
+
 function primeDrawnSelection(model) {
   if (!model || model.phase !== "player_turn") {
     appState.drawnPrimeKey = "";
@@ -774,14 +790,33 @@ function renderGhostPill(model) {
   pill.classList.toggle("hidden", !ghostOn);
   const text = pill.querySelector(".ghost-pill-text");
   if (text) text.textContent = (UiCopy.table && UiCopy.table.ghostPillLabel) || "本局鬼";
+  const indicatorWrap = document.getElementById("ghostIndicatorWrap");
+  const indicatorTile = document.getElementById("ghostIndicatorTile");
+  const indicatorOn = ghostOn && Boolean(model.ghostIndicatorLabel);
+  if (indicatorWrap) indicatorWrap.classList.toggle("hidden", !indicatorOn);
+  if (indicatorTile) {
+    indicatorTile.innerHTML = "";
+    if (indicatorOn) applyTileVisual(indicatorTile, model.ghostIndicatorLabel, { assetClassName: "tile-asset tile-asset--mini" });
+  }
   if (ghostOn) {
     tileNode.innerHTML = "";
     applyTileVisual(tileNode, model.ghostTileLabel, { assetClassName: "tile-asset tile-asset--mini" });
-    pill.setAttribute("aria-label", `本局鬼 ${normalizeTileLabel(model.ghostTileLabel)}`);
+    const indicatorText = indicatorOn ? `翻出 ${normalizeTileLabel(model.ghostIndicatorLabel)}，` : "";
+    pill.setAttribute("aria-label", `${indicatorText}本局鬼 ${normalizeTileLabel(model.ghostTileLabel)}`);
   } else {
     tileNode.innerHTML = "";
     pill.removeAttribute("aria-label");
   }
+}
+
+function renderTurnTimer(model) {
+  const node = document.getElementById("turnTimer");
+  if (!node) return;
+  const ms = model.responseContext && model.responseContext.remainingMs;
+  const on = Number.isFinite(ms) && isTimedPhase(model.phase);
+  node.classList.toggle("hidden", !on);
+  node.classList.toggle("warning", on && ms <= 5000);
+  node.textContent = on ? String(Math.ceil(ms / 1000)) : "";
 }
 
 function renderStatus(model) {
@@ -800,6 +835,7 @@ function renderStatus(model) {
   if (scoreWall) scoreWall.classList.toggle("is-wall-empty", wallEmpty);
   document.getElementById("tablePage").classList.toggle("is-wall-empty", wallEmpty);
   renderGhostPill(model);
+  renderTurnTimer(model);
 
   const latestMain = `${model.latestEvent.actor} ${model.latestEvent.verb} ${model.latestEvent.tile}`.trim();
   const latestSub = `${model.latestEvent.target}：${model.latestEvent.responseHint}`;
@@ -817,18 +853,19 @@ function renderStatus(model) {
   document.getElementById("latestActionSub").textContent =
     model.phase === "response_window" ? "响应窗口" : latestSub;
   document.getElementById("responseLinkHint").textContent =
-    model.phase === "response_window" ? `右家目标牌：${model.responseContext.tile || "未知"}，当前你可胡` : "";
+    model.phase === "response_window" ? `${responseSourceLabel(model)}目标牌：${model.responseContext.tile || "未知"}，当前你${responseOptionsText(model)}` : "";
   document.getElementById("stageActor").textContent = model.latestEvent.actor || "系统";
   document.getElementById("stageVerb").textContent = model.phase === "response_window" ? "打" : (model.latestEvent.verb || "等待");
   const targetTileNode = document.getElementById("responseTargetTile");
   applyTileVisual(targetTileNode, model.responseContext.tile || model.latestEvent.tile || "—", { assetClassName: "tile-asset tile-asset--target" });
-  document.getElementById("stageToYou").textContent = model.phase === "response_window" ? "可胡" : model.phase === "player_turn" ? "你" : "待";
+  document.getElementById("stageToYou").textContent = model.phase === "response_window" ? responseOptionsText(model) : model.phase === "player_turn" ? "你" : "待";
   const priorityTag = document.getElementById("stagePriorityTag");
   const stageMainPath = document.getElementById("stageMainPath");
   if (model.phase === "response_window") {
     const secondsLeft = Number.isFinite(model.responseContext.remainingMs) ? Math.ceil(model.responseContext.remainingMs / 1000) : null;
-    priorityTag.textContent = "主动作：胡";
-    stageMainPath.textContent = `右家打出${model.responseContext.tile || "目标牌"}，可胡${secondsLeft === null ? "" : `（剩余 ${secondsLeft}s）`}`;
+    const primary = (model.availableActions || []).find((a) => a.available && a.id !== "pass");
+    priorityTag.textContent = `主动作：${primary ? primary.label : "过"}`;
+    stageMainPath.textContent = `${responseSourceLabel(model)}打出${model.responseContext.tile || "目标牌"}，${responseOptionsText(model)}${secondsLeft === null ? "" : `（剩余 ${secondsLeft}s）`}`;
   } else if (model.phase === "player_turn") {
     priorityTag.textContent = "主路径：选牌→出牌";
     stageMainPath.textContent = appState.selectedTileIndex === null ? "主路径：先选一张手牌。" : "主路径：点主动作完成出牌。";
@@ -846,7 +883,7 @@ function renderStatus(model) {
   centerNode.classList.toggle("is-response-window", model.phase === "response_window");
   const primaryFocus = document.getElementById("primaryFocusHint");
   if (model.phase === "response_window") {
-    primaryFocus.textContent = `右家打出${model.responseContext.tile || model.latestEvent.tile || "目标牌"}，可胡`;
+    primaryFocus.textContent = `${responseSourceLabel(model)}打出${model.responseContext.tile || model.latestEvent.tile || "目标牌"}，${responseOptionsText(model)}`;
   } else if (model.phase === "player_turn") {
     primaryFocus.textContent = "你的回合：先选牌，再执行出牌/确认";
   } else if (model.phase === "waiting_ai") {
@@ -858,11 +895,12 @@ function renderStatus(model) {
   }
 
   const countdown = document.getElementById("responseCountdown");
-  if (model.responseContext.remainingMs === null || model.phase !== "response_window") {
-    countdown.textContent = "当前无响应倒计时";
+  if (!Number.isFinite(model.responseContext.remainingMs) || !isTimedPhase(model.phase)) {
+    countdown.textContent = "当前无倒计时";
     countdown.classList.remove("warning");
   } else {
-    countdown.textContent = `响应倒计时 ${(model.responseContext.remainingMs / 1000).toFixed(1)}s`;
+    const label = model.phase === "response_window" ? "响应倒计时（超时自动过）" : "出牌倒计时（超时打出摸牌）";
+    countdown.textContent = `${label} ${(model.responseContext.remainingMs / 1000).toFixed(1)}s`;
     countdown.classList.toggle("warning", model.responseContext.remainingMs <= 5000);
   }
 
@@ -1330,7 +1368,8 @@ function renderActionBar(model) {
     if (model.isRobbingKong) {
       actionStageSummary.textContent = `可抢杠胡（${targetTile}）。主动作【抢杠胡】；次动作【过】。`;
     } else {
-      actionStageSummary.textContent = `右家打出${targetTile}，可胡。主动作【胡】；次动作【过】。`;
+      const primary = (model.availableActions || []).find((a) => a.available && a.id !== "pass");
+      actionStageSummary.textContent = `${responseSourceLabel(model)}打出${targetTile}，${responseOptionsText(model)}。主动作【${primary ? primary.label : "过"}】；次动作【过】。`;
     }
   } else if (scope === "turn") {
     actionStageSummary.textContent = `出牌阶段：点已抬起的牌即可打出；换牌时先点按抬起，再点一次打出。`;
@@ -1394,7 +1433,10 @@ function renderTimeline(model) {
 
   model.scoreDeltaTimeline.forEach((entry) => {
     const li = document.createElement("li");
-    li.innerHTML = `${entry.text} <span class="${entry.trend === "down" ? "score-down" : "score-up"}">${entry.delta}</span>`;
+    const deltaEl = document.createElement("span");
+    deltaEl.className = entry.trend === "down" ? "score-down" : "score-up";
+    deltaEl.textContent = entry.delta;
+    li.append(`${entry.text} `, deltaEl);
     scoreList.appendChild(li);
   });
 
@@ -2275,9 +2317,28 @@ function bindEvents() {
     }
   });
 
-  document.getElementById("globalRetryBtn").addEventListener("click", () => {
+  document.getElementById("globalRetryBtn").addEventListener("click", async () => {
+    const bridge = window.__majiangApiBridgeInstalled && window.majiangApiBridge;
+    if (!bridge || typeof bridge.fetchSnapshot !== "function") {
+      withTableUpdate({ globalError: null });
+      showToast("已重试同步", "normal");
+      return;
+    }
+    let result;
+    try {
+      result = await bridge.fetchSnapshot();
+    } catch (err) {
+      result = { ok: false, error: makeRecoverableError(String(err && err.message ? err.message : err)) };
+    }
+    if (!result.ok) {
+      showToast(`同步仍失败：${(result.error && result.error.message) || "请稍后重试"}`, "error");
+      return;
+    }
+    appState.tableSnapshot = result.snapshot;
+    appState.selectedTileIndex = null;
+    appState.inlineError = null;
     withTableUpdate({ globalError: null });
-    showToast("已重试同步", "normal");
+    showToast("已重新同步", "normal");
   });
   document.getElementById("globalDiagBtn").addEventListener("click", () => {
     appState.diagnosticsExpanded = true;
@@ -2478,14 +2539,30 @@ function bindEvents() {
   window.addEventListener("keydown", handleKeyboardShortcut, true);
 }
 
+function isTimedPhase(phase) {
+  return phase === "player_turn" || phase === "response_window";
+}
+
+/** 倒计时归零：提交 timeout，由服务端决定默认动作（响应=过，出牌=打出摸牌） */
+function submitTurnTimeout() {
+  const snap = appState.tableSnapshot;
+  const key = `${snap.gameId}|${snap.phase}|${(snap.selfHand || []).join(",")}|${(snap.discardRiver || []).length}`;
+  if (appState.timeoutFiredKey === key) return;
+  appState.timeoutFiredKey = key;
+  closeGhostDiscardConfirm();
+  announceForScreenReader(snap.phase === "response_window" ? "超时，自动过" : "超时，自动打出摸到的牌");
+  submitAction("timeout");
+}
+
 function startCountdown() {
   if (appState.countdownTimer) clearInterval(appState.countdownTimer);
   appState.countdownTimer = setInterval(() => {
     if (appState.route !== "table") return;
-    if (appState.tableSnapshot.phase !== "response_window") return;
+    if (!isTimedPhase(appState.tableSnapshot.phase)) return;
     const rc = appState.tableSnapshot.responseContext;
     if (!rc || !Number.isFinite(rc.remainingMs)) return;
-    appState.tableSnapshot.responseContext.remainingMs = Math.max(0, rc.remainingMs - 200);
+    rc.remainingMs = Math.max(0, rc.remainingMs - 200);
+    if (rc.remainingMs === 0 && !appState.submitting && window.__majiangApiBridgeInstalled) submitTurnTimeout();
     rerender();
   }, 200);
 }

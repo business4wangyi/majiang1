@@ -47,6 +47,9 @@
       var q = new URLSearchParams(global.location.search || "");
       var fixture = q.get("fixture");
       if (fixture) body.fixture = fixture;
+      // 可选 ?turnTimeoutMs=：测试用覆盖出牌/响应限时（0 关闭）；默认服务端 15 秒
+      var turnTimeoutMs = q.get("turnTimeoutMs");
+      if (turnTimeoutMs !== null && turnTimeoutMs !== "") body.turnTimeoutMs = Number(turnTimeoutMs);
     } catch (_err) {
       /* keep enableGhost only */
     }
@@ -114,6 +117,23 @@
     };
   }
 
+  /** 重新拉取服务端权威快照（全局同步错误「重试同步」用） */
+  async function apiFetchSnapshot() {
+    if (!gameId) {
+      return { ok: false, error: makeError("尚未创建对局") };
+    }
+    const result = await requestJson("GET", `/games/${gameId}`);
+    if (!result.ok || !result.json || !result.json.snapshot) {
+      return {
+        ok: false,
+        error: makeError((result.json && result.json.error) || `同步失败 (${result.status})`, {
+          status: result.status,
+        }),
+      };
+    }
+    return { ok: true, snapshot: result.json.snapshot };
+  }
+
   function installMajiangApiBridge(options) {
     if (options && typeof options.apiBase === "string") {
       global.MAJIANG_API_BASE = options.apiBase;
@@ -139,6 +159,7 @@
     install: installMajiangApiBridge,
     createGame: apiGameCreationHandler,
     submitAction: apiActionHandler,
+    fetchSnapshot: apiFetchSnapshot,
   };
 
   function allowPrototypeDemo() {

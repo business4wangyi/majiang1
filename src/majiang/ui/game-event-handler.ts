@@ -41,6 +41,15 @@ export class GameEventHandler {
   /** 胡进张牌面（荣和为点炮张；自摸为 lastDrawn）；供结算摘要透传，不在 UI 自造 */
   private lastWinningTileLabel: string | null = null;
   private lastWinIsRobbingKong = false;
+  /** 胡时局面标记（杠上开花 / 海底），结算按此算加分 */
+  private lastWinIsAfterKong = false;
+  private lastWinIsLastTile = false;
+  /** 最近一次摸牌若为杠后补牌，记该玩家 id；任何普通摸牌清空 */
+  private afterKongDrawPlayerId: number | null = null;
+  /** API 会话：人类的出牌 / 抢杠决定由会话收客户端动作，处理器只提示不提问 */
+  public sessionDrivesHuman = false;
+  /** 多局由外层（会话 runRounds）驱动：handleGameEnd 不提问、不判局数 */
+  public externalRoundControl = false;
   /** 结算权威番型行（来自 WinConditions.calculateScore / 胡时 RuleEngine 明细） */
   private lastWinFanLines: Array<{ name: string; mul: string }> = [];
   private roundSettled = false;
@@ -127,6 +136,9 @@ export class GameEventHandler {
     this.lastLoserIndex = -1;
     this.lastWinningTileLabel = null;
     this.lastWinIsRobbingKong = false;
+    this.lastWinIsAfterKong = false;
+    this.lastWinIsLastTile = false;
+    this.afterKongDrawPlayerId = null;
     this.lastWinFanLines = [];
     for (const player of this.game.getAllPlayers()) {
       player.state = PlayerState.WAITING;
@@ -155,8 +167,8 @@ export class GameEventHandler {
     // 发完牌、第一手前：按 enableGhost 翻指示牌定鬼（独立于 flowerTiles）
     this.game.flipGhostAfterDeal();
     
-    // 设置第一个玩家为当前玩家，并设置状态为ACTING
-    this.game.setCurrentPlayerIndex(0);
+    // 庄家先摸先打；reset() 每局轮转 bankerIndex
+    this.game.setCurrentPlayerIndex(this.game.bankerIndex);
     
     // 确保所有玩家状态正确
     for (let i = 0; i < this.game.getAllPlayers().length; i++) {
@@ -167,8 +179,7 @@ export class GameEventHandler {
     this.game.setState(GameState.PLAYING);
     displayManager.printSuccess("游戏初始化完成，状态转为 PLAYING");
     
-    // 为庄家（第一个玩家）摸一张牌
-    const firstPlayer = this.game.getAllPlayers()[0];
+    const firstPlayer = this.game.getAllPlayers()[this.game.bankerIndex];
     displayManager.printTitle(`庄家 ${firstPlayer.name} 开局摸牌`);
     const drawnTile = this.drawTileForPlayer(firstPlayer, { 
       notify: true, 
@@ -268,13 +279,15 @@ export class GameEventHandler {
   public drawTileForPlayer(player: Player, options: {
     notify?: boolean,         // 是否通知显示
     validate?: boolean,       // 是否验证手牌数量
-    incrementCount?: boolean  // 是否增加摸牌计数
+    incrementCount?: boolean, // 是否增加摸牌计数
+    afterKong?: boolean       // 是否杠后补牌（杠上开花判定）
   } = {}): Tile {
     // 设置默认选项
     const { 
       notify = true, 
       validate = false, 
-      incrementCount = false 
+      incrementCount = false,
+      afterKong = false
     } = options;
     
     // 验证手牌数量
@@ -296,6 +309,7 @@ export class GameEventHandler {
     // 摸牌
     const tile = this.tileManager.drawTile();
     player.drawTile(tile!);
+    this.afterKongDrawPlayerId = afterKong ? player.id : null;
       
     // 更新计数器
     if (incrementCount) {
@@ -740,7 +754,7 @@ export class GameEventHandler {
       }
       
       // 暗杠成功后，应该摸牌
-      this.drawTileForPlayer(player, { notify: true });
+      this.drawTileForPlayer(player, { notify: true, afterKong: true });
 
       // 检查是否可以胡牌（人类不自动胡，露出胡按钮）
       const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true }, { ghost: this.game.ghostTile });
@@ -771,7 +785,7 @@ export class GameEventHandler {
     displayManager.printSuccess(`${player.name} 杠牌成功，摸一张新牌`);
     
     // 摸一张牌
-    const drawnTile = this.drawTileForPlayer(player, { notify: true });
+    const drawnTile = this.drawTileForPlayer(player, { notify: true, afterKong: true });
     
     // 检查是否可以胡牌（人类不自动胡）
     const huResult = RuleEngine.getHuDetails(player, null, { isDrawn: true, isAfterKong: true }, { ghost: this.game.ghostTile });
@@ -967,6 +981,10 @@ export class GameEventHandler {
         displayManager.printWarning(
           `${player.name} 补杠可被抢，等待抢杠胡响应（仅胡/过）`
         );
+        // API 会话由客户端在响应窗里决定；CLI / 自动对弈无人收窗，须当场结算
+        if (!this.sessionDrivesHuman) {
+          await this.resolveRobKongWindow();
+        }
         return true;
       }
     }
@@ -988,7 +1006,7 @@ export class GameEventHandler {
       return true;
     }
 
-    this.drawTileForPlayer(player, { notify: true });
+    this.drawTileForPlayer(player, { notify: true, afterKong: true });
 
     const huResult = RuleEngine.getHuDetails(
       player,
@@ -1172,6 +1190,12 @@ export class GameEventHandler {
       isRobbingKong?: boolean;
     } = {}
   ): void {
+    // 调用方不必各自传标记：自摸看最近摸牌是否杠后补牌；牌山空即海底 / 河底
+    gameState = {
+      ...gameState,
+      isAfterKong: gameState.isAfterKong ?? (!tile && this.afterKongDrawPlayerId === player.id),
+      isLastTile: gameState.isLastTile ?? this.tileManager.getRemainingTiles() === 0,
+    };
     const huDetails = RuleEngine.getHuDetails(player, tile, gameState, { ghost: this.game.ghostTile });
     if (huDetails.canHu) {
       // 荣和/抢杠胡：把胡的牌加到手牌；点炮类（非自摸）
@@ -1191,7 +1215,11 @@ export class GameEventHandler {
       const scoreResult = RuleEngine.calculateScore(player, huDetails.huType, {
         isSelfDrawn: !tile,
         isRobbingKong: gameState.isRobbingKong,
+        isKongFlower: gameState.isAfterKong,
+        isLastTile: gameState.isLastTile,
       });
+      this.lastWinIsAfterKong = Boolean(gameState.isAfterKong);
+      this.lastWinIsLastTile = Boolean(gameState.isLastTile);
       this.lastWinScore = scoreResult.score;
       this.lastWinningTileLabel = tile
         ? tile.toString()
@@ -1556,6 +1584,8 @@ export class GameEventHandler {
           {
             isDrawn: isSelfDrawn,
             isRobbingKong: this.lastWinIsRobbingKong,
+            isAfterKong: this.lastWinIsAfterKong,
+            isLastTile: this.lastWinIsLastTile,
           },
           { ghost: this.game.ghostTile }
         );
@@ -1644,6 +1674,9 @@ export class GameEventHandler {
     this.displayGameSummary();
     debugLog('[调试] displayGameSummary已调用');
     debugLog(`[调试] handleGameEnd: 结算后玩家分数: ${players.map(p => p.name + ':' + p.score).join(', ')}`);
+    if (this.externalRoundControl) {
+      return GameEndResult.NORMAL_END;
+    }
     if (AUTO_PLAY_MODE) {
       if (this.currentRound < AUTO_PLAY_ROUNDS) {
         displayManager.printWarning(`自动模式：第${this.currentRound}局结束，准备进入第${this.currentRound + 1}局`);
@@ -1658,10 +1691,8 @@ export class GameEventHandler {
       const startNewGame = await askQuestion("是否开始新一局游戏？(y/n)");
       debugLog(`[调试] handleGameEnd: 用户选择${startNewGame}`);
       if (startNewGame.toLowerCase() === 'y') {
-        this.game.reset();
-        InputState.isWaitingForUserInput = false;
-        this.startGame();
-        debugLog('[调试] handleGameEnd: 用户选择新一局，已重置游戏');
+        // 重置与发牌由主循环（RESTART 分支）统一做，这里重复做会连发两次牌
+        debugLog('[调试] handleGameEnd: 用户选择新一局');
         return GameEndResult.RESTART_AUTO_GAME;
       } else {
         displayManager.printWarning("游戏结束，感谢参与！");
@@ -1720,10 +1751,39 @@ export class GameEventHandler {
       // 使用AI策略选择一张牌打出
       await this.handleCurrentPlayerDiscard();
     } else {
-      // 人类玩家选择出牌
       displayManager.printWarning(`${player.name}，${actionType}后请选择一张牌打出`);
-      // 人类玩家的出牌会在游戏循环中处理
+      // CLI 须当场出牌：主循环随后 nextTurn 会从当前玩家切走
+      if (!this.sessionDrivesHuman) {
+        await this.handleHumanPlayerAction(player);
+      }
     }
+  }
+
+  /** CLI / 自动对弈：抢杠窗当场结算（AI 必抢、人类 y/n）；无人抢则补杠落地 */
+  private async resolveRobKongWindow(): Promise<void> {
+    const pending = this.game.pendingAction;
+    if (!pending?.isRobbingKong || !pending.tile) return;
+    const players = this.game.getAllPlayers();
+    const declarer = players.find((p) => p.id === pending.fromPlayerId);
+    const reopen = () => {
+      this.game.setPendingAction(null);
+      this.game.setState(GameState.PLAYING);
+    };
+    for (const idx of pending.waitingPlayers) {
+      const robber = players[idx];
+      if (!robber) continue;
+      let rob = robber.type === PlayerType.AI;
+      if (!rob) {
+        displayManager.printWarning(`${robber.name}，您可以抢杠胡 ${pending.tile.toString()}`);
+        rob = (await askQuestion('是否抢杠胡？(y/n)')).toLowerCase() === 'y';
+      }
+      if (rob) {
+        reopen();
+        if (await this.handleQiangGang(robber, [pending.tile])) return;
+      }
+    }
+    reopen();
+    if (declarer) await this.handleBuGang(declarer, { commitDespiteRobbers: true });
   }
 }
 

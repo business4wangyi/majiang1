@@ -100,6 +100,7 @@ describe('R-03 抢杠胡语义', () => {
     const wall = TileManager.getInstance();
     wall.reset();
     const handler = new GameEventHandler(game, wall);
+    handler.sessionDrivesHuman = true;
     game.setState(GameState.PLAYING);
 
     const players = game.getAllPlayers();
@@ -145,6 +146,7 @@ describe('R-03 抢杠胡语义', () => {
     const wall = TileManager.getInstance();
     wall.reset();
     const handler = new GameEventHandler(game, wall);
+    handler.sessionDrivesHuman = true;
     // 跳过补杠后出牌，只断言杠落地
     const discardStub = sinon.stub(handler as unknown as { requirePlayerToDiscard: () => Promise<void> }, 'requirePlayerToDiscard').resolves();
     try {

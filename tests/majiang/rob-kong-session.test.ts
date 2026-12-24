@@ -65,6 +65,7 @@ describe('F-Table 抢杠胡 session 真路径', function () {
 
     // 同一 Game：走 handleBuGang 真路径开窗（与 session.handler 共享 pending）
     const opener = new GameEventHandler(session.game, TileManager.getInstance());
+    opener.sessionDrivesHuman = true;
     const ok = await opener.handleBuGang(declarer);
     expect(ok).to.equal(true);
     return kongTile;

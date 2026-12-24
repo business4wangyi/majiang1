@@ -1248,6 +1248,44 @@ body {
   color: #ffb4a8;
 }
 
+.ghost-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #9fb8d8;
+  font-size: 12px;
+}
+
+.ghost-indicator.hidden {
+  display: none;
+}
+
+.turn-timer {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(12, 28, 48, 0.88);
+  border: 2px solid #d8c28c;
+  color: #f6e7b8;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.turn-timer.warning {
+  border-color: #ff7a66;
+  color: #ffb4a8;
+}
+
+.turn-timer.hidden {
+  display: none;
+}
+
 .ghost-pill {
   display: inline-flex;
   align-items: center;

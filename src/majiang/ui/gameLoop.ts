@@ -30,9 +30,8 @@ let hasPlayerActed = false;
 
 /**
  * 自动模式主循环：批量 AI 对弈（CAP-CLI-TRAIN：权威路径走 Session）。
- * `game` 参数保留兼容旧调用方；对弈与统计由 Session 自建局完成。
  */
-export async function runAutoGameLoop(_game: Game, rounds: number): Promise<void> {
+export async function runAutoGameLoop(rounds: number): Promise<void> {
   displayManager.printSuccess(`自动模式主循环启动...`);
   const { result } = await runAutoTraining({ rounds });
 

@@ -8,6 +8,7 @@ import {
   SessionActionInput,
   parseInitialScores,
   parseMeldFixture,
+  parseTurnTimeoutMs,
 } from '../session/game-session';
 
 export type MajiangGameStore = Map<string, GameSession>;
@@ -46,12 +47,15 @@ export function createMajiangApiApp(
       fixture?: unknown;
       enableGhost?: unknown;
       initialScores?: unknown;
+      turnTimeoutMs?: unknown;
     };
     let fixture;
     let initialScores;
+    let turnTimeoutMs;
     try {
       fixture = parseMeldFixture(body.fixture);
       initialScores = parseInitialScores(body.initialScores);
+      turnTimeoutMs = parseTurnTimeoutMs(body.turnTimeoutMs);
     } catch (err) {
       if (err instanceof SessionActionError) {
         res.status(400).json({ error: err.message });
@@ -66,6 +70,7 @@ export function createMajiangApiApp(
       fixture,
       enableGhost,
       initialScores,
+      turnTimeoutMs,
     });
     session.start();
     store.set(id, session);
