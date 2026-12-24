@@ -1,4 +1,7 @@
 import { expect } from 'chai';
+import * as fs from 'fs';
+import * as path from 'path';
+import { renderDefaultParamsFile } from '../../scripts/training/majiang/selfplay/report';
 import { createFullTileSet, shuffleTiles } from '../../src/majiang/core/tile';
 import { TileManager } from '../../src/majiang/core/tile-manager';
 import { mulberry32 } from '../../scripts/training/majiang/selfplay/rng';
@@ -94,5 +97,12 @@ describe('selfplay · 挑战者生成', () => {
   it('paramsKey 对相同参数相同、不同参数不同', () => {
     expect(paramsKey({ ...DEFAULT_P1_PARAMS })).to.equal(paramsKey(DEFAULT_P1_PARAMS));
     expect(paramsKey({ ...DEFAULT_P1_PARAMS, dangerHonor: 2 })).to.not.equal(paramsKey(DEFAULT_P1_PARAMS));
+  });
+});
+
+describe('selfplay · 写回默认参数', () => {
+  it('按当前默认值生成的文件与 p1-default-params.ts 逐字一致', () => {
+    const file = path.join(__dirname, '../../src/majiang/strategy/heuristics/p1-default-params.ts');
+    expect(renderDefaultParamsFile(DEFAULT_P1_PARAMS)).to.equal(fs.readFileSync(file, 'utf8'));
   });
 });
