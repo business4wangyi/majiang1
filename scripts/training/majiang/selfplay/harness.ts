@@ -7,8 +7,9 @@ import { GameEventHandler } from '../../../../src/majiang/ui/game-event-handler'
 import { displayManager } from '../../../../src/majiang/ui/display-manager';
 import { setLogLevel, LogLevel } from '../../../../src/majiang/tools/logger';
 import { mulberry32 } from './rng';
+import { DEFAULT_P1_PARAMS, P1Params } from '../../../../src/majiang/strategy/heuristics/p1-params';
 
-export type PlayerSpec = { strategy: 'legacy' } | { strategy: 'p1' };
+export type PlayerSpec = { strategy: 'legacy' } | { strategy: 'p1'; params?: P1Params };
 
 export interface GameOutcome {
   seed: number;
@@ -55,6 +56,7 @@ async function playUntilEnd(this: any): Promise<void> {
 
 function applySpec(ai: AIPlayer, spec: PlayerSpec): void {
   ai.setDiscardStrategy(spec.strategy);
+  ai.setP1Params(spec.strategy === 'p1' ? spec.params ?? DEFAULT_P1_PARAMS : DEFAULT_P1_PARAMS);
 }
 
 export function createHarness() {

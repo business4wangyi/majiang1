@@ -10,6 +10,7 @@ import { GhostIdentity } from '../../core/ghost';
 import { bestChiIndex, shouldGang, shouldPeng } from '../heuristics/call-evaluator';
 import { RuleEngine } from '../../core/rule-engine';
 import { isDefenseMode } from '../heuristics/defense-mode';
+import { DEFAULT_P1_PARAMS, P1Params } from '../heuristics/p1-params';
 
 /** 弃牌策略：legacy=旧权重（默认）；p1=向听排序；p2=期望值（试用，需显式打开） */
 export type DiscardStrategy = 'p1' | 'p2' | 'legacy';
@@ -29,6 +30,7 @@ export class AIPlayer extends Player {
   private discardStrategy: DiscardStrategy = 'legacy';
   private ghostTile: GhostIdentity | null = null;
   private tableInfo: { tilesLeft: number; opponentMeldCounts: number[] } | null = null;
+  private p1Params: P1Params = DEFAULT_P1_PARAMS;
 
   public setVisibleDiscards(tiles: Tile[]): void {
     this.visibleDiscards = tiles.map(t => t.clone());
@@ -40,6 +42,11 @@ export class AIPlayer extends Player {
 
   public setTableInfo(info: { tilesLeft: number; opponentMeldCounts: number[] }): void {
     this.tableInfo = { tilesLeft: info.tilesLeft, opponentMeldCounts: [...info.opponentMeldCounts] };
+  }
+
+  /** 仅影响 P1 策略 */
+  public setP1Params(params: P1Params): void {
+    this.p1Params = { ...params };
   }
 
   public setDiscardStrategy(strategy: DiscardStrategy): void {
@@ -328,9 +335,9 @@ export class AIPlayer extends Player {
       const defense = this.tableInfo !== null && isDefenseMode({
         ...this.tableInfo,
         ownShanten: RuleEngine.calculateShanten(this, this.ghostTile),
-      });
+      }, this.p1Params);
       const index = pickDiscardIndex(
-        { ...ctx, defense },
+        { ...ctx, defense, params: this.p1Params },
         (i, tile) => this.evaluateTileValue(tile, i)
       );
       if (index >= 0 && index < this.handTiles.length) {

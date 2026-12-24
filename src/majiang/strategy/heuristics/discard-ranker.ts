@@ -4,6 +4,7 @@ import { TileSet } from '../../core/rule-types';
 import { RuleEngine } from '../../core/rule-engine';
 import { calculateShanten } from '../../core/shanten';
 import { GhostIdentity, isGhostTile } from '../../core/ghost';
+import { DEFAULT_P1_PARAMS, P1Params } from './p1-params';
 
 export interface DiscardRankContext {
   handTiles: Tile[];
@@ -13,6 +14,8 @@ export interface DiscardRankContext {
   ghost?: GhostIdentity | null;
   /** 后期防守：true 时危险度排第一（见 defense-mode.ts） */
   defense?: boolean;
+  /** P1 可调参数；不传用默认值 */
+  params?: P1Params;
 }
 
 export interface DiscardCandidateScore {
@@ -80,17 +83,37 @@ function tileKey(t: Tile): string {
   return `${t.type}-${t.value}`;
 }
 
-function scoreDanger(tile: Tile, visibleDiscards: Tile[] | undefined): number {
+function scoreDanger(tile: Tile, visibleDiscards: Tile[] | undefined, params: P1Params): number {
   const seen = new Set((visibleDiscards ?? []).map(tileKey));
   if (seen.has(tileKey(tile))) return 0;
-  if (tile.type === TileType.FENG || tile.type === TileType.JIAN) return 1;
-  return 2;
+  if (tile.type === TileType.FENG || tile.type === TileType.JIAN) return params.dangerHonor;
+  return params.dangerSuit;
+}
+
+/**
+ * 候选排序：防守时危险度第一；否则向听 → 有效牌（差距在容差内跳过）→ 危险度 → 有效牌 → 旧权重 → 下标。
+ * ponytail: 容差比较不满足传递性，排序结果依赖输入顺序但仍确定；需要严格全序时改为按有效牌分桶。
+ */
+export function compareDiscardCandidates(
+  a: DiscardCandidateScore,
+  b: DiscardCandidateScore,
+  defense: boolean,
+  params: P1Params
+): number {
+  if (defense && a.danger !== b.danger) return a.danger - b.danger;
+  if (a.shantenAfter !== b.shantenAfter) return a.shantenAfter - b.shantenAfter;
+  if (Math.abs(a.ukeire - b.ukeire) > params.ukeireTolerance) return b.ukeire - a.ukeire;
+  if (a.danger !== b.danger) return a.danger - b.danger;
+  if (a.ukeire !== b.ukeire) return b.ukeire - a.ukeire;
+  if (a.legacyValue !== b.legacyValue) return a.legacyValue - b.legacyValue;
+  return a.index - b.index;
 }
 
 export function scoreDiscardCandidates(
   ctx: DiscardRankContext,
   legacyValueAt: (index: number, tile: Tile) => number = () => 0
 ): DiscardCandidateScore[] {
+  const params = ctx.params ?? DEFAULT_P1_PARAMS;
   const { handTiles, revealedSets } = ctx;
   const ghost = ctx.ghost ?? null;
   const seen = countSeen(ctx);
@@ -110,19 +133,12 @@ export function scoreDiscardCandidates(
       tile,
       shantenAfter,
       ukeire,
-      danger: scoreDanger(tile, ctx.visibleDiscards),
+      danger: scoreDanger(tile, ctx.visibleDiscards, params),
       legacyValue: legacyValueAt(index, tile)
     };
   });
 
-  scores.sort((a, b) => {
-    if (ctx.defense && a.danger !== b.danger) return a.danger - b.danger;
-    if (a.shantenAfter !== b.shantenAfter) return a.shantenAfter - b.shantenAfter;
-    if (a.ukeire !== b.ukeire) return b.ukeire - a.ukeire;
-    if (a.danger !== b.danger) return a.danger - b.danger;
-    if (a.legacyValue !== b.legacyValue) return a.legacyValue - b.legacyValue;
-    return a.index - b.index;
-  });
+  scores.sort((a, b) => compareDiscardCandidates(a, b, Boolean(ctx.defense), params));
   return scores;
 }
 
