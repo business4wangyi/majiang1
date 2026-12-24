@@ -1,0 +1,834 @@
+{
+  "startedAt": "2026-12-24T13:23:04.003Z",
+  "generations": [
+    {
+      "gen": 0,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 1,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "fromTrial": null,
+      "gate": {
+        "rate": 0.3937875751503006,
+        "lower": 0.3645870585490536,
+        "upper": 0.4229880917515476,
+        "games": 1000,
+        "decided": 998,
+        "seeds": 250,
+        "softFails": 0
+      }
+    }
+  ],
+  "trials": [
+    {
+      "k": 1,
+      "params": {
+        "defenseTilesLeftMax": 20,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 1,
+        "dangerSuit": 3,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.25,
+        "lower": 0.25,
+        "upper": 0.25,
+        "games": 1000,
+        "decided": 1000,
+        "seeds": 250,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": true
+    },
+    {
+      "k": 2,
+      "params": {
+        "defenseTilesLeftMax": 28,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 1,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.25,
+        "lower": 0.25,
+        "upper": 0.25,
+        "games": 1000,
+        "decided": 1000,
+        "seeds": 250,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": true
+    },
+    {
+      "k": 3,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 3,
+        "dangerHonor": 1,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.25,
+        "lower": 0.25,
+        "upper": 0.25,
+        "games": 1000,
+        "decided": 1000,
+        "seeds": 250,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": true
+    },
+    {
+      "k": 4,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 3,
+        "dangerHonor": 2,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.2507502500833611,
+        "lower": 0.24075569282517634,
+        "upper": 0.26074480734154587,
+        "games": 3000,
+        "decided": 2999,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 5,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 0,
+        "dangerSuit": 2,
+        "ukeireTolerance": 1
+      },
+      "vsChampion": {
+        "rate": 0.25233333333333335,
+        "lower": 0.2471468915472115,
+        "upper": 0.25751977511945523,
+        "games": 3000,
+        "decided": 3000,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 6,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 1,
+        "dangerSuit": 1,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.2455789122455789,
+        "lower": 0.23543411497941616,
+        "upper": 0.2557237095117416,
+        "games": 3000,
+        "decided": 2997,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 7,
+      "params": {
+        "defenseTilesLeftMax": 20,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 1,
+        "dangerSuit": 2,
+        "ukeireTolerance": 1
+      },
+      "vsChampion": {
+        "rate": 0.25141713904634877,
+        "lower": 0.24660959328226578,
+        "upper": 0.25622468481043176,
+        "games": 3000,
+        "decided": 2999,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 8,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 1,
+        "dangerSuit": 2,
+        "ukeireTolerance": 1
+      },
+      "vsChampion": {
+        "rate": 0.24766355140186916,
+        "lower": 0.24272394842522052,
+        "upper": 0.2526031543785178,
+        "games": 3000,
+        "decided": 2996,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 9,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 3,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 2,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.24249499666444296,
+        "lower": 0.23266107388909385,
+        "upper": 0.2523289194397921,
+        "games": 3000,
+        "decided": 2998,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 10,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 3,
+        "dangerHonor": 1,
+        "dangerSuit": 2,
+        "ukeireTolerance": 1
+      },
+      "vsChampion": {
+        "rate": 0.25133333333333335,
+        "lower": 0.2469002823503586,
+        "upper": 0.2557663843163081,
+        "games": 3000,
+        "decided": 3000,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 11,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 1,
+        "dangerHonor": 1,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.25,
+        "lower": 0.25,
+        "upper": 0.25,
+        "games": 1000,
+        "decided": 1000,
+        "seeds": 250,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": true
+    },
+    {
+      "k": 12,
+      "params": {
+        "defenseTilesLeftMax": 20,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 1,
+        "dangerHonor": 1,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.25,
+        "lower": 0.25,
+        "upper": 0.25,
+        "games": 1000,
+        "decided": 1000,
+        "seeds": 250,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": true
+    },
+    {
+      "k": 13,
+      "params": {
+        "defenseTilesLeftMax": 28,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 0,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.2506675567423231,
+        "lower": 0.24881656716987666,
+        "upper": 0.25251854631476955,
+        "games": 3000,
+        "decided": 2996,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 14,
+      "params": {
+        "defenseTilesLeftMax": 20,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 1,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.25,
+        "lower": 0.25,
+        "upper": 0.25,
+        "games": 1000,
+        "decided": 1000,
+        "seeds": 250,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": true
+    },
+    {
+      "k": 15,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 3,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 1,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.25,
+        "lower": 0.25,
+        "upper": 0.25,
+        "games": 1000,
+        "decided": 1000,
+        "seeds": 250,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": true
+    },
+    {
+      "k": 16,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 3,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 1,
+        "dangerSuit": 3,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.25,
+        "lower": 0.25,
+        "upper": 0.25,
+        "games": 1000,
+        "decided": 1000,
+        "seeds": 250,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": true
+    },
+    {
+      "k": 17,
+      "params": {
+        "defenseTilesLeftMax": 28,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 1,
+        "dangerSuit": 2,
+        "ukeireTolerance": 1
+      },
+      "vsChampion": {
+        "rate": 0.252,
+        "lower": 0.24766575097142024,
+        "upper": 0.25633424902857976,
+        "games": 3000,
+        "decided": 3000,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 18,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 1,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 2,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.23046092184368738,
+        "lower": 0.21284678145248245,
+        "upper": 0.2480750622348923,
+        "games": 1000,
+        "decided": 998,
+        "seeds": 250,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 19,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 1,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 1,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.25,
+        "lower": 0.25,
+        "upper": 0.25,
+        "games": 1000,
+        "decided": 1000,
+        "seeds": 250,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": true
+    },
+    {
+      "k": 20,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 2,
+        "dangerSuit": 3,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.25,
+        "lower": 0.25,
+        "upper": 0.25,
+        "games": 1000,
+        "decided": 1000,
+        "seeds": 250,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": true
+    },
+    {
+      "k": 21,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 3,
+        "dangerHonor": 1,
+        "dangerSuit": 1,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.2370617696160267,
+        "lower": 0.22685244830726192,
+        "upper": 0.2472710909247915,
+        "games": 3000,
+        "decided": 2995,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 22,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 2,
+        "dangerSuit": 2,
+        "ukeireTolerance": 1
+      },
+      "vsChampion": {
+        "rate": 0.25066666666666665,
+        "lower": 0.23984496407711742,
+        "upper": 0.2614883692562159,
+        "games": 3000,
+        "decided": 3000,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 23,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 3,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 1,
+        "dangerSuit": 1,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.248,
+        "lower": 0.23826010957861635,
+        "upper": 0.2577398904213837,
+        "games": 3000,
+        "decided": 3000,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 24,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 1,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 1,
+        "dangerSuit": 2,
+        "ukeireTolerance": 1
+      },
+      "vsChampion": {
+        "rate": 0.251,
+        "lower": 0.2465185555288181,
+        "upper": 0.2554814444711819,
+        "games": 3000,
+        "decided": 3000,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 25,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 0,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.24833333333333332,
+        "lower": 0.24637566077960477,
+        "upper": 0.2502910058870619,
+        "games": 3000,
+        "decided": 3000,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 26,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 1,
+        "dangerSuit": 3,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.25,
+        "lower": 0.25,
+        "upper": 0.25,
+        "games": 1000,
+        "decided": 1000,
+        "seeds": 250,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": true
+    },
+    {
+      "k": 27,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 2,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.245,
+        "lower": 0.23533172641995,
+        "upper": 0.25466827358005,
+        "games": 3000,
+        "decided": 3000,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 28,
+      "params": {
+        "defenseTilesLeftMax": 28,
+        "defenseOpponentMeldsMin": 1,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 1,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.25,
+        "lower": 0.25,
+        "upper": 0.25,
+        "games": 1000,
+        "decided": 1000,
+        "seeds": 250,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": true
+    },
+    {
+      "k": 29,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 1,
+        "dangerHonor": 2,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.23823823823823823,
+        "lower": 0.22811217906376943,
+        "upper": 0.24836429741270702,
+        "games": 3000,
+        "decided": 2997,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 30,
+      "params": {
+        "defenseTilesLeftMax": 28,
+        "defenseOpponentMeldsMin": 3,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 1,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.25,
+        "lower": 0.25,
+        "upper": 0.25,
+        "games": 1000,
+        "decided": 1000,
+        "seeds": 250,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": true
+    },
+    {
+      "k": 31,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 3,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 0,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.25,
+        "lower": 0.2481483922977743,
+        "upper": 0.2518516077022257,
+        "games": 3000,
+        "decided": 2996,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 32,
+      "params": {
+        "defenseTilesLeftMax": 28,
+        "defenseOpponentMeldsMin": 2,
+        "defenseOwnShantenMin": 3,
+        "dangerHonor": 1,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.25,
+        "lower": 0.25,
+        "upper": 0.25,
+        "games": 1000,
+        "decided": 996,
+        "seeds": 250,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": true
+    },
+    {
+      "k": 33,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 1,
+        "defenseOwnShantenMin": 2,
+        "dangerHonor": 1,
+        "dangerSuit": 1,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.25666666666666665,
+        "lower": 0.24621725930421895,
+        "upper": 0.26711607402911436,
+        "games": 3000,
+        "decided": 3000,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    },
+    {
+      "k": 34,
+      "params": {
+        "defenseTilesLeftMax": 24,
+        "defenseOpponentMeldsMin": 1,
+        "defenseOwnShantenMin": 1,
+        "dangerHonor": 1,
+        "dangerSuit": 2,
+        "ukeireTolerance": 0
+      },
+      "vsChampion": {
+        "rate": 0.25008336112037344,
+        "lower": 0.24991991884368256,
+        "upper": 0.2502468033970643,
+        "games": 3000,
+        "decided": 2999,
+        "seeds": 750,
+        "softFails": 0
+      },
+      "gate": null,
+      "promoted": false,
+      "noChange": false
+    }
+  ],
+  "finishedAt": "2026-12-24T13:36:36.774Z",
+  "stopReason": "连续 20 个挑战者落选",
+  "finalCheck": {
+    "championVsLegacy": {
+      "rate": 0.4463390170511535,
+      "lower": 0.41474857322934017,
+      "upper": 0.4779294608729668,
+      "games": 1000,
+      "decided": 997,
+      "seeds": 250,
+      "softFails": 0
+    },
+    "gen0VsLegacy": {
+      "rate": 0.4463390170511535,
+      "lower": 0.41474857322934017,
+      "upper": 0.4779294608729668,
+      "games": 1000,
+      "decided": 997,
+      "seeds": 250,
+      "softFails": 0
+    },
+    "championVsGen0": null
+  },
+  "writeReason": "否（冠军即第 0 代）"
+}
