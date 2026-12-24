@@ -9,6 +9,8 @@ export interface TrialRecord {
   vsChampion: WinRate;
   gate: WinRate | null;
   promoted: boolean;
+  /** 与冠军打法完全相同，未跑第二批与闸门 */
+  noChange: boolean;
 }
 
 export interface Generation {
@@ -44,9 +46,11 @@ export function renderReport(r: {
   stopReason: string;
   generations: Generation[];
   trials: TrialRecord[];
-  finalCheck: FinalCheck;
-  wroteDefaults: boolean;
+  finalCheck: FinalCheck | null;
+  writeReason: string;
 }): string {
+  const fc = r.finalCheck;
+  const none = '未跑到最终对比';
   const lines = [
     '# 麻将 P1 自我对弈调参报告',
     '',
@@ -54,15 +58,16 @@ export function renderReport(r: {
     `- 结束：${r.finishedAt}`,
     `- 停止原因：${r.stopReason}`,
     `- 评测挑战者：${r.trials.length} 个；晋级：${r.generations.length - 1} 次`,
-    `- 已写回游戏默认参数：${r.wroteDefaults ? '是' : '否'}`,
+    `- 打法无变化的挑战者：${r.trials.filter((t) => t.noChange).length} 个`,
+    `- 已写回游戏默认参数：${r.writeReason}`,
     '',
     '## 最终对比（同一组新种子）',
     '',
     '| 对局 | 胜局占比（95% 置信区间） |',
     '|---|---|',
-    `| 最终冠军 对 3 个旧版 AI | ${ci(r.finalCheck.championVsLegacy)} |`,
-    `| 第 0 代 对 3 个旧版 AI | ${ci(r.finalCheck.gen0VsLegacy)} |`,
-    `| 最终冠军 对 3 个第 0 代 | ${r.finalCheck.championVsGen0 ? ci(r.finalCheck.championVsGen0) : '冠军即第 0 代，未比'} |`,
+    `| 最终冠军 对 3 个旧版 AI | ${fc ? ci(fc.championVsLegacy) : none} |`,
+    `| 第 0 代 对 3 个旧版 AI | ${fc ? ci(fc.gen0VsLegacy) : none} |`,
+    `| 最终冠军 对 3 个第 0 代 | ${!fc ? none : fc.championVsGen0 ? ci(fc.championVsGen0) : '冠军即第 0 代，未比'} |`,
     '',
     '## 每代冠军',
     '',
@@ -76,7 +81,7 @@ export function renderReport(r: {
     '|---|---|---|---|---|',
     ...r.trials.map(
       (t) =>
-        `| ${t.k} | ${paramsText(t.params)} | ${ci(t.vsChampion)} | ${t.gate ? ci(t.gate) : '—'} | ${t.promoted ? '晋级' : '落选'} |`
+        `| ${t.k} | ${paramsText(t.params)} | ${ci(t.vsChampion)} | ${t.gate ? ci(t.gate) : '—'} | ${t.noChange ? '无变化' : t.promoted ? '晋级' : '落选'} |`
     ),
     '',
     '> 只调现有规则的权重，有天花板；突破需要蒙特卡洛或神经网络，另立设计。自动化通过 ≠ 人工验收通过。',

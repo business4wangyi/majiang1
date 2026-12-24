@@ -21,7 +21,7 @@ export interface ParamRange {
 }
 
 export const P1_PARAM_SPACE: Record<keyof P1Params, ParamRange> = {
-  defenseTilesLeftMax: { min: 12, max: 40, step: 4 },
+  defenseTilesLeftMax: { min: 12, max: 72, step: 4 },
   defenseOpponentMeldsMin: { min: 1, max: 3, step: 1 },
   defenseOwnShantenMin: { min: 1, max: 4, step: 1 },
   dangerHonor: { min: 0, max: 3, step: 1 },

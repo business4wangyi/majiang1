@@ -27,7 +27,7 @@ describe('p1-params · 默认值与搜索范围', () => {
 
   it('搜索范围与设计文档一致，且默认值落在范围内、在步长格点上', () => {
     expect(P1_PARAM_SPACE).to.deep.equal({
-      defenseTilesLeftMax: { min: 12, max: 40, step: 4 },
+      defenseTilesLeftMax: { min: 12, max: 72, step: 4 },
       defenseOpponentMeldsMin: { min: 1, max: 3, step: 1 },
       defenseOwnShantenMin: { min: 1, max: 4, step: 1 },
       dangerHonor: { min: 0, max: 3, step: 1 },

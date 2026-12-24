@@ -6,7 +6,7 @@ import { createFullTileSet, shuffleTiles } from '../../src/majiang/core/tile';
 import { TileManager } from '../../src/majiang/core/tile-manager';
 import { mulberry32 } from '../../scripts/training/majiang/selfplay/rng';
 import type { GameOutcome } from '../../scripts/training/majiang/selfplay/harness';
-import { challengerWinRate, judge, passesGate, WinRate } from '../../scripts/training/majiang/selfplay/stats';
+import { challengerWinRate, holdoutPasses, judge, passesGate, WinRate } from '../../scripts/training/majiang/selfplay/stats';
 import { mutate, paramsKey } from '../../scripts/training/majiang/selfplay/mutate';
 import { DEFAULT_P1_PARAMS, P1_PARAM_SPACE, P1Params } from '../../src/majiang/strategy/heuristics/p1-params';
 
@@ -72,6 +72,21 @@ describe('selfplay · 统计口径', () => {
     expect(passesGate(wr(0, 0, 0.42), wr(0, 0, 0.44))).to.equal(true);
     expect(passesGate(wr(0, 0, 0.419), wr(0, 0, 0.44))).to.equal(false);
   });
+
+  it('与冠军打法完全相同（恰好 25% 且区间宽度为 0）判为无变化', () => {
+    const same: WinRate = { rate: 0.25, lower: 0.25, upper: 0.25, games: 16, decided: 12, seeds: 4, softFails: 0 };
+    expect(judge(same, false)).to.equal('no-change');
+    expect(judge(same, true)).to.equal('no-change');
+    expect(judge({ ...same, decided: 0 }, false)).to.not.equal('no-change');
+    expect(judge({ ...same, rate: 0.25, lower: 0.2, upper: 0.3 }, false)).to.equal('need-more');
+  });
+
+  it('留出集写回门槛：冠军对第 0 代置信区间下限须高于 25%', () => {
+    const w = (lower: number): WinRate => ({ rate: lower + 0.01, lower, upper: lower + 0.02, games: 0, decided: 1, seeds: 0, softFails: 0 });
+    expect(holdoutPasses(null)).to.equal(false);
+    expect(holdoutPasses(w(0.25))).to.equal(false);
+    expect(holdoutPasses(w(0.2501))).to.equal(true);
+  });
 });
 
 describe('selfplay · 挑战者生成', () => {
@@ -79,7 +94,7 @@ describe('selfplay · 挑战者生成', () => {
 
   it('只动 1~2 个参数，每个恰好一步，且不出范围', () => {
     const rng = mulberry32(42);
-    const edge: P1Params = { ...DEFAULT_P1_PARAMS, ukeireTolerance: 4, dangerSuit: 1, defenseTilesLeftMax: 40 };
+    const edge: P1Params = { ...DEFAULT_P1_PARAMS, ukeireTolerance: 4, dangerSuit: 1, defenseTilesLeftMax: 72 };
     for (const champion of [DEFAULT_P1_PARAMS, edge]) {
       for (let i = 0; i < 500; i++) {
         const c = mutate(champion, rng);
