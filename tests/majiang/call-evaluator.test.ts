@@ -6,6 +6,7 @@ import {
   shouldGang,
   shouldPeng,
 } from '../../src/majiang/strategy/heuristics/call-evaluator';
+import { AIPlayer } from '../../src/majiang/strategy/agents/ai-player';
 
 const W = TileType.WAN;
 const S = TileType.TIAO;
@@ -95,5 +96,35 @@ describe('call-evaluator · 杠', () => {
     ]);
     const sets: TileSet[] = [{ type: 'PENG', tiles: hand([[F, 1], [F, 1], [F, 1]]) }];
     expect(shouldGang(h, sets, h[10], null)).to.equal(true);
+  });
+});
+
+describe('AIPlayer.decideCall', () => {
+  const tenpaiShanpon = (): Tile[] => hand([
+    [W, 1], [W, 2], [W, 3], [S, 4], [S, 5], [S, 6],
+    [P, 7], [P, 8], [P, 9], [F, 1], [F, 1], [F, 2], [F, 2],
+  ]);
+
+  it('P1：已听牌不碰', () => {
+    const ai = new AIPlayer('P1', 'p1');
+    ai.handTiles = tenpaiShanpon();
+    expect(ai.decideCall('peng', tile(F, 2))).to.equal(false);
+  });
+
+  it('legacy：一律做（碰 / 杠 true，吃 undefined）', () => {
+    const ai = new AIPlayer('legacy', 'legacy');
+    ai.handTiles = tenpaiShanpon();
+    expect(ai.decideCall('peng', tile(F, 2))).to.equal(true);
+    expect(ai.decideCall('gang', tile(F, 2))).to.equal(true);
+    expect(ai.decideCall('chi', tile(W, 4))).to.equal(undefined);
+  });
+
+  it('P1：吃返回最优组合下标', () => {
+    const ai = new AIPlayer('P1', 'p1');
+    ai.handTiles = hand([
+      [W, 1], [W, 1], [W, 2], [W, 4], [S, 7], [S, 8], [S, 9],
+      [P, 1], [P, 2], [P, 3], [F, 1], [F, 1], [F, 4],
+    ]);
+    expect(ai.decideCall('chi', tile(W, 3))).to.equal(1);
   });
 });

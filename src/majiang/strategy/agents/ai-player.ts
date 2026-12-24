@@ -7,6 +7,7 @@ import { WinConditions } from '../../core/win-conditions/win-conditions-main';
 import { chooseDiscardIndexRespectingGhost, pickDiscardIndex } from '../heuristics/discard-ranker';
 import { pickDiscardIndexByEv } from '../heuristics/ev-discard-evaluator';
 import { GhostIdentity } from '../../core/ghost';
+import { bestChiIndex, shouldGang, shouldPeng } from '../heuristics/call-evaluator';
 
 /** 弃牌策略：legacy=旧权重（默认）；p1=向听排序；p2=期望值（试用，需显式打开） */
 export type DiscardStrategy = 'p1' | 'p2' | 'legacy';
@@ -40,6 +41,17 @@ export class AIPlayer extends Player {
 
   public getDiscardStrategy(): DiscardStrategy {
     return this.discardStrategy;
+  }
+
+  /** 鸣牌意愿：P1 按向听评估；其他策略一律做（吃返回 undefined 即沿用原选组） */
+  public decideCall(action: 'peng' | 'gang', tile: Tile): boolean;
+  public decideCall(action: 'chi', tile: Tile): number | undefined;
+  public decideCall(action: 'peng' | 'gang' | 'chi', tile: Tile): boolean | number | undefined {
+    if (this.discardStrategy !== 'p1') return action === 'chi' ? undefined : true;
+    const sets = this.revealedSets ?? [];
+    if (action === 'chi') return bestChiIndex(this.handTiles, sets, tile, this.ghostTile);
+    if (action === 'peng') return shouldPeng(this.handTiles, sets, tile, this.ghostTile);
+    return shouldGang(this.handTiles, sets, tile, this.ghostTile);
   }
 
   /**

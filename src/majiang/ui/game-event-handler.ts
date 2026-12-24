@@ -70,6 +70,13 @@ export class GameEventHandler {
     return this.game.ghostTile;
   }
 
+  /** P1 评估后不碰 / 不杠时返回 true；人类与其他策略一律 false（照旧执行） */
+  private aiDeclinesCall(player: Player, action: 'peng' | 'gang', tile: Tile): boolean {
+    if (!(player instanceof AIPlayer)) return false;
+    player.setGhostTile(this.game.ghostTile);
+    return !player.decideCall(action, tile);
+  }
+
   /**
    * 启动游戏
    */
@@ -1116,7 +1123,8 @@ export class GameEventHandler {
     }
     
     // 检查是否可以杠牌
-    if (RuleEngine.canGang(player, null, { currentPlayer: player, allPlayers: this.game.getAllPlayers() }).canGang) {
+    const selfGang = RuleEngine.canGang(player, null, { currentPlayer: player, allPlayers: this.game.getAllPlayers() });
+    if (selfGang.canGang) {
       possibleActions.push(PlayerAction.GANG);
     }
     
@@ -1135,7 +1143,10 @@ export class GameEventHandler {
       // AI逻辑：优先胡牌，其次杠牌，再次碰牌，最后吃牌或过
       if (possibleActions.includes(PlayerAction.HU)) {
         selectedAction = PlayerAction.HU;
-      } else if (possibleActions.includes(PlayerAction.GANG)) {
+      } else if (
+        possibleActions.includes(PlayerAction.GANG) &&
+        !this.aiDeclinesCall(player, 'gang', selfGang.tiles![0])
+      ) {
         selectedAction = PlayerAction.GANG;
       } else {
         selectedAction = PlayerAction.PASS;
@@ -1398,11 +1409,15 @@ export class GameEventHandler {
       const gangPlayer = canGangPlayers[0];
       
       if (gangPlayer.type === PlayerType.AI) {
-        // AI玩家自动杠牌
-        debugLog(`AI玩家 ${gangPlayer.name} 自动选择杠牌`);
-        const gangSuccess = await this.handleGang(gangPlayer, discardedTile);
-        if (gangSuccess) {
-          return true;
+        if (this.aiDeclinesCall(gangPlayer, 'gang', discardedTile)) {
+          debugLog(`AI玩家 ${gangPlayer.name} 评估后不杠`);
+        } else {
+          // AI玩家自动杠牌
+          debugLog(`AI玩家 ${gangPlayer.name} 自动选择杠牌`);
+          const gangSuccess = await this.handleGang(gangPlayer, discardedTile);
+          if (gangSuccess) {
+            return true;
+          }
         }
       } else {
         // 人类玩家选择是否杠牌
@@ -1430,11 +1445,15 @@ export class GameEventHandler {
       const pengPlayer = canPengPlayers[0];
       
       if (pengPlayer.type === PlayerType.AI) {
-        // AI玩家自动碰牌
-        debugLog(`AI玩家 ${pengPlayer.name} 自动选择碰牌`);
-        const pengSuccess = await this.handlePeng(pengPlayer, discardedTile);
-        if (pengSuccess) {
-          return true;
+        if (this.aiDeclinesCall(pengPlayer, 'peng', discardedTile)) {
+          debugLog(`AI玩家 ${pengPlayer.name} 评估后不碰`);
+        } else {
+          // AI玩家自动碰牌
+          debugLog(`AI玩家 ${pengPlayer.name} 自动选择碰牌`);
+          const pengSuccess = await this.handlePeng(pengPlayer, discardedTile);
+          if (pengSuccess) {
+            return true;
+          }
         }
       } else {
         // 人类玩家选择是否碰牌
@@ -1460,11 +1479,20 @@ export class GameEventHandler {
       debugLog(`下家 ${nextPlayer.name} 可以吃 ${discardedTile.toString()}`);
       
       if (nextPlayer.type === PlayerType.AI) {
-        // AI玩家自动吃牌
-        debugLog(`AI玩家 ${nextPlayer.name} 自动选择吃牌`);
-        const chiSuccess = await this.handleChi(nextPlayer, discardedTile);
-        if (chiSuccess) {
-          return true;
+        let chiIndex: number | undefined;
+        if (nextPlayer instanceof AIPlayer) {
+          nextPlayer.setGhostTile(this.game.ghostTile);
+          chiIndex = nextPlayer.decideCall('chi', discardedTile);
+        }
+        if (chiIndex === -1) {
+          debugLog(`AI玩家 ${nextPlayer.name} 评估后不吃`);
+        } else {
+          // AI玩家自动吃牌
+          debugLog(`AI玩家 ${nextPlayer.name} 自动选择吃牌`);
+          const chiSuccess = await this.handleChi(nextPlayer, discardedTile, chiIndex);
+          if (chiSuccess) {
+            return true;
+          }
         }
       } else {
         // 人类玩家选择是否吃牌
