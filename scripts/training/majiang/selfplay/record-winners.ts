@@ -8,7 +8,12 @@ import * as path from 'path';
 import { evaluate, seedRange } from './evaluate';
 
 const [fromArg, toArg, opponentArg, out, workersArg = '8'] = process.argv.slice(2);
-if (!fromArg || !toArg || (opponentArg !== 'p1' && opponentArg !== 'legacy') || !out) {
+const [from, to, workers] = [fromArg, toArg, workersArg].map(Number);
+if (
+  !Number.isInteger(from) || !Number.isInteger(to) || !Number.isInteger(workers) ||
+  from < 1 || to < from || workers < 1 ||
+  (opponentArg !== 'p1' && opponentArg !== 'legacy') || !out
+) {
   process.stderr.write('用法: record-winners.ts <起始种子> <结束种子> <p1|legacy> <输出json> [进程数=8]\n');
   process.exit(2);
 }
@@ -17,11 +22,11 @@ if (!fromArg || !toArg || (opponentArg !== 'p1' && opponentArg !== 'legacy') || 
   const t0 = Date.now();
   const outcomes = await evaluate(
     {
-      seeds: seedRange(Number(fromArg), Number(toArg)),
+      seeds: seedRange(from, to),
       challenger: { strategy: 'p1' },
       opponent: { strategy: opponentArg },
     },
-    Number(workersArg)
+    workers
   );
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify(outcomes, null, 1));
