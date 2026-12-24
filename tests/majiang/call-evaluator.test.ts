@@ -97,6 +97,15 @@ describe('call-evaluator · 杠', () => {
     const sets: TileSet[] = [{ type: 'PENG', tiles: hand([[F, 1], [F, 1], [F, 1]]) }];
     expect(shouldGang(h, sets, h[10], null)).to.equal(true);
   });
+
+  it('非明/暗/补杠形（如抢杠：手中不足三张）保持一律杠', () => {
+    // 123万 456条 789筒 东 南南南：手中 1万 仅 1 张且无碰 → 兜底 true
+    const h = hand([
+      [W, 1], [W, 2], [W, 3], [S, 4], [S, 5], [S, 6],
+      [P, 7], [P, 8], [P, 9], [F, 1], [F, 2], [F, 2], [F, 2],
+    ]);
+    expect(shouldGang(h, [], tile(W, 1), null)).to.equal(true);
+  });
 });
 
 describe('AIPlayer.decideCall', () => {

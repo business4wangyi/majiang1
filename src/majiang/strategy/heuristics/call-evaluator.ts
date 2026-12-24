@@ -45,8 +45,11 @@ export function shouldGang(hand: Tile[], sets: TileSet[], tile: Tile, ghost: Gho
   const inHand = hand.filter((t) => sameKind(t, tile));
   const isBu = sets.some((s) => s.type === 'PENG' && sameKind(s.tiles[0], tile));
   if (isBu) {
+    // 手中无第四张不成补杠形（防御分支，core 不会产出），保持原「AI 一律杠」
+    if (!inHand[0]) return true;
     return calculateShanten(hand.filter((t) => t !== inHand[0]), sets.length, ghost) <= cur;
   }
+  // 非明/暗/补杠形（如 core 返回的抢杠 QIANG：抢家手中不足三张）保持原「AI 一律杠」，勿改 false
   if (inHand.length < 3) return true;
   return calculateShanten(hand.filter((t) => !inHand.includes(t)), sets.length + 1, ghost) <= cur;
 }
