@@ -2,6 +2,7 @@ import { Player, PlayerType } from '../../core/player';
 import { Tile, TileType } from '../../core/tile';
 import { TileSet } from '../../core/rule-types';
 import { RuleEngine } from '../../core/rule-engine';
+import { calculateShanten } from '../../core/shanten';
 import { GhostIdentity, isGhostTile } from '../../core/ghost';
 
 export interface DiscardRankContext {
@@ -53,28 +54,23 @@ function countSeen(ctx: DiscardRankContext): Map<string, number> {
   return seen;
 }
 
+const ALL_KINDS: Tile[] = Object.values(TileType).flatMap((type, t) =>
+  Array.from({ length: SUIT_MAX[type] ?? 0 }, (_, v) => new Tile(type, v + 1, 10_000 + t * 10 + v))
+);
+
 function countUkeire(
-  probe: Player,
+  rest: Tile[],
+  meldCount: number,
+  base: number,
   seen: Map<string, number>,
   ghost: GhostIdentity | null
 ): number {
-  const base = RuleEngine.calculateShanten(probe, ghost);
   let total = 0;
-  let syntheticId = 10_000;
-  for (const type of Object.values(TileType)) {
-    const max = SUIT_MAX[type as TileType] ?? 0;
-    for (let value = 1; value <= max; value++) {
-      const drawn = new Tile(type as TileType, value, syntheticId++);
-      const trial = new Player(0, 'ukeire', PlayerType.AI);
-      trial.handTiles = [...probe.handTiles.map(t => t.clone()), drawn];
-      trial.revealedSets = probe.revealedSets.map(s => ({
-        type: s.type,
-        tiles: s.tiles.map(t => t.clone()),
-        source: s.source
-      }));
-      if (RuleEngine.calculateShanten(trial, ghost) < base) {
-        total += Math.max(0, 4 - (seen.get(tileKey(drawn)) ?? 0));
-      }
+  const trial = [...rest, ALL_KINDS[0]];
+  for (const drawn of ALL_KINDS) {
+    trial[rest.length] = drawn;
+    if (calculateShanten(trial, meldCount, ghost) < base) {
+      total += Math.max(0, 4 - (seen.get(tileKey(drawn)) ?? 0));
     }
   }
   return total;
@@ -98,10 +94,17 @@ export function scoreDiscardCandidates(
   const { handTiles, revealedSets } = ctx;
   const ghost = ctx.ghost ?? null;
   const seen = countSeen(ctx);
+  const meldCount = revealedSets.length;
+  const byKind = new Map<string, { shantenAfter: number; ukeire: number }>();
   const scores: DiscardCandidateScore[] = handTiles.map((tile, index) => {
-    const probe = cloneProbe(handTiles, revealedSets, index);
-    const shantenAfter = RuleEngine.calculateShanten(probe, ghost);
-    const ukeire = countUkeire(probe, seen, ghost);
+    let cached = byKind.get(tileKey(tile));
+    if (!cached) {
+      const rest = handTiles.filter((_, i) => i !== index);
+      const shantenAfter = calculateShanten(rest, meldCount, ghost);
+      cached = { shantenAfter, ukeire: countUkeire(rest, meldCount, shantenAfter, seen, ghost) };
+      byKind.set(tileKey(tile), cached);
+    }
+    const { shantenAfter, ukeire } = cached;
     return {
       index,
       tile,
@@ -149,8 +152,13 @@ export function chooseDiscardIndexRespectingGhost(
     return Boolean(tile) && !isGhostTile(tile, ghost);
   });
   const pool = nonGhost.length > 0 ? nonGhost : orderedBestFirst;
-  const ting = pool.filter((index) => discardKeepsTing(ctx, index, ghost));
-  return (ting.length > 0 ? ting : pool)[0];
+  const tingByKind = new Map<string, boolean>();
+  const ting = pool.find((index) => {
+    const key = tileKey(ctx.handTiles[index]);
+    if (!tingByKind.has(key)) tingByKind.set(key, discardKeepsTing(ctx, index, ghost));
+    return tingByKind.get(key);
+  });
+  return ting ?? pool[0];
 }
 
 export function pickDiscardIndex(

@@ -40,6 +40,12 @@ setAutoPlayMode(true);
 setDebugMode(false);
 setLogLevel(LogLevel.ERROR);
 
+// ponytail: 无界面评测去掉思考停顿与吃碰杠后 100ms 界面等待（全局 setTimeout 压成 0）；若将来有依赖真实超时的逻辑需改为按调用点注入。
+(AIPlayer as any).pauseForThinking = async () => undefined;
+const realSetTimeout = global.setTimeout;
+(global as any).setTimeout = (fn: (...a: unknown[]) => void, _ms?: number, ...args: unknown[]) =>
+  realSetTimeout(fn, 0, ...args);
+
 let allowProcessExit = false;
 const originalExit = process.exit.bind(process);
 process.exit = ((code?: number) => {

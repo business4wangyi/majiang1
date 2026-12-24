@@ -32,10 +32,11 @@ function groupCounts(tiles: Tile[]): Array<{ counts: number[]; honor: boolean }>
 }
 
 // ponytail: 无上限 Map，键空间受单花色计数组合限制（实战远小于 5^9）；内存敏感时换 LRU。
-const tableCache = new Map<string, BlockTable>();
+const tableCache = new Map<number, BlockTable>();
 
 function blockTable(counts: number[], honor: boolean): BlockTable {
-  const key = `${honor ? 'h' : 's'}${counts.join('')}`;
+  let key = honor ? 1 : 2;
+  for (const n of counts) key = key * 5 + n;
   const cached = tableCache.get(key);
   if (cached) return cached;
 
@@ -74,11 +75,12 @@ function blockTable(counts: number[], honor: boolean): BlockTable {
   return table;
 }
 
-/** 普通牌型（四面子一将）：8 - 2×面子 - 搭子 - 将，面子 + 搭子 ≤ 4（含副露） */
-export function regularShanten(tiles: Tile[], meldCount: number): number {
+type Groups = Array<{ counts: number[]; honor: boolean }>;
+
+function regularFromGroups(groups: Groups, meldCount: number): number {
   let dp = emptyTable();
   dp[0][0] = 0;
-  for (const group of groupCounts(tiles)) {
+  for (const group of groups) {
     const t = blockTable(group.counts, group.honor);
     const next = emptyTable();
     for (let h1 = 0; h1 <= 1; h1++) {
@@ -107,37 +109,46 @@ export function regularShanten(tiles: Tile[], meldCount: number): number {
   return best;
 }
 
-function kindCounts(tiles: Tile[]): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const t of tiles) {
-    const key = `${t.type}-${t.value}`;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+/** 普通牌型（四面子一将）：8 - 2×面子 - 搭子 - 将，面子 + 搭子 ≤ 4（含副露） */
+export function regularShanten(tiles: Tile[], meldCount: number): number {
+  return regularFromGroups(groupCounts(tiles), meldCount);
+}
+
+/** 34 种牌计数：万 0-8、条 9-17、筒 18-26、风 27-30、箭 31-33 */
+function flatCounts(groups: Groups): number[] {
+  return [...groups[0].counts, ...groups[1].counts, ...groups[2].counts, ...groups[3].counts];
+}
+
+function sevenPairsFromCounts(counts: number[]): number {
+  let pairs = 0;
+  let kinds = 0;
+  for (const n of counts) {
+    if (n >= 1) kinds++;
+    if (n >= 2) pairs++;
   }
-  return counts;
+  return 6 - pairs + Math.max(0, 7 - kinds);
 }
 
 /** 七对子（仅门清）：6 - 对子数 + max(0, 7 - 牌种数) */
 export function sevenPairsShanten(tiles: Tile[]): number {
-  const counts = kindCounts(tiles);
-  let pairs = 0;
-  for (const n of counts.values()) if (n >= 2) pairs++;
-  return 6 - pairs + Math.max(0, 7 - counts.size);
+  return sevenPairsFromCounts(flatCounts(groupCounts(tiles)));
 }
 
-const ORPHAN_KEYS: string[] = [
-  `${TileType.WAN}-1`, `${TileType.WAN}-9`,
-  `${TileType.TIAO}-1`, `${TileType.TIAO}-9`,
-  `${TileType.TONG}-1`, `${TileType.TONG}-9`,
-  `${TileType.FENG}-1`, `${TileType.FENG}-2`, `${TileType.FENG}-3`, `${TileType.FENG}-4`,
-  `${TileType.JIAN}-1`, `${TileType.JIAN}-2`, `${TileType.JIAN}-3`,
-];
+const ORPHAN_INDEXES = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
+
+function thirteenOrphansFromCounts(counts: number[]): number {
+  let kinds = 0;
+  let hasPair = false;
+  for (const i of ORPHAN_INDEXES) {
+    if (counts[i] >= 1) kinds++;
+    if (counts[i] >= 2) hasPair = true;
+  }
+  return 13 - kinds - (hasPair ? 1 : 0);
+}
 
 /** 十三幺（仅门清）：13 - 幺九种数 - (有幺九对子 ? 1 : 0) */
 export function thirteenOrphansShanten(tiles: Tile[]): number {
-  const counts = kindCounts(tiles);
-  const kinds = ORPHAN_KEYS.filter((k) => (counts.get(k) ?? 0) >= 1).length;
-  const hasPair = ORPHAN_KEYS.some((k) => (counts.get(k) ?? 0) >= 2);
-  return 13 - kinds - (hasPair ? 1 : 0);
+  return thirteenOrphansFromCounts(flatCounts(groupCounts(tiles)));
 }
 
 /** 向听数：0 = 听牌，-1 = 已和；传入 ghost 时鬼当万能牌 */
@@ -147,9 +158,11 @@ export function calculateShanten(
   ghost: GhostIdentity | null = null
 ): number {
   const real = ghost ? handTiles.filter((t) => !isGhostTile(t, ghost)) : handTiles;
-  let s = regularShanten(real, meldCount);
+  const groups = groupCounts(real);
+  let s = regularFromGroups(groups, meldCount);
   if (meldCount === 0) {
-    s = Math.min(s, sevenPairsShanten(real), thirteenOrphansShanten(real));
+    const counts = flatCounts(groups);
+    s = Math.min(s, sevenPairsFromCounts(counts), thirteenOrphansFromCounts(counts));
   }
   const ghosts = handTiles.length - real.length;
   if (ghosts === 0) return s;
