@@ -18,6 +18,8 @@ export interface GameOutcome {
   winners: number[];
   /** 对局抛错（不计入胜负统计） */
   softFail: boolean;
+  /** softFail 时的错误信息 */
+  error?: string;
 }
 
 /** 发牌固定从座位 0 开始；庄家固定 0，挑战者轮换座位即可让 4 手起手牌各拿一次、当庄一次 */
@@ -75,15 +77,19 @@ export function createHarness() {
         ais.forEach((ai, seat) => applySpec(ai, seat === challengerSeat ? challenger : opponent));
         const winBefore = ais.map((a) => a.winCount);
         let softFail = false;
+        let error: string | undefined;
         try {
           await playUntilEnd.call(handler);
-        } catch {
+        } catch (e) {
           softFail = true;
+          error = e instanceof Error ? e.message : String(e);
         }
         const winners = softFail
           ? []
           : ais.flatMap((a, seat) => (a.winCount > winBefore[seat] ? [seat] : []));
-        out.push({ seed, challengerSeat, bankerSeat: BANKER_SEAT, winners, softFail });
+        const outcome: GameOutcome = { seed, challengerSeat, bankerSeat: BANKER_SEAT, winners, softFail };
+        if (softFail) outcome.error = error;
+        out.push(outcome);
         if (game.state !== GameState.ENDED) game.setState(GameState.ENDED);
       }
     } finally {
@@ -95,7 +101,7 @@ export function createHarness() {
   return { playSeed };
 }
 
-/** 批量跑局时静音、去掉思考停顿与界面等待、拦截 process.exit（对局代码里有 exit 调用）；只给命令行与子进程用 */
+/** 批量跑局时静音、去掉思考停顿与界面等待、拦截 process.exit（对局代码里有 exit 调用）；只给命令行与子进程用；不可撤销且会把所有定时器压成 0，禁止在 mocha 里调用 */
 export function silenceForBatch(): void {
   const noop = () => undefined;
   for (const key of Object.getOwnPropertyNames(Object.getPrototypeOf(displayManager))) {
