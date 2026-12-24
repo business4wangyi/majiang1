@@ -2,6 +2,10 @@ import { expect } from 'chai';
 import { createFullTileSet, shuffleTiles } from '../../src/majiang/core/tile';
 import { TileManager } from '../../src/majiang/core/tile-manager';
 import { mulberry32 } from '../../scripts/training/majiang/selfplay/rng';
+import type { GameOutcome } from '../../scripts/training/majiang/selfplay/harness';
+import { challengerWinRate, judge, passesGate, WinRate } from '../../scripts/training/majiang/selfplay/stats';
+import { mutate, paramsKey } from '../../scripts/training/majiang/selfplay/mutate';
+import { DEFAULT_P1_PARAMS, P1_PARAM_SPACE, P1Params } from '../../src/majiang/strategy/heuristics/p1-params';
 
 describe('selfplay · 可复现洗牌', () => {
   const order = (seed: number) =>
@@ -29,5 +33,66 @@ describe('selfplay · 可复现洗牌', () => {
       tm.setRandomSource();
       tm.reset();
     }
+  });
+});
+
+const g = (seed: number, challengerSeat: number, winners: number[], softFail = false): GameOutcome =>
+  ({ seed, challengerSeat, bankerSeat: 0, winners, softFail });
+
+describe('selfplay · 统计口径', () => {
+  it('以种子为簇算置信区间；流局与出错局不计入有胜负局', () => {
+    const outcomes = [
+      // 种子 1：4 局有胜负，挑战者赢 2
+      g(1, 0, [0]), g(1, 1, [1]), g(1, 2, [0]), g(1, 3, [0]),
+      // 种子 2：4 局有胜负，挑战者赢 0；另有 1 流局 1 出错
+      g(2, 0, [1]), g(2, 1, [2]), g(2, 2, [3]), g(2, 3, [0]), g(2, 0, []), g(2, 1, [], true),
+    ];
+    const wr = challengerWinRate(outcomes);
+    expect(wr.decided).to.equal(8);
+    expect(wr.seeds).to.equal(2);
+    expect(wr.softFails).to.equal(1);
+    expect(wr.games).to.equal(10);
+    expect(wr.rate).to.equal(0.25);
+    // 簇残差 (2-1)^2 + (0-1)^2 = 2；se = sqrt(2/1 * 2) / 8 = 0.25
+    expect(wr.lower).to.be.closeTo(0.25 - 1.96 * 0.25, 1e-9);
+    expect(wr.upper).to.be.closeTo(0.25 + 1.96 * 0.25, 1e-9);
+  });
+
+  it('两段式判定与回归闸门', () => {
+    const wr = (lower: number, upper: number, rate = (lower + upper) / 2): WinRate =>
+      ({ rate, lower, upper, games: 0, decided: 0, seeds: 0, softFails: 0 });
+    expect(judge(wr(0.26, 0.3), false)).to.equal('promote-candidate');
+    expect(judge(wr(0.2, 0.24), false)).to.equal('reject');
+    expect(judge(wr(0.23, 0.27), false)).to.equal('need-more');
+    expect(judge(wr(0.23, 0.27), true)).to.equal('reject');
+    expect(judge(wr(0.251, 0.27), true)).to.equal('promote-candidate');
+    expect(passesGate(wr(0, 0, 0.42), wr(0, 0, 0.44))).to.equal(true);
+    expect(passesGate(wr(0, 0, 0.419), wr(0, 0, 0.44))).to.equal(false);
+  });
+});
+
+describe('selfplay · 挑战者生成', () => {
+  const keys = Object.keys(P1_PARAM_SPACE) as Array<keyof P1Params>;
+
+  it('只动 1~2 个参数，每个恰好一步，且不出范围', () => {
+    const rng = mulberry32(42);
+    const edge: P1Params = { ...DEFAULT_P1_PARAMS, ukeireTolerance: 4, dangerSuit: 1, defenseTilesLeftMax: 40 };
+    for (const champion of [DEFAULT_P1_PARAMS, edge]) {
+      for (let i = 0; i < 500; i++) {
+        const c = mutate(champion, rng);
+        const changed = keys.filter((k) => c[k] !== champion[k]);
+        expect(changed.length).to.be.within(1, 2);
+        for (const k of keys) {
+          const { min, max, step } = P1_PARAM_SPACE[k];
+          expect(c[k]).to.be.within(min, max);
+          if (changed.includes(k)) expect(Math.abs(c[k] - champion[k])).to.equal(step);
+        }
+      }
+    }
+  });
+
+  it('paramsKey 对相同参数相同、不同参数不同', () => {
+    expect(paramsKey({ ...DEFAULT_P1_PARAMS })).to.equal(paramsKey(DEFAULT_P1_PARAMS));
+    expect(paramsKey({ ...DEFAULT_P1_PARAMS, dangerHonor: 2 })).to.not.equal(paramsKey(DEFAULT_P1_PARAMS));
   });
 });
