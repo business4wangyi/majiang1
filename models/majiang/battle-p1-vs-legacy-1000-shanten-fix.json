@@ -1,0 +1,55 @@
+{
+  "ok": true,
+  "algorithm": "1xP1-vs-3xlegacy",
+  "note": "每局轮换 P1 座位；胜率按策略累计（非座位）",
+  "roundsRequested": 1000,
+  "roundsCompleted": 1000,
+  "failed": 0,
+  "softFailRatePct": 0,
+  "fails": [],
+  "matchup": {
+    "p1Wins": 383,
+    "legacyWins": 613,
+    "draws": 4,
+    "decided": 996,
+    "p1WinRateAmongDecidedPct": 38.45,
+    "expectedP1WinRatePct": 25
+  },
+  "players": [
+    {
+      "name": "东家(AI)",
+      "totalGames": 1000,
+      "winCount": 260,
+      "drawCount": 4,
+      "score": 630,
+      "winRatePct": 26
+    },
+    {
+      "name": "南家(AI)",
+      "totalGames": 1000,
+      "winCount": 253,
+      "drawCount": 4,
+      "score": 22,
+      "winRatePct": 25.3
+    },
+    {
+      "name": "西家(AI)",
+      "totalGames": 1000,
+      "winCount": 248,
+      "drawCount": 4,
+      "score": -310,
+      "winRatePct": 24.8
+    },
+    {
+      "name": "北家(AI)",
+      "totalGames": 1000,
+      "winCount": 235,
+      "drawCount": 4,
+      "score": -342,
+      "winRatePct": 23.5
+    }
+  ],
+  "ms": 1105468,
+  "finishedAt": "2026-12-24T06:37:52.887Z",
+  "outPath": "models/majiang/battle-p1-vs-legacy-1000.json"
+}

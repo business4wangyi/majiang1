@@ -1,6 +1,6 @@
 # 设计：修正向听数根因，提升麻将 AI 胜率（路线 A）
 
-> **状态**：用户已批设计（2026-12-24「A · 目标 40%」），待审阅本文件  
+> **状态**：已实施（2026-12-24）；1000 局 P1 胜局占比 = 38.45%（闸门：25~40，待用户决定是否做路线 B）  
 > **日期**：2026-12-24  
 > **前序**：`docs/superpowers/specs/2026-11-20-majiang-ai-algorithms-survey-design.md`（P1 14.55%、P2 5.81%，均未达 25% 均势）  
 > **相关代码**：`src/majiang/core/rule-engine.ts`、`src/majiang/strategy/heuristics/discard-ranker.ts`  
@@ -80,3 +80,13 @@ graph LR
 
 - 不引入新依赖；不做模拟对局 / 强化学习（路线 C）；不做吃碰杠决策（路线 B）。
 - 不为达标调 legacy 或改评测脚本计数口径。
+
+## 6. 结果
+
+| 指标 | 改前 | 改后 |
+|------|------|------|
+| P1 胜局占比（1000 局） | 14.55% | 38.45% |
+| 决出胜负局数 | — | 996（P1 383 / legacy 613 / 流局 4） |
+| 失败局数 | — | 0 |
+
+产物：`models/majiang/battle-p1-vs-legacy-1000-shanten-fix.json`
