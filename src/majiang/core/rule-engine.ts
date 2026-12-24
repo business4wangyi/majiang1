@@ -435,15 +435,15 @@ export class RuleEngine {
   
   /**
    * 计算手牌的向听数 (最优状态下，还需要多少步才能听牌)
-   * 0表示听牌，-1表示已经和牌
+   * 0表示听牌，-1表示已经和牌；传入 ghost 时鬼当万能牌（近似）
    */
-  static calculateShanten(player: Player): number {
-    return calculateShantenImpl(player.handTiles, player.revealedSets?.length ?? 0);
+  static calculateShanten(player: Player, ghost: GhostIdentity | null = null): number {
+    return calculateShantenImpl(player.handTiles, player.revealedSets?.length ?? 0, ghost);
   }
   
   /**
    * 听口：13 张暗牌再摸（或打入）哪些牌即可和，经 canHu 判定，故鬼可代用。
-   * 向听数不认鬼，所以托管/听牌提示不能只看 calculateShanten。
+   * 向听数认鬼只是近似，所以托管/听牌提示不能只看 calculateShanten。
    * ponytail: 每次调用枚举 34 种牌各跑一次 canHu；Session 按局面指纹缓存。
    */
   static getWaitingTiles(player: Player, ghost: GhostIdentity | null = null): Tile[] {

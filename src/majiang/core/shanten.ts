@@ -1,4 +1,5 @@
 import { Tile, TileType } from './tile';
+import { GhostIdentity, isGhostTile } from './ghost';
 
 /** [有将 0/1][面子数 0..4] → 最多搭子数；-1 表示该组合不可达 */
 type BlockTable = number[][];
@@ -139,11 +140,20 @@ export function thirteenOrphansShanten(tiles: Tile[]): number {
   return 13 - kinds - (hasPair ? 1 : 0);
 }
 
-/** 向听数：0 = 听牌，-1 = 已和 */
-export function calculateShanten(handTiles: Tile[], meldCount: number): number {
-  let s = regularShanten(handTiles, meldCount);
+/** 向听数：0 = 听牌，-1 = 已和；传入 ghost 时鬼当万能牌 */
+export function calculateShanten(
+  handTiles: Tile[],
+  meldCount: number,
+  ghost: GhostIdentity | null = null
+): number {
+  const real = ghost ? handTiles.filter((t) => !isGhostTile(t, ghost)) : handTiles;
+  let s = regularShanten(real, meldCount);
   if (meldCount === 0) {
-    s = Math.min(s, sevenPairsShanten(handTiles), thirteenOrphansShanten(handTiles));
+    s = Math.min(s, sevenPairsShanten(real), thirteenOrphansShanten(real));
   }
-  return s;
+  const ghosts = handTiles.length - real.length;
+  if (ghosts === 0) return s;
+  // ponytail: 鬼按「每张减一向听」近似，鬼数多时略乐观；升级路径为把鬼作为拆解中的通配槽。
+  const floor = handTiles.length % 3 === 2 ? -1 : 0;
+  return Math.max(floor, s - ghosts);
 }

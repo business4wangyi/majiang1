@@ -95,3 +95,32 @@ describe('shanten · 精确向听', () => {
     expect(RuleEngine.calculateShanten(p)).to.equal(1);
   });
 });
+
+describe('shanten · 鬼牌代用', () => {
+  const GHOST_EAST = { type: TileType.FENG, value: 1 };
+
+  it('鬼代用：123456789万 12筒 东(鬼) 南，不传鬼 = 1，传鬼 = 0', () => {
+    const p = player([
+      [W, 1], [W, 2], [W, 3], [W, 4], [W, 5], [W, 6], [W, 7], [W, 8], [W, 9],
+      [P, 1], [P, 2], [F, 1], [F, 2],
+    ]);
+    expect(RuleEngine.calculateShanten(p)).to.equal(1);
+    expect(RuleEngine.calculateShanten(p, GHOST_EAST)).to.equal(0);
+  });
+
+  it('13 张手牌认鬼后不低于 0（防止调用方除零）', () => {
+    const p = player([
+      [W, 1], [W, 2], [W, 3], [W, 4], [W, 5], [W, 6], [W, 7], [W, 8], [W, 9],
+      [P, 1], [P, 2], [F, 1], [F, 1],
+    ]);
+    expect(RuleEngine.calculateShanten(p, GHOST_EAST)).to.equal(0);
+  });
+
+  it('14 张手牌靠鬼凑成和牌 = -1', () => {
+    const p = player([
+      [W, 1], [W, 2], [W, 3], [W, 4], [W, 5], [W, 6], [W, 7], [W, 8], [W, 9],
+      [P, 1], [P, 2], [S, 5], [S, 5], [F, 1],
+    ]);
+    expect(RuleEngine.calculateShanten(p, GHOST_EAST)).to.equal(-1);
+  });
+});
