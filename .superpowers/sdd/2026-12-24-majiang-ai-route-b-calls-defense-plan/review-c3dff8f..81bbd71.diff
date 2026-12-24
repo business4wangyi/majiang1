@@ -1,0 +1,68 @@
+# Review package: c3dff8f..HEAD
+
+## Commits
+81bbd71 refactor(majiang): 补充 shouldGang 兜底分支说明并加测例
+
+## Files changed
+ src/majiang/strategy/heuristics/call-evaluator.ts | 3 +++
+ tests/majiang/call-evaluator.test.ts              | 9 +++++++++
+ 2 files changed, 12 insertions(+)
+
+## Diff
+diff --git a/src/majiang/strategy/heuristics/call-evaluator.ts b/src/majiang/strategy/heuristics/call-evaluator.ts
+index 878251d..e463b9b 100644
+--- a/src/majiang/strategy/heuristics/call-evaluator.ts
++++ b/src/majiang/strategy/heuristics/call-evaluator.ts
+@@ -38,15 +38,18 @@ export function bestChiIndex(hand: Tile[], sets: TileSet[], tile: Tile, ghost: G
+   });
+   return bestIndex;
+ }
+ 
+ /** 杠（明 / 暗 / 补）：杠后（不含补摸）向听不升才杠 */
+ export function shouldGang(hand: Tile[], sets: TileSet[], tile: Tile, ghost: Ghost): boolean {
+   const cur = calculateShanten(hand, sets.length, ghost);
+   const inHand = hand.filter((t) => sameKind(t, tile));
+   const isBu = sets.some((s) => s.type === 'PENG' && sameKind(s.tiles[0], tile));
+   if (isBu) {
++    // 手中无第四张不成补杠形（防御分支，core 不会产出），保持原「AI 一律杠」
++    if (!inHand[0]) return true;
+     return calculateShanten(hand.filter((t) => t !== inHand[0]), sets.length, ghost) <= cur;
+   }
++  // 非明/暗/补杠形（如 core 返回的抢杠 QIANG：抢家手中不足三张）保持原「AI 一律杠」，勿改 false
+   if (inHand.length < 3) return true;
+   return calculateShanten(hand.filter((t) => !inHand.includes(t)), sets.length + 1, ghost) <= cur;
+ }
+diff --git a/tests/majiang/call-evaluator.test.ts b/tests/majiang/call-evaluator.test.ts
+index b41b1f6..bd2dee9 100644
+--- a/tests/majiang/call-evaluator.test.ts
++++ b/tests/majiang/call-evaluator.test.ts
+@@ -90,20 +90,29 @@ describe('call-evaluator · 杠', () => {
+ 
+   it('补杠：碰过的东摸到第 4 张，杠后向听不变 → 杠', () => {
+     // 副露 东东东；手牌 123万 456条 789筒 南 东（11 张）：cur = 0；补杠后 10 张 + 1 副露仍 0
+     const h = hand([
+       [W, 1], [W, 2], [W, 3], [S, 4], [S, 5], [S, 6],
+       [P, 7], [P, 8], [P, 9], [F, 2], [F, 1],
+     ]);
+     const sets: TileSet[] = [{ type: 'PENG', tiles: hand([[F, 1], [F, 1], [F, 1]]) }];
+     expect(shouldGang(h, sets, h[10], null)).to.equal(true);
+   });
++
++  it('非明/暗/补杠形（如抢杠：手中不足三张）保持一律杠', () => {
++    // 123万 456条 789筒 东 南南南：手中 1万 仅 1 张且无碰 → 兜底 true
++    const h = hand([
++      [W, 1], [W, 2], [W, 3], [S, 4], [S, 5], [S, 6],
++      [P, 7], [P, 8], [P, 9], [F, 1], [F, 2], [F, 2], [F, 2],
++    ]);
++    expect(shouldGang(h, [], tile(W, 1), null)).to.equal(true);
++  });
+ });
+ 
+ describe('AIPlayer.decideCall', () => {
+   const tenpaiShanpon = (): Tile[] => hand([
+     [W, 1], [W, 2], [W, 3], [S, 4], [S, 5], [S, 6],
+     [P, 7], [P, 8], [P, 9], [F, 1], [F, 1], [F, 2], [F, 2],
+   ]);
+ 
+   it('P1：已听牌不碰', () => {
+     const ai = new AIPlayer('P1', 'p1');

@@ -1,0 +1,219 @@
+# Review package: 12e4ede..HEAD
+
+## Commits
+9506297 feat(majiang): P1 出牌时按牌墙与对手副露判定后期防守
+
+## Files changed
+ src/majiang/strategy/agents/ai-player.ts | 14 +++++++++++++-
+ src/majiang/ui/game-event-handler.ts     | 11 +++++++++++
+ tests/majiang/defense-mode.test.ts       | 32 ++++++++++++++++++++++++++++++++
+ 3 files changed, 56 insertions(+), 1 deletion(-)
+
+## Diff
+diff --git a/src/majiang/strategy/agents/ai-player.ts b/src/majiang/strategy/agents/ai-player.ts
+index b1d3d61..26b8150 100644
+--- a/src/majiang/strategy/agents/ai-player.ts
++++ b/src/majiang/strategy/agents/ai-player.ts
+@@ -1,47 +1,54 @@
+ import { debugLog, errorLog } from '../../tools/logger';
+ import { Player, PlayerType } from '../../core/player';
+ import { Tile, TileType } from '../../core/tile';
+ import { GameEventHandler } from '../../ui/game-event-handler';
+ import { AUTO_PLAY_MODE } from '../../config/runtime-state';
+ import { WinConditions } from '../../core/win-conditions/win-conditions-main';
+ import { chooseDiscardIndexRespectingGhost, pickDiscardIndex } from '../heuristics/discard-ranker';
+ import { pickDiscardIndexByEv } from '../heuristics/ev-discard-evaluator';
+ import { GhostIdentity } from '../../core/ghost';
+ import { bestChiIndex, shouldGang, shouldPeng } from '../heuristics/call-evaluator';
++import { RuleEngine } from '../../core/rule-engine';
++import { isDefenseMode } from '../heuristics/defense-mode';
+ 
+ /** 弃牌策略：legacy=旧权重（默认）；p1=向听排序；p2=期望值（试用，需显式打开） */
+ export type DiscardStrategy = 'p1' | 'p2' | 'legacy';
+ 
+ function resolveDiscardStrategy(explicit?: DiscardStrategy): DiscardStrategy {
+   if (explicit === 'p1' || explicit === 'p2' || explicit === 'legacy') return explicit;
+   // 试用开关：MAJIANG_DISCARD_STRATEGY=p1|p2
+   const env = process.env.MAJIANG_DISCARD_STRATEGY;
+   if (env === 'p1' || env === 'p2') return env;
+   return 'legacy';
+ }
+ 
+ export class AIPlayer extends Player {
+   private static idCounter = 1;
+ 
+   private visibleDiscards: Tile[] = [];
+   private discardStrategy: DiscardStrategy = 'legacy';
+   private ghostTile: GhostIdentity | null = null;
++  private tableInfo: { tilesLeft: number; opponentMeldCounts: number[] } | null = null;
+ 
+   public setVisibleDiscards(tiles: Tile[]): void {
+     this.visibleDiscards = tiles.map(t => t.clone());
+   }
+ 
+   public setGhostTile(ghost: GhostIdentity | null): void {
+     this.ghostTile = ghost;
+   }
+ 
++  public setTableInfo(info: { tilesLeft: number; opponentMeldCounts: number[] }): void {
++    this.tableInfo = { tilesLeft: info.tilesLeft, opponentMeldCounts: [...info.opponentMeldCounts] };
++  }
++
+   public setDiscardStrategy(strategy: DiscardStrategy): void {
+     this.discardStrategy = strategy;
+   }
+ 
+   public getDiscardStrategy(): DiscardStrategy {
+     return this.discardStrategy;
+   }
+ 
+   /** 鸣牌意愿：P1 按向听评估；其他策略一律做（吃返回 undefined 即沿用原选组） */
+   public decideCall(action: 'peng' | 'gang', tile: Tile): boolean;
+@@ -172,20 +179,21 @@ export class AIPlayer extends Player {
+       errorLog('游戏错误检查原因')
+       throw new Error(`AI玩家 ${this.name} 手牌为空，已中止本次出牌，不退出进程`);
+     }
+     // 新增日志：出牌前输出手牌、明牌、总数、canHu判定
+     debugLog(`[AI日志] 玩家: ${this.name}，操作: 出牌前，手牌: ${this.handTiles.map(t=>t.toString()).join(' ')}，明牌: ${(this.revealedSets||[]).map(set=>set.tiles.map(t=>t.toString()).join(',')).join('|')}，总数: ${this.handTiles.length + (this.revealedSets||[]).reduce((sum,set)=>sum+set.tiles.length,0)}`);
+     const canHuResult = WinConditions.canHu(this);
+     debugLog(`[AI日志] canHu判定: ${canHuResult.canHu}, 描述: ${canHuResult.description}`);
+     await AIPlayer.pauseForThinking();
+     this.setGhostTile(gameEventHandler.getGhostTile());
+     this.setVisibleDiscards(gameEventHandler.collectVisibleDiscards());
++    this.setTableInfo(gameEventHandler.collectTableInfo(this));
+     try {
+       // 埋点：AI出牌决策
+       const discardIndex = this.getAIMove();
+ 
+       // 验证索引是否有效
+       if (discardIndex < 0 || discardIndex >= this.handTiles.length) {
+         debugLog(`AI玩家 ${this.name} 返回的索引 ${discardIndex} 无效`);
+         debugLog(`AI玩家 ${this.name} 无法决定要打出哪张牌，随机选择`);
+ 
+         const randomIndex = this.pickFallbackDiscardIndex();
+@@ -310,22 +318,26 @@ export class AIPlayer extends Player {
+           ctx,
+           (i, tile) => this.evaluateTileValue(tile, i)
+         );
+         if (index >= 0 && index < this.handTiles.length) {
+           debugLog(`AI P2期望值选择索引 ${index}: ${this.handTiles[index].toString()}`);
+           return index;
+         }
+         return this.pickFallbackDiscardIndex();
+       }
+ 
++      const defense = this.tableInfo !== null && isDefenseMode({
++        ...this.tableInfo,
++        ownShanten: RuleEngine.calculateShanten(this, this.ghostTile),
++      });
+       const index = pickDiscardIndex(
+-        ctx,
++        { ...ctx, defense },
+         (i, tile) => this.evaluateTileValue(tile, i)
+       );
+       if (index >= 0 && index < this.handTiles.length) {
+         debugLog(`AI P1排序选择索引 ${index}: ${this.handTiles[index].toString()}`);
+         return index;
+       }
+       return this.pickFallbackDiscardIndex();
+     } catch (error) {
+       errorLog(`AI出牌决策发生错误: ${error instanceof Error ? error.message : error}`);
+       errorLog(`错误堆栈: ${error instanceof Error ? error.stack : '无堆栈信息'}`);
+diff --git a/src/majiang/ui/game-event-handler.ts b/src/majiang/ui/game-event-handler.ts
+index d644210..39d4de6 100644
+--- a/src/majiang/ui/game-event-handler.ts
++++ b/src/majiang/ui/game-event-handler.ts
+@@ -63,20 +63,31 @@ export class GameEventHandler {
+       }
+     }
+     return out;
+   }
+ 
+   /** 本局鬼身份；无鬼局为 null。窄 API，不暴露整局 Game */
+   public getGhostTile(): GhostIdentity | null {
+     return this.game.ghostTile;
+   }
+ 
++  /** 牌墙剩余张数与各对手副露组数，供 AI 判定后期防守；窄 API，不暴露整局 Game */
++  public collectTableInfo(self: Player): { tilesLeft: number; opponentMeldCounts: number[] } {
++    return {
++      tilesLeft: this.game.getRemainingTiles(),
++      opponentMeldCounts: this.game
++        .getAllPlayers()
++        .filter((p) => p.id !== self.id)
++        .map((p) => p.revealedSets?.length ?? 0),
++    };
++  }
++
+   /** P1 评估后不碰 / 不杠时返回 true；人类与其他策略一律 false（照旧执行） */
+   private aiDeclinesCall(player: Player, action: 'peng' | 'gang', tile: Tile): boolean {
+     if (!(player instanceof AIPlayer)) return false;
+     player.setGhostTile(this.game.ghostTile);
+     return !player.decideCall(action, tile);
+   }
+ 
+   /**
+    * 启动游戏
+    */
+diff --git a/tests/majiang/defense-mode.test.ts b/tests/majiang/defense-mode.test.ts
+index d669cff..b40bda3 100644
+--- a/tests/majiang/defense-mode.test.ts
++++ b/tests/majiang/defense-mode.test.ts
+@@ -1,14 +1,15 @@
+ import { expect } from 'chai';
+ import { Tile, TileType } from '../../src/majiang/core/tile';
+ import { isDefenseMode } from '../../src/majiang/strategy/heuristics/defense-mode';
+ import { pickDiscardIndex } from '../../src/majiang/strategy/heuristics/discard-ranker';
++import { AIPlayer } from '../../src/majiang/strategy/agents/ai-player';
+ 
+ const W = TileType.WAN;
+ const S = TileType.TIAO;
+ const P = TileType.TONG;
+ const F = TileType.FENG;
+ const J = TileType.JIAN;
+ 
+ let nextId = 1;
+ function hand(spec: Array<[TileType, number]>): Tile[] {
+   return spec.map(([type, value]) => new Tile(type, value, nextId++));
+@@ -53,10 +54,41 @@ describe('discard-ranker · 危险模式排序', () => {
+ 
+   it('defense 未开 / 为 false 时排序不变：不打会拆十三幺的东', () => {
+     const handTiles = scatteredHand();
+     const visibleDiscards = [new Tile(F, 1, nextId++)];
+     const base = pickDiscardIndex({ handTiles, revealedSets: [], visibleDiscards });
+     const off = pickDiscardIndex({ handTiles, revealedSets: [], visibleDiscards, defense: false });
+     expect(off).to.equal(base);
+     expect(handTiles[base].type === F && handTiles[base].value === 1).to.equal(false);
+   });
+ });
++
++describe('AIPlayer · 后期防守接入', () => {
++  const late = { tilesLeft: 20, opponentMeldCounts: [2, 0, 0] };
++
++  it('P1 危险模式下打现物东', () => {
++    const ai = new AIPlayer('P1', 'p1');
++    ai.handTiles = scatteredHand();
++    ai.setVisibleDiscards([new Tile(F, 1, nextId++)]);
++    ai.setTableInfo(late);
++    const idx = ai.getAIMove();
++    expect(ai.handTiles[idx].type).to.equal(F);
++    expect(ai.handTiles[idx].value).to.equal(1);
++  });
++
++  it('P1 未设置桌面信息时退化为原排序（不打东）', () => {
++    const ai = new AIPlayer('P1', 'p1');
++    ai.handTiles = scatteredHand();
++    ai.setVisibleDiscards([new Tile(F, 1, nextId++)]);
++    const idx = ai.getAIMove();
++    expect(ai.handTiles[idx].type === F && ai.handTiles[idx].value === 1).to.equal(false);
++  });
++
++  it('P1 牌墙还多时不进危险模式（不打东）', () => {
++    const ai = new AIPlayer('P1', 'p1');
++    ai.handTiles = scatteredHand();
++    ai.setVisibleDiscards([new Tile(F, 1, nextId++)]);
++    ai.setTableInfo({ ...late, tilesLeft: 60 });
++    const idx = ai.getAIMove();
++    expect(ai.handTiles[idx].type === F && ai.handTiles[idx].value === 1).to.equal(false);
++  });
++});

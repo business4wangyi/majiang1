@@ -1,0 +1,95 @@
+# Review package: f473f9c..HEAD
+
+## Commits
+15a15d4 docs(majiang): 记录路线 B 第一步（吃碰杠决策）1000 局胜率
+
+## Files changed
+ ...2-24-majiang-ai-route-b-calls-defense-design.md |  7 +++
+ .../battle-p1-vs-legacy-1000-route-b-calls.json    | 55 ++++++++++++++++++++++
+ 2 files changed, 62 insertions(+)
+
+## Diff
+diff --git a/docs/superpowers/specs/2026-12-24-majiang-ai-route-b-calls-defense-design.md b/docs/superpowers/specs/2026-12-24-majiang-ai-route-b-calls-defense-design.md
+index 3016329..cef14f8 100644
+--- a/docs/superpowers/specs/2026-12-24-majiang-ai-route-b-calls-defense-design.md
++++ b/docs/superpowers/specs/2026-12-24-majiang-ai-route-b-calls-defense-design.md
+@@ -96,10 +96,17 @@ graph TB
+ |------|------|
+ | 拒鸣后流程走向变化（如碰被拒后下家吃） | 单测覆盖 P1 拒碰后下家仍可吃；流程顺序不改 |
+ | `handleDiscard` 之外的出牌路径（`getAIMove` 直调）拿不到桌面信息 | 未设置时 `defense` 视为 false，退化为现有行为 |
+ | 鸣牌评估性能：每次约 11×1 + 组合数 次向听 | 向听已按花色缓存；冒烟 20 局观察耗时 |
+ 
+ ## 5. 硬不做
+ 
+ - 不引入新依赖；不做模拟对局 / 强化学习（路线 C）；不改 legacy / P2 行为。
+ - 不为达标调阈值或改评测脚本计数口径。
+ - 不做对手听牌概率推断、不细化危险度分级（留作 `ponytail:` 升级路径）。
++
++## 6. 结果
++
++| 步骤 | P1 胜局占比（1000 局） | 决出胜负局数 | 失败局数 | 闸门 | 产物 |
++|------|----------------------|-------------|---------|------|------|
++| 路线 A 基线 | 38.45% | — | — | — | `models/majiang/battle-p1-vs-legacy-1000-shanten-fix.json` |
++| 第一步 吃碰杠决策 | 44.43% | 997 | 0 | ≥ 36.95 通过 | `models/majiang/battle-p1-vs-legacy-1000-route-b-calls.json` |
+diff --git a/models/majiang/battle-p1-vs-legacy-1000-route-b-calls.json b/models/majiang/battle-p1-vs-legacy-1000-route-b-calls.json
+new file mode 100644
+index 0000000..67093a1
+--- /dev/null
++++ b/models/majiang/battle-p1-vs-legacy-1000-route-b-calls.json
+@@ -0,0 +1,55 @@
++{
++  "ok": true,
++  "algorithm": "1xP1-vs-3xlegacy",
++  "note": "每局轮换 P1 座位；胜率按策略累计（非座位）",
++  "roundsRequested": 1000,
++  "roundsCompleted": 1000,
++  "failed": 0,
++  "softFailRatePct": 0,
++  "fails": [],
++  "matchup": {
++    "p1Wins": 443,
++    "legacyWins": 554,
++    "draws": 3,
++    "decided": 997,
++    "p1WinRateAmongDecidedPct": 44.43,
++    "expectedP1WinRatePct": 25
++  },
++  "players": [
++    {
++      "name": "东家(AI)",
++      "totalGames": 1000,
++      "winCount": 244,
++      "drawCount": 3,
++      "score": -24,
++      "winRatePct": 24.4
++    },
++    {
++      "name": "南家(AI)",
++      "totalGames": 1000,
++      "winCount": 264,
++      "drawCount": 3,
++      "score": 236,
++      "winRatePct": 26.4
++    },
++    {
++      "name": "西家(AI)",
++      "totalGames": 1000,
++      "winCount": 227,
++      "drawCount": 3,
++      "score": -328,
++      "winRatePct": 22.7
++    },
++    {
++      "name": "北家(AI)",
++      "totalGames": 1000,
++      "winCount": 262,
++      "drawCount": 3,
++      "score": 116,
++      "winRatePct": 26.2
++    }
++  ],
++  "ms": 1005224,
++  "finishedAt": "2026-12-24T09:02:07.949Z",
++  "outPath": "models/majiang/battle-p1-vs-legacy-1000.json"
++}
+\ No newline at end of file
