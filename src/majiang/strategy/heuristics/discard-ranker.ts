@@ -27,7 +27,7 @@ export interface DiscardCandidateScore {
   ukeire: number;
   danger: number;
   legacyValue: number;
-  /** 仅 shapeLookahead=1 且打出后 1 向听时有值：Σ 有效牌剩余张数 × 摸进后最佳听牌的可胡张数 */
+  /** 仅好形权重大于 0 且打出后 1 向听时有值：Σ 有效牌剩余张数 × 摸进后最佳听牌的可胡张数 */
   shapeScore?: number;
 }
 
@@ -125,9 +125,15 @@ function scoreDanger(tile: Tile, visibleDiscards: Tile[] | undefined, params: P1
   return params.dangerMiddle;
 }
 
+/** 非防守时的排序用有效牌：有好形分则为 有效牌 + 权重 × 平均听牌张数，否则就是有效牌 */
+function attackUkeire(c: DiscardCandidateScore, params: P1Params): number {
+  if (c.shapeScore === undefined || c.ukeire === 0) return c.ukeire;
+  return c.ukeire + params.shapeLookahead * (c.shapeScore / c.ukeire);
+}
+
 /**
  * 候选排序：硬防守（defenseDangerWeight=0）时危险度第一；软防守（>0）时先保向听，同向听按 ukeire - danger*w 折算；
- * 否则向听 → 好形分（双方都有时）→ 有效牌（差距在容差内跳过）→ 危险度 → 有效牌 → 旧权重 → 下标。
+ * 否则向听 → 综合进攻分（有效牌 + 好形权重折算，双方都有好形分时）→ 差距在容差内则危险度 → 综合进攻分 → 旧权重 → 下标。
  * ponytail: 容差比较不满足传递性，排序结果依赖输入顺序但仍确定；需要严格全序时改为按有效牌分桶。
  */
 export function compareDiscardCandidates(
@@ -138,18 +144,17 @@ export function compareDiscardCandidates(
 ): number {
   if (defense && params.defenseDangerWeight === 0 && a.danger !== b.danger) return a.danger - b.danger;
   if (a.shantenAfter !== b.shantenAfter) return a.shantenAfter - b.shantenAfter;
-  if (!defense && a.shapeScore !== undefined && b.shapeScore !== undefined && a.shapeScore !== b.shapeScore) {
-    return b.shapeScore - a.shapeScore;
-  }
+  const ua = defense ? a.ukeire : attackUkeire(a, params);
+  const ub = defense ? b.ukeire : attackUkeire(b, params);
   if (defense && params.defenseDangerWeight > 0) {
     const scoreA = a.ukeire - a.danger * params.defenseDangerWeight;
     const scoreB = b.ukeire - b.danger * params.defenseDangerWeight;
     if (scoreA !== scoreB) return scoreB - scoreA;
-  } else if (Math.abs(a.ukeire - b.ukeire) > params.ukeireTolerance) {
-    return b.ukeire - a.ukeire;
+  } else if (Math.abs(ua - ub) > params.ukeireTolerance) {
+    return ub - ua;
   }
   if (a.danger !== b.danger) return a.danger - b.danger;
-  if (a.ukeire !== b.ukeire) return b.ukeire - a.ukeire;
+  if (ua !== ub) return ub - ua;
   if (a.legacyValue !== b.legacyValue) return a.legacyValue - b.legacyValue;
   return a.index - b.index;
 }
@@ -173,7 +178,7 @@ export function scoreDiscardCandidates(
         shantenAfter,
         ukeire: countUkeireForHand(rest, meldCount, shantenAfter, seen, ghost),
         shapeScore:
-          params.shapeLookahead === 1 && shantenAfter === 1
+          params.shapeLookahead > 0 && shantenAfter === 1
             ? shapeScoreForHand(rest, meldCount, seen, ghost)
             : undefined,
       };

@@ -16,7 +16,7 @@ export interface P1Params {
   ukeireTolerance: number;
   /** 防守模式下每点危险度折算的有效牌惩罚，0 为旧版硬防守 */
   defenseDangerWeight: number;
-  /** 1 向听候选算二步进张好形分：0 关，1 开 */
+  /** 1 向听候选的好形权重：0 关，1~4 为综合进攻分中平均听牌张数的权重 */
   shapeLookahead: number;
 }
 
@@ -35,7 +35,7 @@ export const P1_PARAM_SPACE: Record<keyof P1Params, ParamRange> = {
   dangerMiddle: { min: 1, max: 5, step: 1 },
   ukeireTolerance: { min: 0, max: 4, step: 1 },
   defenseDangerWeight: { min: 0, max: 6, step: 1 },
-  shapeLookahead: { min: 0, max: 1, step: 1 },
+  shapeLookahead: { min: 0, max: 4, step: 1 },
 };
 
 export { DEFAULT_P1_PARAMS } from './p1-default-params';

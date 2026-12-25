@@ -40,7 +40,7 @@ describe('p1-params · 默认值与搜索范围', () => {
       dangerMiddle: { min: 1, max: 5, step: 1 },
       ukeireTolerance: { min: 0, max: 4, step: 1 },
       defenseDangerWeight: { min: 0, max: 6, step: 1 },
-      shapeLookahead: { min: 0, max: 1, step: 1 },
+      shapeLookahead: { min: 0, max: 4, step: 1 },
     });
     for (const k of Object.keys(P1_PARAM_SPACE) as Array<keyof P1Params>) {
       const { min, max, step } = P1_PARAM_SPACE[k];
@@ -200,13 +200,41 @@ describe('p1-shape · 1 向听好形分（二步进张）', () => {
     expect([scores[0].tile.type, scores[0].tile.value]).to.deep.equal([P, 5]);
   });
 
-  it('防守模式忽略好形分；好形分相等时回落到有效牌', () => {
+  it('好形权重为 1~4 时，有效牌相同的 5筒 都优先于 7万', () => {
+    for (const w of [1, 2, 3, 4]) {
+      const scores = scoreDiscardCandidates({ handTiles: tiles(), revealedSets: [], params: { ...on, shapeLookahead: w } });
+      expect([scores[0].tile.type, scores[0].tile.value], `权重 ${w}`).to.deep.equal([P, 5]);
+    }
+  });
+
+  it('好形权重为 0 时好形分不影响排序；权重大于 0 时好形高者胜', () => {
+    const tile = new Tile(W, 5, nextId++);
+    const a: DiscardCandidateScore = { index: 0, tile, shantenAfter: 1, ukeire: 20, danger: 0, legacyValue: 0, shapeScore: 100 };
+    const b: DiscardCandidateScore = { index: 1, tile, shantenAfter: 1, ukeire: 20, danger: 0, legacyValue: 0, shapeScore: 120 };
+    expect(compareDiscardCandidates(a, b, false, { ...on, shapeLookahead: 0 })).to.be.below(0);
+    expect(compareDiscardCandidates(a, b, false, on)).to.be.above(0);
+  });
+
+  it('有效牌差距大时不被好形压过：综合分 44 胜过 34', () => {
+    const tile = new Tile(W, 5, nextId++);
+    const a: DiscardCandidateScore = { index: 0, tile, shantenAfter: 1, ukeire: 40, danger: 0, legacyValue: 0, shapeScore: 160 };
+    const b: DiscardCandidateScore = { index: 1, tile, shantenAfter: 1, ukeire: 26, danger: 0, legacyValue: 0, shapeScore: 208 };
+    expect(compareDiscardCandidates(a, b, false, on)).to.be.below(0);
+  });
+
+  it('综合分差距在容差内时先比危险度', () => {
+    const tile = new Tile(W, 5, nextId++);
+    const a: DiscardCandidateScore = { index: 0, tile, shantenAfter: 1, ukeire: 20, danger: 2, legacyValue: 0, shapeScore: 100 };
+    const b: DiscardCandidateScore = { index: 1, tile, shantenAfter: 1, ukeire: 20, danger: 0, legacyValue: 0, shapeScore: 80 };
+    expect(compareDiscardCandidates(a, b, false, { ...on, ukeireTolerance: 1 })).to.be.above(0);
+  });
+
+  it('防守模式忽略好形分；综合分与有效牌都相等时回落到下标', () => {
     const tile = new Tile(W, 5, nextId++);
     const a: DiscardCandidateScore = { index: 0, tile, shantenAfter: 1, ukeire: 20, danger: 0, legacyValue: 0, shapeScore: 100 };
     const b: DiscardCandidateScore = { index: 1, tile, shantenAfter: 1, ukeire: 18, danger: 0, legacyValue: 0, shapeScore: 120 };
-    expect(compareDiscardCandidates(a, b, false, on)).to.be.above(0);
     expect(compareDiscardCandidates(a, b, true, on)).to.be.below(0);
     expect(compareDiscardCandidates(a, b, true, { ...on, defenseDangerWeight: 2 })).to.be.below(0);
-    expect(compareDiscardCandidates(a, { ...b, shapeScore: 100 }, false, on)).to.be.below(0);
+    expect(compareDiscardCandidates(a, { ...a, index: 1 }, false, on)).to.be.below(0);
   });
 });
