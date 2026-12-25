@@ -27,6 +27,8 @@ export interface DiscardCandidateScore {
   ukeire: number;
   danger: number;
   legacyValue: number;
+  /** 仅 shapeLookahead=1 且打出后 1 向听时有值：Σ 有效牌剩余张数 × 摸进后最佳听牌的可胡张数 */
+  shapeScore?: number;
 }
 
 const SUIT_MAX: Partial<Record<TileType, number>> = {
@@ -82,6 +84,35 @@ export function countUkeireForHand(
   return total;
 }
 
+function shapeScoreForHand(
+  rest: Tile[],
+  meldCount: number,
+  seen: Map<string, number>,
+  ghost: GhostIdentity | null
+): number {
+  let total = 0;
+  const trial = [...rest, ALL_KINDS[0]];
+  for (const drawn of ALL_KINDS) {
+    trial[rest.length] = drawn;
+    const key = tileKey(drawn);
+    const left = Math.max(0, 4 - (seen.get(key) ?? 0));
+    if (left === 0 || calculateShanten(trial, meldCount, ghost) >= 1) continue;
+    const seenAfter = new Map(seen).set(key, (seen.get(key) ?? 0) + 1);
+    let best = 0;
+    const tried = new Set<string>();
+    for (let j = 0; j < trial.length; j++) {
+      const dropKey = tileKey(trial[j]);
+      if (tried.has(dropKey)) continue;
+      tried.add(dropKey);
+      const tenpai = trial.filter((_, i) => i !== j);
+      if (calculateShanten(tenpai, meldCount, ghost) !== 0) continue;
+      best = Math.max(best, countUkeireForHand(tenpai, meldCount, 0, seenAfter, ghost));
+    }
+    total += left * best;
+  }
+  return total;
+}
+
 function tileKey(t: Tile): string {
   return `${t.type}-${t.value}`;
 }
@@ -96,7 +127,7 @@ function scoreDanger(tile: Tile, visibleDiscards: Tile[] | undefined, params: P1
 
 /**
  * 候选排序：硬防守（defenseDangerWeight=0）时危险度第一；软防守（>0）时先保向听，同向听按 ukeire - danger*w 折算；
- * 否则向听 → 有效牌（差距在容差内跳过）→ 危险度 → 有效牌 → 旧权重 → 下标。
+ * 否则向听 → 好形分（双方都有时）→ 有效牌（差距在容差内跳过）→ 危险度 → 有效牌 → 旧权重 → 下标。
  * ponytail: 容差比较不满足传递性，排序结果依赖输入顺序但仍确定；需要严格全序时改为按有效牌分桶。
  */
 export function compareDiscardCandidates(
@@ -107,6 +138,9 @@ export function compareDiscardCandidates(
 ): number {
   if (defense && params.defenseDangerWeight === 0 && a.danger !== b.danger) return a.danger - b.danger;
   if (a.shantenAfter !== b.shantenAfter) return a.shantenAfter - b.shantenAfter;
+  if (!defense && a.shapeScore !== undefined && b.shapeScore !== undefined && a.shapeScore !== b.shapeScore) {
+    return b.shapeScore - a.shapeScore;
+  }
   if (defense && params.defenseDangerWeight > 0) {
     const scoreA = a.ukeire - a.danger * params.defenseDangerWeight;
     const scoreB = b.ukeire - b.danger * params.defenseDangerWeight;
@@ -129,23 +163,31 @@ export function scoreDiscardCandidates(
   const ghost = ctx.ghost ?? null;
   const seen = countSeen(ctx);
   const meldCount = revealedSets.length;
-  const byKind = new Map<string, { shantenAfter: number; ukeire: number }>();
+  const byKind = new Map<string, { shantenAfter: number; ukeire: number; shapeScore?: number }>();
   const scores: DiscardCandidateScore[] = handTiles.map((tile, index) => {
     let cached = byKind.get(tileKey(tile));
     if (!cached) {
       const rest = handTiles.filter((_, i) => i !== index);
       const shantenAfter = calculateShanten(rest, meldCount, ghost);
-      cached = { shantenAfter, ukeire: countUkeireForHand(rest, meldCount, shantenAfter, seen, ghost) };
+      cached = {
+        shantenAfter,
+        ukeire: countUkeireForHand(rest, meldCount, shantenAfter, seen, ghost),
+        shapeScore:
+          params.shapeLookahead === 1 && shantenAfter === 1
+            ? shapeScoreForHand(rest, meldCount, seen, ghost)
+            : undefined,
+      };
       byKind.set(tileKey(tile), cached);
     }
-    const { shantenAfter, ukeire } = cached;
+    const { shantenAfter, ukeire, shapeScore } = cached;
     return {
       index,
       tile,
       shantenAfter,
       ukeire,
       danger: scoreDanger(tile, ctx.visibleDiscards, params),
-      legacyValue: legacyValueAt(index, tile)
+      legacyValue: legacyValueAt(index, tile),
+      shapeScore
     };
   });
 

@@ -5,6 +5,7 @@ import {
   compareDiscardCandidates,
   DiscardCandidateScore,
   pickDiscardIndex,
+  scoreDiscardCandidates,
 } from '../../src/majiang/strategy/heuristics/discard-ranker';
 import { bestChiIndex, shouldPeng } from '../../src/majiang/strategy/heuristics/call-evaluator';
 import { DEFAULT_P1_PARAMS, P1_PARAM_SPACE, P1Params } from '../../src/majiang/strategy/heuristics/p1-params';
@@ -169,5 +170,43 @@ describe('p1-offense · 对手副露明牌与鸣牌有效牌择优', () => {
     expect(idxNoSeven).to.not.equal(-1);
     expect(idxNoOne).to.not.equal(-1);
     expect(idxNoSeven).to.not.equal(idxNoOne);
+  });
+});
+
+describe('p1-shape · 1 向听好形分（二步进张）', () => {
+  // 打 7万 与打 5筒 都是 1 向听、有效牌都是 26；好形分 7万=232，5筒=253
+  const tiles = () => hand([
+    [W, 6], [W, 7], [W, 7],
+    [S, 1], [S, 1], [S, 1], [S, 2], [S, 3],
+    [P, 2], [P, 3], [P, 4], [P, 5], [P, 5], [P, 6],
+  ]);
+  const off: P1Params = { ...DEFAULT_P1_PARAMS, shapeLookahead: 0 };
+  const on: P1Params = { ...DEFAULT_P1_PARAMS, shapeLookahead: 1 };
+  const find = (scores: DiscardCandidateScore[], type: TileType, value: number) =>
+    scores.find((s) => s.tile.type === type && s.tile.value === value)!;
+
+  it('开关关闭：不算好形分，仍按有效牌打 7万', () => {
+    const scores = scoreDiscardCandidates({ handTiles: tiles(), revealedSets: [], params: off });
+    expect(scores.every((s) => s.shapeScore === undefined)).to.equal(true);
+    expect([scores[0].tile.type, scores[0].tile.value]).to.deep.equal([W, 7]);
+  });
+
+  it('开关打开：同有效牌时选好形分高的 5筒，非 1 向听候选不算分', () => {
+    const scores = scoreDiscardCandidates({ handTiles: tiles(), revealedSets: [], params: on });
+    expect(find(scores, W, 7).ukeire).to.equal(find(scores, P, 5).ukeire);
+    expect(find(scores, W, 7).shapeScore).to.equal(232);
+    expect(find(scores, P, 5).shapeScore).to.equal(253);
+    expect(scores.filter((s) => s.shantenAfter !== 1).every((s) => s.shapeScore === undefined)).to.equal(true);
+    expect([scores[0].tile.type, scores[0].tile.value]).to.deep.equal([P, 5]);
+  });
+
+  it('防守模式忽略好形分；好形分相等时回落到有效牌', () => {
+    const tile = new Tile(W, 5, nextId++);
+    const a: DiscardCandidateScore = { index: 0, tile, shantenAfter: 1, ukeire: 20, danger: 0, legacyValue: 0, shapeScore: 100 };
+    const b: DiscardCandidateScore = { index: 1, tile, shantenAfter: 1, ukeire: 18, danger: 0, legacyValue: 0, shapeScore: 120 };
+    expect(compareDiscardCandidates(a, b, false, on)).to.be.above(0);
+    expect(compareDiscardCandidates(a, b, true, on)).to.be.below(0);
+    expect(compareDiscardCandidates(a, b, true, { ...on, defenseDangerWeight: 2 })).to.be.below(0);
+    expect(compareDiscardCandidates(a, { ...b, shapeScore: 100 }, false, on)).to.be.below(0);
   });
 });
