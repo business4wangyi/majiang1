@@ -25,6 +25,7 @@ describe('p1-params · 默认值与搜索范围', () => {
       dangerMiddle: 2,
       ukeireTolerance: 0,
       defenseDangerWeight: 0,
+      shapeLookahead: 0,
     });
   });
 
@@ -38,6 +39,7 @@ describe('p1-params · 默认值与搜索范围', () => {
       dangerMiddle: { min: 1, max: 5, step: 1 },
       ukeireTolerance: { min: 0, max: 4, step: 1 },
       defenseDangerWeight: { min: 0, max: 6, step: 1 },
+      shapeLookahead: { min: 0, max: 1, step: 1 },
     });
     for (const k of Object.keys(P1_PARAM_SPACE) as Array<keyof P1Params>) {
       const { min, max, step } = P1_PARAM_SPACE[k];
