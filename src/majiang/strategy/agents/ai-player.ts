@@ -6,6 +6,7 @@ import { AUTO_PLAY_MODE } from '../../config/runtime-state';
 import { WinConditions } from '../../core/win-conditions/win-conditions-main';
 import { chooseDiscardIndexRespectingGhost, pickDiscardIndex } from '../heuristics/discard-ranker';
 import { pickDiscardIndexByEv } from '../heuristics/ev-discard-evaluator';
+import { pickDiscardIndexByMathKernelEv } from '../heuristics/p1-math-kernel-ev';
 import { GhostIdentity } from '../../core/ghost';
 import { bestChiIndex, shouldGang, shouldPeng } from '../heuristics/call-evaluator';
 import { RuleEngine } from '../../core/rule-engine';
@@ -335,6 +336,19 @@ export class AIPlayer extends Player {
         );
         if (index >= 0 && index < this.handTiles.length) {
           debugLog(`AI P2期望值选择索引 ${index}: ${this.handTiles[index].toString()}`);
+          return index;
+        }
+        return this.pickFallbackDiscardIndex();
+      }
+
+      if (this.p1Params.evDiscard === 1 && this.tableInfo !== null) {
+        const index = pickDiscardIndexByMathKernelEv({
+          ...ctx,
+          tilesLeft: this.tableInfo.tilesLeft,
+          params: this.p1Params,
+        });
+        if (index >= 0 && index < this.handTiles.length) {
+          debugLog(`AI P1期望值选择索引 ${index}: ${this.handTiles[index].toString()}`);
           return index;
         }
         return this.pickFallbackDiscardIndex();
