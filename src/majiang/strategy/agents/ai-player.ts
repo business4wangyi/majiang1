@@ -7,6 +7,7 @@ import { WinConditions } from '../../core/win-conditions/win-conditions-main';
 import { chooseDiscardIndexRespectingGhost, pickDiscardIndex } from '../heuristics/discard-ranker';
 import { pickDiscardIndexByEv } from '../heuristics/ev-discard-evaluator';
 import { pickDiscardIndexByMathKernelEv } from '../heuristics/p1-math-kernel-ev';
+import type { OpponentSnapshot } from '../heuristics/opponent-defense';
 import { GhostIdentity } from '../../core/ghost';
 import { bestChiIndex, shouldGang, shouldPeng } from '../heuristics/call-evaluator';
 import { RuleEngine } from '../../core/rule-engine';
@@ -29,6 +30,7 @@ export class AIPlayer extends Player {
 
   private visibleDiscards: Tile[] = [];
   private visibleMelds: Tile[] = [];
+  private opponentSnapshots: OpponentSnapshot[] = [];
   private discardStrategy: DiscardStrategy = 'legacy';
   private ghostTile: GhostIdentity | null = null;
   private tableInfo: { tilesLeft: number; opponentMeldCounts: number[] } | null = null;
@@ -40,6 +42,10 @@ export class AIPlayer extends Player {
 
   public setVisibleMelds(tiles: Tile[]): void {
     this.visibleMelds = tiles.map(t => t.clone());
+  }
+
+  public setOpponentSnapshots(snapshots: OpponentSnapshot[]): void {
+    this.opponentSnapshots = snapshots;
   }
 
   public setGhostTile(ghost: GhostIdentity | null): void {
@@ -70,9 +76,14 @@ export class AIPlayer extends Player {
     if (this.discardStrategy !== 'p1') return action === 'chi' ? undefined : true;
     const sets = this.revealedSets ?? [];
     const visibleTiles = [...this.visibleDiscards, ...this.visibleMelds];
-    if (action === 'chi') return bestChiIndex(this.handTiles, sets, tile, this.ghostTile, visibleTiles);
-    if (action === 'peng') return shouldPeng(this.handTiles, sets, tile, this.ghostTile, visibleTiles);
-    return shouldGang(this.handTiles, sets, tile, this.ghostTile);
+    const callOptions = {
+      callQualityGate: this.p1Params.callQualityGate,
+      opponentDefenseModel: this.p1Params.opponentDefenseModel,
+      tableInfo: this.tableInfo,
+    };
+    if (action === 'chi') return bestChiIndex(this.handTiles, sets, tile, this.ghostTile, visibleTiles, callOptions);
+    if (action === 'peng') return shouldPeng(this.handTiles, sets, tile, this.ghostTile, visibleTiles, callOptions);
+    return shouldGang(this.handTiles, sets, tile, this.ghostTile, visibleTiles, callOptions);
   }
 
   /**
@@ -202,6 +213,9 @@ export class AIPlayer extends Player {
     this.setVisibleDiscards(gameEventHandler.collectVisibleDiscards());
     this.setVisibleMelds(gameEventHandler.collectOpponentMeldTiles(this));
     this.setTableInfo(gameEventHandler.collectTableInfo(this));
+    if (typeof (gameEventHandler as any).collectOpponentSnapshots === 'function') {
+      this.setOpponentSnapshots(gameEventHandler.collectOpponentSnapshots(this));
+    }
     try {
       // 埋点：AI出牌决策
       const discardIndex = this.getAIMove();
@@ -342,9 +356,14 @@ export class AIPlayer extends Player {
       }
 
       if (this.p1Params.evDiscard === 1 && this.tableInfo !== null) {
+        const defense = isDefenseMode({
+          ...this.tableInfo,
+          ownShanten: RuleEngine.calculateShanten(this, this.ghostTile),
+        }, this.p1Params);
         const index = pickDiscardIndexByMathKernelEv({
           ...ctx,
           tilesLeft: this.tableInfo.tilesLeft,
+          defense,
           params: this.p1Params,
         });
         if (index >= 0 && index < this.handTiles.length) {
@@ -359,7 +378,13 @@ export class AIPlayer extends Player {
         ownShanten: RuleEngine.calculateShanten(this, this.ghostTile),
       }, this.p1Params);
       const index = pickDiscardIndex(
-        { ...ctx, defense, params: this.p1Params },
+        {
+          ...ctx,
+          defense,
+          params: this.p1Params,
+          opponentSnapshots: this.opponentSnapshots,
+          tilesLeft: this.tableInfo?.tilesLeft,
+        },
         (i, tile) => this.evaluateTileValue(tile, i)
       );
       if (index >= 0 && index < this.handTiles.length) {

@@ -6,7 +6,7 @@ import { debugLog, errorLog, infoLog } from '../tools/logger';
 import { Tile, TileType } from '../core/tile';
 import { TileManager } from '../core/tile-manager';
 import { WinConditions } from '../core/win-conditions/win-conditions-main';
-import { GangType, HuType, PlayerAction } from '../core/rule-types';
+import { GangType, HuType, PlayerAction, TileSet } from '../core/rule-types';
 import { RuleEngine } from '../core/rule-engine';
 import { GhostIdentity } from '../core/ghost';
 import { AIPlayer } from '../strategy/agents/ai-player';
@@ -79,6 +79,23 @@ export class GameEventHandler {
     return out;
   }
 
+  /** 按家拆分收集对手已弃牌与已亮副露快照（窄 API，不含隐藏手牌），供分家现物与听牌防守建模 */
+  public collectOpponentSnapshots(excludePlayer: Player): Array<{ discards: Tile[]; melds: TileSet[] }> {
+    const out: Array<{ discards: Tile[]; melds: TileSet[] }> = [];
+    for (const p of this.game.getAllPlayers()) {
+      if (p === excludePlayer) continue;
+      out.push({
+        discards: (p.discardedTiles ?? []).map((t) => t.clone()),
+        melds: (p.revealedSets ?? []).map((s) => ({
+          type: s.type,
+          tiles: (s.tiles ?? []).map((t) => t.clone()),
+          source: s.source,
+        })),
+      });
+    }
+    return out;
+  }
+
   /** 本局鬼身份；无鬼局为 null。窄 API，不暴露整局 Game */
   public getGhostTile(): GhostIdentity | null {
     return this.game.ghostTile;
@@ -101,6 +118,7 @@ export class GameEventHandler {
     player.setGhostTile(this.game.ghostTile);
     player.setVisibleDiscards(this.collectVisibleDiscards());
     player.setVisibleMelds(this.collectOpponentMeldTiles(player));
+    player.setTableInfo(this.collectTableInfo(player));
     return !player.decideCall(action, tile);
   }
 
@@ -1511,6 +1529,7 @@ export class GameEventHandler {
           nextPlayer.setGhostTile(this.game.ghostTile);
           nextPlayer.setVisibleDiscards(this.collectVisibleDiscards());
           nextPlayer.setVisibleMelds(this.collectOpponentMeldTiles(nextPlayer));
+          nextPlayer.setTableInfo(this.collectTableInfo(nextPlayer));
           chiIndex = nextPlayer.decideCall('chi', discardedTile);
         }
         if (chiIndex === -1) {

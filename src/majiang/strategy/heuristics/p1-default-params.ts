@@ -12,4 +12,8 @@ export const DEFAULT_P1_PARAMS: P1Params = {
   defenseDangerWeight: 0,
   shapeLookahead: 0,
   evDiscard: 0,
+  callQualityGate: 0,
+  waitEaseWeight: 1,
+  earlyShapeTiebreak: 0,
+  opponentDefenseModel: 0,
 };

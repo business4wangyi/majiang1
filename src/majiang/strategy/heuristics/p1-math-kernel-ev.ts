@@ -29,7 +29,8 @@ export interface MathKernelEvScore {
 
 const WIN_POINTS = 4;
 const DEAL_POINTS = 4;
-const ASSUMED_TENPAI_WAITS = 10;
+/** 本仓实测听牌后待牌多在 4~5 张；沿用开源库的 10 会把未听牌估得比听牌更容易胡。 */
+const ASSUMED_TENPAI_WAITS = 5;
 const TENPAI_BASE = 0.10;
 const TENPAI_GROWTH = 0.05;
 const TENPAI_CAP = 0.85;
@@ -162,9 +163,10 @@ export function expectedValue(winProb: number, dealProb: number): number {
 }
 
 export function compareMathKernelEvCandidates(a: MathKernelEvScore, b: MathKernelEvScore): number {
-  if (a.ev !== b.ev) return b.ev - a.ev;
+  // 完整期望值允许拆向听，对阵现版 P1 时胜率会崩溃。先保向听和有效牌，接近时再用期望值。
   if (a.shantenAfter !== b.shantenAfter) return a.shantenAfter - b.shantenAfter;
   if (a.ukeire !== b.ukeire) return b.ukeire - a.ukeire;
+  if (a.ev !== b.ev) return b.ev - a.ev;
   return a.index - b.index;
 }
 
@@ -201,7 +203,12 @@ export function scoreMathKernelEvCandidates(ctx: MathKernelEvContext): MathKerne
       ev: expectedValue(winProb, dealProb),
     };
   });
-  scores.sort(compareMathKernelEvCandidates);
+  const params = ctx.params ?? undefined;
+  const hardDefense = Boolean(ctx.defense) && (params?.defenseDangerWeight ?? 0) === 0;
+  scores.sort((a, b) => {
+    if (hardDefense && a.danger !== b.danger) return a.danger - b.danger;
+    return compareMathKernelEvCandidates(a, b);
+  });
   return scores;
 }
 

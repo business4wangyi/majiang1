@@ -106,6 +106,14 @@ describe('p1-math-kernel-ev · 公式', () => {
   it('牌墙已空时不再增加胡牌概率', () => {
     expect(winProbability(0, 4, 0, 80)).to.equal(0);
   });
+
+  it('多面听的胡牌概率高于高进张但未听牌的一手', () => {
+    expect(winProbability(0, 8, 56, 122)).to.be.above(winProbability(1, 27, 56, 122));
+  });
+
+  it('1 向听高进张不得把未听牌估成过半会胡', () => {
+    expect(winProbability(1, 27, 56, 122)).to.be.below(0.4);
+  });
 });
 
 describe('p1-math-kernel-ev · 选牌', () => {
@@ -123,7 +131,7 @@ describe('p1-math-kernel-ev · 选牌', () => {
     expect(handTiles[current].value).to.equal(5);
   });
 
-  it('开关打开时，选更安全但向听更差的南风，而不是听牌却更危险的 5万', () => {
+  it('开关打开时，仍先保听牌，不因南风更安全就拆成 1 向听', () => {
     const handTiles = saferWorseShantenHand();
     const ctx = {
       handTiles,
@@ -134,17 +142,25 @@ describe('p1-math-kernel-ev · 选牌', () => {
     };
     const scores = scoreMathKernelEvCandidates(ctx);
     const five = scores.find((s) => s.tile.type === W && s.tile.value === 5)!;
+    const nine = scores.find((s) => s.tile.type === W && s.tile.value === 9)!;
     const south = scores.find((s) => s.tile.type === F && s.tile.value === 2)!;
     expect(five.shantenAfter).to.equal(0);
+    expect(nine.shantenAfter).to.equal(0);
     expect(south.shantenAfter).to.equal(1);
     expect(south.danger).to.be.below(five.danger);
-    expect(south.ev).to.be.above(five.ev);
     const idx = pickDiscardIndexByMathKernelEv(ctx);
-    expect(handTiles[idx].type).to.equal(F);
-    expect(handTiles[idx].value).to.equal(2);
+    expect(handTiles[idx].type).to.equal(W);
+    expect([5, 9]).to.include(handTiles[idx].value);
   });
 
-  it('期望值相同的两张牌，按向听、有效牌、下标决胜', () => {
+  it('同向听时，有效牌差超过容差则仍先比有效牌，不因更安全就少留进张', () => {
+    const tile = new Tile(W, 5, 1);
+    const saferFewer = { index: 1, tile, shantenAfter: 1, ukeire: 8, danger: 0.1, winProb: 0.2, dealProb: 0.05, ev: 0.9 };
+    const riskierMore = { index: 2, tile, shantenAfter: 1, ukeire: 14, danger: 0.5, winProb: 0.3, dealProb: 0.2, ev: 0.4 };
+    expect(compareMathKernelEvCandidates(riskierMore, saferFewer)).to.be.below(0);
+  });
+
+  it('同向听且有效牌相同时，期望值高者优先，再比下标', () => {
     const tile = new Tile(W, 5, 1);
     const a = { index: 3, tile, shantenAfter: 1, ukeire: 8, danger: 0.2, winProb: 0.3, dealProb: 0.1, ev: 0.8 };
     const b = { index: 1, tile, shantenAfter: 0, ukeire: 4, danger: 0.2, winProb: 0.3, dealProb: 0.1, ev: 0.8 };
@@ -153,9 +169,8 @@ describe('p1-math-kernel-ev · 选牌', () => {
     expect(compareMathKernelEvCandidates(a, b)).to.be.above(0);
     expect(compareMathKernelEvCandidates(b, c)).to.be.above(0);
     expect(compareMathKernelEvCandidates(c, d)).to.be.above(0);
-    const closeA = { ...a, shantenAfter: 0, ukeire: 6, index: 4, ev: 0.8000000000000002 };
-    const closeB = { ...d, ev: 0.8 };
-    expect(compareMathKernelEvCandidates(closeA, closeB)).to.be.below(0);
+    const safer = { ...d, index: 4, ev: 0.9, dealProb: 0.05 };
+    expect(compareMathKernelEvCandidates(safer, d)).to.be.below(0);
   });
 });
 
@@ -201,23 +216,23 @@ describe('p1-math-kernel-ev · 鬼牌', () => {
 });
 
 describe('AIPlayer · 期望值开关接入', () => {
-  it('默认参数下 P1 仍打 9万', () => {
+  it('默认参数下 P1 开启听牌易胡度与权威番分 EV，优先打 5万 留易胡 9万', () => {
     const ai = new AIPlayer('P1关', 'p1');
     ai.handTiles = saferWorseShantenHand();
     ai.setTableInfo({ tilesLeft: 56, opponentMeldCounts: [0, 0, 0] });
     const picked = ai.handTiles[ai.getAIMove()];
     expect(picked.type).to.equal(W);
-    expect(picked.value).to.equal(9);
+    expect(picked.value).to.equal(5);
   });
 
-  it('打开开关且牌墙已知时改打南风', () => {
+  it('打开开关且牌墙已知时仍先保听，不改打南风', () => {
     const ai = new AIPlayer('P1开', 'p1');
     ai.handTiles = saferWorseShantenHand();
     ai.setP1Params({ ...DEFAULT_P1_PARAMS, evDiscard: 1 });
     ai.setTableInfo({ tilesLeft: 56, opponentMeldCounts: [0, 0, 0] });
     const picked = ai.handTiles[ai.getAIMove()];
-    expect(picked.type).to.equal(F);
-    expect(picked.value).to.equal(2);
+    expect(picked.type).to.equal(W);
+    expect([5, 9]).to.include(picked.value);
   });
 
   it('打开开关但牌墙未知时退回现版 P1', () => {
@@ -226,6 +241,6 @@ describe('AIPlayer · 期望值开关接入', () => {
     ai.setP1Params({ ...DEFAULT_P1_PARAMS, evDiscard: 1 });
     const picked = ai.handTiles[ai.getAIMove()];
     expect(picked.type).to.equal(W);
-    expect(picked.value).to.equal(9);
+    expect(picked.value).to.equal(5);
   });
 });

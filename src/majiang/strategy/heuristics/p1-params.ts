@@ -20,6 +20,14 @@ export interface P1Params {
   shapeLookahead: number;
   /** 是否用期望值选牌：0 关闭（默认），1 打开。打开后本手不再走防守阈值、三档危险度、容差、好形权重 */
   evDiscard: number;
+  /** 吃碰杠质量与杠风险门槛：0 关闭（旧逻辑），1 标准，2 严格 */
+  callQualityGate: number;
+  /** 听牌易胡度加权：0 关闭（旧逻辑），1 适度校准，2 全量校准 */
+  waitEaseWeight: number;
+  /** 中前盘联络与改良破平：0 关闭（旧 legacyValue），1 替换旧破平，2 在 2~3 向听非防守时联络优先于危险度 */
+  earlyShapeTiebreak: number;
+  /** 分家现物与中盘听牌防守模型：0 关闭（旧全局熟张），1 软避铳，2 叠加 2+ 向听中盘弃和，3 叠加弱 1 向听弃和 */
+  opponentDefenseModel: number;
 }
 
 export interface ParamRange {
@@ -39,6 +47,10 @@ export const P1_PARAM_SPACE: Record<keyof P1Params, ParamRange> = {
   defenseDangerWeight: { min: 0, max: 6, step: 1 },
   shapeLookahead: { min: 0, max: 4, step: 1 },
   evDiscard: { min: 0, max: 1, step: 1 },
+  callQualityGate: { min: 0, max: 2, step: 1 },
+  waitEaseWeight: { min: 0, max: 2, step: 1 },
+  earlyShapeTiebreak: { min: 0, max: 2, step: 1 },
+  opponentDefenseModel: { min: 0, max: 3, step: 1 },
 };
 
 export { DEFAULT_P1_PARAMS } from './p1-default-params';
