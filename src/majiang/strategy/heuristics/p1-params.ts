@@ -18,6 +18,8 @@ export interface P1Params {
   defenseDangerWeight: number;
   /** 1 向听候选的好形权重：0 关，1~4 为综合进攻分中平均听牌张数的权重 */
   shapeLookahead: number;
+  /** 是否用期望值选牌：0 关闭（默认），1 打开。打开后本手不再走防守阈值、三档危险度、容差、好形权重 */
+  evDiscard: number;
 }
 
 export interface ParamRange {
@@ -36,6 +38,7 @@ export const P1_PARAM_SPACE: Record<keyof P1Params, ParamRange> = {
   ukeireTolerance: { min: 0, max: 4, step: 1 },
   defenseDangerWeight: { min: 0, max: 6, step: 1 },
   shapeLookahead: { min: 0, max: 4, step: 1 },
+  evDiscard: { min: 0, max: 1, step: 1 },
 };
 
 export { DEFAULT_P1_PARAMS } from './p1-default-params';

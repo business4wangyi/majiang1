@@ -11,4 +11,5 @@ export const DEFAULT_P1_PARAMS: P1Params = {
   ukeireTolerance: 0,
   defenseDangerWeight: 0,
   shapeLookahead: 0,
+  evDiscard: 0,
 };
