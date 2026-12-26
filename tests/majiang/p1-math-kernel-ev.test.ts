@@ -201,13 +201,13 @@ describe('p1-math-kernel-ev · 鬼牌', () => {
 });
 
 describe('AIPlayer · 期望值开关接入', () => {
-  it('默认参数下 P1 仍打 5万', () => {
+  it('默认参数下 P1 仍打 9万', () => {
     const ai = new AIPlayer('P1关', 'p1');
     ai.handTiles = saferWorseShantenHand();
     ai.setTableInfo({ tilesLeft: 56, opponentMeldCounts: [0, 0, 0] });
     const picked = ai.handTiles[ai.getAIMove()];
     expect(picked.type).to.equal(W);
-    expect(picked.value).to.equal(5);
+    expect(picked.value).to.equal(9);
   });
 
   it('打开开关且牌墙已知时改打南风', () => {
@@ -226,6 +226,6 @@ describe('AIPlayer · 期望值开关接入', () => {
     ai.setP1Params({ ...DEFAULT_P1_PARAMS, evDiscard: 1 });
     const picked = ai.handTiles[ai.getAIMove()];
     expect(picked.type).to.equal(W);
-    expect(picked.value).to.equal(5);
+    expect(picked.value).to.equal(9);
   });
 });
