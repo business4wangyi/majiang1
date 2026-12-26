@@ -11,6 +11,11 @@ import { DEFAULT_P1_PARAMS, P1Params } from '../../../../src/majiang/strategy/he
 
 export type PlayerSpec = { strategy: 'legacy' } | { strategy: 'p1'; params?: P1Params };
 
+export interface HarnessOptions {
+  /** 是否开启鬼牌局（默认 false，与既有无鬼评测完全一致） */
+  enableGhost?: boolean;
+}
+
 export interface GameOutcome {
   seed: number;
   challengerSeat: number;
@@ -21,6 +26,16 @@ export interface GameOutcome {
   softFail: boolean;
   /** softFail 时的错误信息 */
   error?: string;
+  /** 本局是否鬼牌局 */
+  enableGhost?: boolean;
+  /** 终局形态：自摸 / 点炮（含抢杠） / 流局 */
+  winKind?: 'tsumo' | 'ron' | 'draw';
+  /** 点炮放铳者座位（仅 ron 时为 0~3；其余为 null） */
+  loserSeat?: number | null;
+  /** 4 个座位本局净得分变化（来自权威结算 player.lastRoundDelta，零和） */
+  deltas?: number[];
+  /** 挑战者本局净得分（= deltas[challengerSeat]） */
+  challengerDelta?: number;
 }
 
 /** 发牌固定从座位 0 开始；庄家固定 0，挑战者轮换座位即可让 4 手起手牌各拿一次、当庄一次 */
@@ -59,11 +74,12 @@ function applySpec(ai: AIPlayer, spec: PlayerSpec): void {
   ai.setP1Params(spec.strategy === 'p1' ? spec.params ?? DEFAULT_P1_PARAMS : DEFAULT_P1_PARAMS);
 }
 
-export function createHarness() {
+export function createHarness(options: HarnessOptions = {}) {
+  const enableGhost = options.enableGhost === true;
   setAutoPlayMode(true);
   setDebugMode(false);
   setLogLevel(LogLevel.ERROR);
-  const session = GameSession.create({ mode: 'auto' });
+  const session = GameSession.create({ mode: 'auto', enableGhost });
   const handler = (session as any).handler as GameEventHandler;
   const game = session.game;
   const ais = game.getAllPlayers().filter((p): p is AIPlayer => p instanceof AIPlayer);
@@ -89,7 +105,31 @@ export function createHarness() {
         const winners = softFail
           ? []
           : ais.flatMap((a, seat) => (a.winCount > winBefore[seat] ? [seat] : []));
-        const outcome: GameOutcome = { seed, challengerSeat, bankerSeat: BANKER_SEAT, winners, softFail };
+        const deltas = softFail ? ais.map(() => 0) : ais.map((a) => a.lastRoundDelta);
+        const winKind: 'tsumo' | 'ron' | 'draw' =
+          softFail || winners.length === 0 ? 'draw' : (handler.getLastWinKind() ?? 'ron');
+        let loserSeat: number | null = null;
+        if (winKind === 'ron') {
+          const negIdx = deltas.findIndex((d) => d < 0);
+          if (negIdx >= 0) {
+            loserSeat = negIdx;
+          } else {
+            const rawLoser = (handler as any).lastLoserIndex;
+            loserSeat = typeof rawLoser === 'number' && rawLoser >= 0 ? rawLoser : null;
+          }
+        }
+        const outcome: GameOutcome = {
+          seed,
+          challengerSeat,
+          bankerSeat: BANKER_SEAT,
+          winners,
+          softFail,
+          enableGhost,
+          winKind,
+          loserSeat,
+          deltas,
+          challengerDelta: deltas[challengerSeat] ?? 0,
+        };
         if (softFail) outcome.error = error;
         out.push(outcome);
         if (game.state !== GameState.ENDED) game.setState(GameState.ENDED);

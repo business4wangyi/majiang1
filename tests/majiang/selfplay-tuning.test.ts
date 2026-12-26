@@ -6,7 +6,15 @@ import { createFullTileSet, shuffleTiles } from '../../src/majiang/core/tile';
 import { TileManager } from '../../src/majiang/core/tile-manager';
 import { mulberry32 } from '../../scripts/training/majiang/selfplay/rng';
 import type { GameOutcome } from '../../scripts/training/majiang/selfplay/harness';
-import { challengerWinRate, holdoutPasses, judge, passesGate, WinRate } from '../../scripts/training/majiang/selfplay/stats';
+import {
+  challengerWinRate,
+  holdoutPasses,
+  judge,
+  judgeNetScore,
+  passesGate,
+  summarizeOutcomes,
+  WinRate,
+} from '../../scripts/training/majiang/selfplay/stats';
 import { mutate, paramsKey } from '../../scripts/training/majiang/selfplay/mutate';
 import { DEFAULT_P1_PARAMS, P1_PARAM_SPACE, P1Params } from '../../src/majiang/strategy/heuristics/p1-params';
 
@@ -86,6 +94,91 @@ describe('selfplay · 统计口径', () => {
     expect(holdoutPasses(null)).to.equal(false);
     expect(holdoutPasses(w(0.25))).to.equal(false);
     expect(holdoutPasses(w(0.2501))).to.equal(true);
+  });
+
+  it('综合指标：正确汇总净得分、自摸率、放铳率、流局率与平均胡牌分（按种子簇算误差）', () => {
+    const mk = (
+      seed: number,
+      challengerSeat: number,
+      winners: number[],
+      winKind: 'tsumo' | 'ron' | 'draw',
+      loserSeat: number | null,
+      deltas: number[],
+      softFail = false
+    ): GameOutcome => ({
+      seed,
+      challengerSeat,
+      bankerSeat: 0,
+      winners,
+      softFail,
+      enableGhost: false,
+      winKind,
+      loserSeat,
+      deltas,
+      challengerDelta: deltas[challengerSeat] ?? 0,
+    });
+
+    const outcomes: GameOutcome[] = [
+      // 种子 1：4 有效局，挑战者自摸 +6、点炮赢 +4、放铳 -2、流局 0 => 净得分合计 +8
+      mk(1, 0, [0], 'tsumo', null, [6, -2, -2, -2]),
+      mk(1, 1, [1], 'ron', 2, [0, 4, -4, 0]),
+      mk(1, 2, [3], 'ron', 2, [0, 0, -2, 2]),
+      mk(1, 3, [], 'draw', null, [0, 0, 0, 0]),
+      // 种子 2：4 有效局 + 1 softFail，挑战者被自摸 -2、旁观 0、放铳 -4、流局 0 => 净得分合计 -6
+      mk(2, 0, [1], 'tsumo', null, [-2, 6, -2, -2]),
+      mk(2, 1, [2], 'ron', 3, [0, 0, 2, -2]),
+      mk(2, 2, [0], 'ron', 2, [4, 0, -4, 0]),
+      mk(2, 3, [], 'draw', null, [0, 0, 0, 0]),
+      mk(2, 0, [], 'draw', null, [0, 0, 0, 0], true),
+    ];
+
+    const summary = summarizeOutcomes(outcomes);
+    expect(summary.games).to.equal(9);
+    expect(summary.validGames).to.equal(8);
+    expect(summary.decided).to.equal(6);
+    expect(summary.seeds).to.equal(2);
+    expect(summary.softFails).to.equal(1);
+    expect(summary.enableGhost).to.equal(false);
+
+    // 净得分合计 (+8 - 6) = +2，8 有效局均值 = +0.25
+    // 簇残差：种子1 = 8 - 0.25*4 = 7，种子2 = -6 - 0.25*4 = -7；ss = 98；se = sqrt(2*98)/8 = 14/8 = 1.75
+    expect(summary.netScore.mean).to.be.closeTo(0.25, 1e-9);
+    expect(summary.netScore.lower).to.be.closeTo(0.25 - 1.96 * 1.75, 1e-9);
+    expect(summary.netScore.upper).to.be.closeTo(0.25 + 1.96 * 1.75, 1e-9);
+
+    // 比率指标
+    expect(summary.decidedWinRate.rate).to.be.closeTo(2 / 6, 1e-9);
+    expect(summary.allWinRate.mean).to.be.closeTo(2 / 8, 1e-9);
+    expect(summary.tsumoRate.mean).to.be.closeTo(1 / 8, 1e-9);
+    expect(summary.tsumoShareOfWins).to.be.closeTo(1 / 2, 1e-9);
+    expect(summary.dealInRate.mean).to.be.closeTo(2 / 8, 1e-9);
+    expect(summary.drawRate.mean).to.be.closeTo(2 / 8, 1e-9);
+    expect(summary.avgWinScore.mean).to.be.closeTo((6 + 4) / 2, 1e-9);
+    expect(summary.avgDealInLoss.mean).to.be.closeTo((2 + 4) / 2, 1e-9);
+  });
+
+  it('综合指标：镜像 4 局（同种子轮换零和）净得分严格为 0 且区间宽度为 0', () => {
+    const mirror = [0, 1, 2, 3].map((seat): GameOutcome => ({
+      seed: 7,
+      challengerSeat: seat,
+      bankerSeat: 0,
+      winners: [0],
+      softFail: false,
+      enableGhost: false,
+      winKind: 'tsumo',
+      loserSeat: null,
+      deltas: [6, -2, -2, -2],
+      challengerDelta: [6, -2, -2, -2][seat],
+    }));
+    const s = summarizeOutcomes(mirror);
+    expect(s.netScore.mean).to.equal(0);
+    expect(s.netScore.lower).to.equal(0);
+    expect(s.netScore.upper).to.equal(0);
+    expect(judgeNetScore(s.netScore, s.validGames, false)).to.equal('no-change');
+    expect(judgeNetScore({ mean: 0.5, lower: 0.1, upper: 0.9, se: 0.2 }, 80, false)).to.equal('promote-candidate');
+    expect(judgeNetScore({ mean: -0.5, lower: -0.9, upper: -0.1, se: 0.2 }, 80, false)).to.equal('reject');
+    expect(judgeNetScore({ mean: 0.1, lower: -0.2, upper: 0.4, se: 0.15 }, 80, false)).to.equal('need-more');
+    expect(judgeNetScore({ mean: 0.1, lower: -0.2, upper: 0.4, se: 0.15 }, 80, true)).to.equal('reject');
   });
 });
 

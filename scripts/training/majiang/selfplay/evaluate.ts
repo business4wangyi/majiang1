@@ -6,6 +6,8 @@ export interface EvalJob {
   seeds: number[];
   challenger: PlayerSpec;
   opponent: PlayerSpec;
+  /** 是否开启鬼牌局（默认 false） */
+  enableGhost?: boolean;
 }
 
 export function seedRange(from: number, to: number): number[] {
