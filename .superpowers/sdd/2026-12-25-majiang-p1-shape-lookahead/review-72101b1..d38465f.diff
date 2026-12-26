@@ -1,0 +1,35 @@
+# Review package: 72101b1..d38465f
+
+## Commits
+d38465f chore(majiang): 记录好形二步进张评测结果（未晋级）
+
+## Files changed
+ .../specs/2026-12-24-majiang-p1-shape-lookahead-design.md      | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+## Diff
+diff --git a/docs/superpowers/specs/2026-12-24-majiang-p1-shape-lookahead-design.md b/docs/superpowers/specs/2026-12-24-majiang-p1-shape-lookahead-design.md
+index c3e0f10..b0386fb 100644
+--- a/docs/superpowers/specs/2026-12-24-majiang-p1-shape-lookahead-design.md
++++ b/docs/superpowers/specs/2026-12-24-majiang-p1-shape-lookahead-design.md
+@@ -47,10 +47,20 @@ graph TB
+ 
+ ## 3. 验证与晋级门禁
+ 
+ 1. **单元测试**：构造 1 向听手牌，两候选有效牌数相同，一个进张后可听两面、一个只能听坎张；开关开时选两面，开关关时排序与现版一致。
+ 2. **默认等价**：默认参数下 800 局逐局胜者与改动前一致（`record-winners.ts`）。
+ 3. **速度**：开关打开时 1000 局评测耗时 ≤ 关闭时的 2 倍；超出则加 `ponytail:` 注释写明上限与优化方向（如对 1 向听候选做有效牌数初筛）。
+ 4. **效果**（开关打开，种子 1~2500，各 1 万局）：
+    - 对 3 个现版 P1：95% 置信区间下限 > 25% 判定为提升，提升则把默认值改为 1；
+    - 对 3 个旧版 AI：不低于 41.77% − 2 个百分点（回归闸门）。
+ 5. 全量单元测试与 `tests/majiang/integration/selfplay-harness.test.ts` 通过。
++
++## 4. 评测结果（2026-12-25）
++
++| 项目 | 结果 |
++|---|---|
++| 默认等价（800 局逐局胜者） | 一致 |
++| 速度（1000 局，关 → 开） | 13 秒 → 16 秒（1.23 倍） |
++| 对 3 个现版 P1（开，1 万局） | 25.07%（95% 置信区间 24.84%~25.29%） |
++| 对 3 个旧版 AI（开，1 万局） | 41.72%（闸门 ≥ 39.77%） |
++| 结论 | 未晋级，默认值保持 0 |

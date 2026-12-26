@@ -1,0 +1,190 @@
+# Review package: 5692335..cfede7a
+
+## Commits
+cfede7a feat(majiang): 新增按种子算置信区间、两段式晋级判定与挑战者生成
+
+## Files changed
+ scripts/training/majiang/selfplay/mutate.ts | 22 ++++++++++
+ scripts/training/majiang/selfplay/stats.ts  | 49 ++++++++++++++++++++++
+ tests/majiang/selfplay-tuning.test.ts       | 65 +++++++++++++++++++++++++++++
+ 3 files changed, 136 insertions(+)
+
+## Diff
+diff --git a/scripts/training/majiang/selfplay/mutate.ts b/scripts/training/majiang/selfplay/mutate.ts
+new file mode 100644
+index 0000000..b7a2c00
+--- /dev/null
++++ b/scripts/training/majiang/selfplay/mutate.ts
+@@ -0,0 +1,22 @@
++import { P1_PARAM_SPACE, P1Params } from '../../../../src/majiang/strategy/heuristics/p1-params';
++
++const KEYS = Object.keys(P1_PARAM_SPACE) as Array<keyof P1Params>;
++
++/** 随机选 1 或 2 个参数各走一步；越界则反向走（范围都至少两格，反向一定合法） */
++export function mutate(champion: P1Params, rng: () => number): P1Params {
++  const count = rng() < 0.5 ? 1 : 2;
++  const pool = [...KEYS];
++  const next = { ...champion };
++  for (let i = 0; i < count; i++) {
++    const [k] = pool.splice(Math.floor(rng() * pool.length), 1);
++    const { min, max, step } = P1_PARAM_SPACE[k];
++    const dir = rng() < 0.5 ? -1 : 1;
++    const v = champion[k] + dir * step;
++    next[k] = v < min || v > max ? champion[k] - dir * step : v;
++  }
++  return next;
++}
++
++export function paramsKey(p: P1Params): string {
++  return KEYS.map((k) => p[k]).join(',');
++}
+diff --git a/scripts/training/majiang/selfplay/stats.ts b/scripts/training/majiang/selfplay/stats.ts
+new file mode 100644
+index 0000000..d093c8c
+--- /dev/null
++++ b/scripts/training/majiang/selfplay/stats.ts
+@@ -0,0 +1,49 @@
++import type { GameOutcome } from './harness';
++
++export interface WinRate {
++  /** 挑战者胜局 / 有胜负的局（0~1） */
++  rate: number;
++  lower: number;
++  upper: number;
++  games: number;
++  decided: number;
++  seeds: number;
++  softFails: number;
++}
++
++/** 同一种子 4 局相关，误差以种子为簇：比率估计的簇稳健标准误 */
++export function challengerWinRate(outcomes: GameOutcome[]): WinRate {
++  const bySeed = new Map<number, { w: number; d: number }>();
++  let softFails = 0;
++  for (const o of outcomes) {
++    const c = bySeed.get(o.seed) ?? { w: 0, d: 0 };
++    if (o.softFail) softFails += 1;
++    else if (o.winners.length > 0) {
++      c.d += 1;
++      if (o.winners.includes(o.challengerSeat)) c.w += 1;
++    }
++    bySeed.set(o.seed, c);
++  }
++  const clusters = [...bySeed.values()];
++  const n = clusters.length;
++  const wins = clusters.reduce((s, c) => s + c.w, 0);
++  const decided = clusters.reduce((s, c) => s + c.d, 0);
++  const rate = decided > 0 ? wins / decided : 0;
++  const ss = clusters.reduce((s, c) => s + (c.w - rate * c.d) ** 2, 0);
++  const se = n > 1 && decided > 0 ? Math.sqrt((n / (n - 1)) * ss) / decided : 0;
++  return { rate, lower: rate - 1.96 * se, upper: rate + 1.96 * se, games: outcomes.length, decided, seeds: n, softFails };
++}
++
++export type Verdict = 'promote-candidate' | 'reject' | 'need-more';
++
++/** 对 3 个冠军的理论占比是 25%；第一批判不出来才补第二批 */
++export function judge(wr: WinRate, finalStage: boolean): Verdict {
++  if (wr.lower > 0.25) return 'promote-candidate';
++  if (!finalStage && wr.upper >= 0.25) return 'need-more';
++  return 'reject';
++}
++
++/** 回归闸门：对旧版 AI 的成绩不得比第 0 代低 2 个百分点以上 */
++export function passesGate(challenger: WinRate, gen0: WinRate): boolean {
++  return challenger.rate >= gen0.rate - 0.02 - 1e-12;
++}
+diff --git a/tests/majiang/selfplay-tuning.test.ts b/tests/majiang/selfplay-tuning.test.ts
+index 16c4783..881393a 100644
+--- a/tests/majiang/selfplay-tuning.test.ts
++++ b/tests/majiang/selfplay-tuning.test.ts
+@@ -1,14 +1,18 @@
+ import { expect } from 'chai';
+ import { createFullTileSet, shuffleTiles } from '../../src/majiang/core/tile';
+ import { TileManager } from '../../src/majiang/core/tile-manager';
+ import { mulberry32 } from '../../scripts/training/majiang/selfplay/rng';
++import type { GameOutcome } from '../../scripts/training/majiang/selfplay/harness';
++import { challengerWinRate, judge, passesGate, WinRate } from '../../scripts/training/majiang/selfplay/stats';
++import { mutate, paramsKey } from '../../scripts/training/majiang/selfplay/mutate';
++import { DEFAULT_P1_PARAMS, P1_PARAM_SPACE, P1Params } from '../../src/majiang/strategy/heuristics/p1-params';
+ 
+ describe('selfplay · 可复现洗牌', () => {
+   const order = (seed: number) =>
+     shuffleTiles(createFullTileSet(), mulberry32(seed)).map((t) => t.id).join(',');
+ 
+   it('同一种子两次洗牌顺序一致，不同种子不一致', () => {
+     expect(order(7)).to.equal(order(7));
+     expect(order(7)).to.not.equal(order(8));
+   });
+ 
+@@ -24,10 +28,71 @@ describe('selfplay · 可复现洗牌', () => {
+       return Array.from({ length: 13 }, () => tm.drawTile()!.id).join(',');
+     };
+     try {
+       expect(draw13(3)).to.equal(draw13(3));
+     } finally {
+       tm.setRandomSource();
+       tm.reset();
+     }
+   });
+ });
++
++const g = (seed: number, challengerSeat: number, winners: number[], softFail = false): GameOutcome =>
++  ({ seed, challengerSeat, bankerSeat: 0, winners, softFail });
++
++describe('selfplay · 统计口径', () => {
++  it('以种子为簇算置信区间；流局与出错局不计入有胜负局', () => {
++    const outcomes = [
++      // 种子 1：4 局有胜负，挑战者赢 2
++      g(1, 0, [0]), g(1, 1, [1]), g(1, 2, [0]), g(1, 3, [0]),
++      // 种子 2：4 局有胜负，挑战者赢 0；另有 1 流局 1 出错
++      g(2, 0, [1]), g(2, 1, [2]), g(2, 2, [3]), g(2, 3, [0]), g(2, 0, []), g(2, 1, [], true),
++    ];
++    const wr = challengerWinRate(outcomes);
++    expect(wr.decided).to.equal(8);
++    expect(wr.seeds).to.equal(2);
++    expect(wr.softFails).to.equal(1);
++    expect(wr.games).to.equal(10);
++    expect(wr.rate).to.equal(0.25);
++    // 簇残差 (2-1)^2 + (0-1)^2 = 2；se = sqrt(2/1 * 2) / 8 = 0.25
++    expect(wr.lower).to.be.closeTo(0.25 - 1.96 * 0.25, 1e-9);
++    expect(wr.upper).to.be.closeTo(0.25 + 1.96 * 0.25, 1e-9);
++  });
++
++  it('两段式判定与回归闸门', () => {
++    const wr = (lower: number, upper: number, rate = (lower + upper) / 2): WinRate =>
++      ({ rate, lower, upper, games: 0, decided: 0, seeds: 0, softFails: 0 });
++    expect(judge(wr(0.26, 0.3), false)).to.equal('promote-candidate');
++    expect(judge(wr(0.2, 0.24), false)).to.equal('reject');
++    expect(judge(wr(0.23, 0.27), false)).to.equal('need-more');
++    expect(judge(wr(0.23, 0.27), true)).to.equal('reject');
++    expect(judge(wr(0.251, 0.27), true)).to.equal('promote-candidate');
++    expect(passesGate(wr(0, 0, 0.42), wr(0, 0, 0.44))).to.equal(true);
++    expect(passesGate(wr(0, 0, 0.419), wr(0, 0, 0.44))).to.equal(false);
++  });
++});
++
++describe('selfplay · 挑战者生成', () => {
++  const keys = Object.keys(P1_PARAM_SPACE) as Array<keyof P1Params>;
++
++  it('只动 1~2 个参数，每个恰好一步，且不出范围', () => {
++    const rng = mulberry32(42);
++    const edge: P1Params = { ...DEFAULT_P1_PARAMS, ukeireTolerance: 4, dangerSuit: 1, defenseTilesLeftMax: 40 };
++    for (const champion of [DEFAULT_P1_PARAMS, edge]) {
++      for (let i = 0; i < 500; i++) {
++        const c = mutate(champion, rng);
++        const changed = keys.filter((k) => c[k] !== champion[k]);
++        expect(changed.length).to.be.within(1, 2);
++        for (const k of keys) {
++          const { min, max, step } = P1_PARAM_SPACE[k];
++          expect(c[k]).to.be.within(min, max);
++          if (changed.includes(k)) expect(Math.abs(c[k] - champion[k])).to.equal(step);
++        }
++      }
++    }
++  });
++
++  it('paramsKey 对相同参数相同、不同参数不同', () => {
++    expect(paramsKey({ ...DEFAULT_P1_PARAMS })).to.equal(paramsKey(DEFAULT_P1_PARAMS));
++    expect(paramsKey({ ...DEFAULT_P1_PARAMS, dangerHonor: 2 })).to.not.equal(paramsKey(DEFAULT_P1_PARAMS));
++  });
++});

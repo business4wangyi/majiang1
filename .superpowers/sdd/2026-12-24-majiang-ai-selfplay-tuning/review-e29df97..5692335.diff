@@ -1,0 +1,444 @@
+# Review package: e29df97..5692335
+
+## Commits
+5692335 feat(majiang): P1 防守开关、危险度、有效牌容差改为可调参数，默认值 800 局逐局等价
+
+## Files changed
+ scripts/training/majiang/selfplay/harness.ts       |  4 +-
+ src/majiang/strategy/agents/ai-player.ts           | 11 +++-
+ src/majiang/strategy/heuristics/defense-mode.ts    | 15 ++++-
+ src/majiang/strategy/heuristics/discard-ranker.ts  | 40 ++++++++----
+ .../strategy/heuristics/p1-default-params.ts       | 11 ++++
+ src/majiang/strategy/heuristics/p1-params.ts       | 32 ++++++++++
+ tests/majiang/p1-params.test.ts                    | 72 ++++++++++++++++++++++
+ 7 files changed, 167 insertions(+), 18 deletions(-)
+
+## Diff
+diff --git a/scripts/training/majiang/selfplay/harness.ts b/scripts/training/majiang/selfplay/harness.ts
+index bade09d..8140cd0 100644
+--- a/scripts/training/majiang/selfplay/harness.ts
++++ b/scripts/training/majiang/selfplay/harness.ts
+@@ -1,21 +1,22 @@
+ import { setAutoPlayMode, setDebugMode } from '../../../../src/majiang/config/runtime-state';
+ import { GameState } from '../../../../src/majiang/core/game';
+ import { TileManager } from '../../../../src/majiang/core/tile-manager';
+ import { GameSession } from '../../../../src/majiang/session/game-session';
+ import { AIPlayer } from '../../../../src/majiang/strategy/agents/ai-player';
+ import { GameEventHandler } from '../../../../src/majiang/ui/game-event-handler';
+ import { displayManager } from '../../../../src/majiang/ui/display-manager';
+ import { setLogLevel, LogLevel } from '../../../../src/majiang/tools/logger';
+ import { mulberry32 } from './rng';
++import { DEFAULT_P1_PARAMS, P1Params } from '../../../../src/majiang/strategy/heuristics/p1-params';
+ 
+-export type PlayerSpec = { strategy: 'legacy' } | { strategy: 'p1' };
++export type PlayerSpec = { strategy: 'legacy' } | { strategy: 'p1'; params?: P1Params };
+ 
+ export interface GameOutcome {
+   seed: number;
+   challengerSeat: number;
+   bankerSeat: number;
+   /** 本局胜者座位；空数组 = 流局 */
+   winners: number[];
+   /** 对局抛错（不计入胜负统计） */
+   softFail: boolean;
+   /** softFail 时的错误信息 */
+@@ -48,20 +49,21 @@ async function playUntilEnd(this: any): Promise<void> {
+       }
+       this.nextTurn();
+     }
+   } finally {
+     await this.handleGameEnd();
+   }
+ }
+ 
+ function applySpec(ai: AIPlayer, spec: PlayerSpec): void {
+   ai.setDiscardStrategy(spec.strategy);
++  ai.setP1Params(spec.strategy === 'p1' ? spec.params ?? DEFAULT_P1_PARAMS : DEFAULT_P1_PARAMS);
+ }
+ 
+ export function createHarness() {
+   setAutoPlayMode(true);
+   setDebugMode(false);
+   setLogLevel(LogLevel.ERROR);
+   const session = GameSession.create({ mode: 'auto' });
+   const handler = (session as any).handler as GameEventHandler;
+   const game = session.game;
+   const ais = game.getAllPlayers().filter((p): p is AIPlayer => p instanceof AIPlayer);
+diff --git a/src/majiang/strategy/agents/ai-player.ts b/src/majiang/strategy/agents/ai-player.ts
+index 26b8150..bd19f19 100644
+--- a/src/majiang/strategy/agents/ai-player.ts
++++ b/src/majiang/strategy/agents/ai-player.ts
+@@ -3,52 +3,59 @@ import { Player, PlayerType } from '../../core/player';
+ import { Tile, TileType } from '../../core/tile';
+ import { GameEventHandler } from '../../ui/game-event-handler';
+ import { AUTO_PLAY_MODE } from '../../config/runtime-state';
+ import { WinConditions } from '../../core/win-conditions/win-conditions-main';
+ import { chooseDiscardIndexRespectingGhost, pickDiscardIndex } from '../heuristics/discard-ranker';
+ import { pickDiscardIndexByEv } from '../heuristics/ev-discard-evaluator';
+ import { GhostIdentity } from '../../core/ghost';
+ import { bestChiIndex, shouldGang, shouldPeng } from '../heuristics/call-evaluator';
+ import { RuleEngine } from '../../core/rule-engine';
+ import { isDefenseMode } from '../heuristics/defense-mode';
++import { DEFAULT_P1_PARAMS, P1Params } from '../heuristics/p1-params';
+ 
+ /** 弃牌策略：legacy=旧权重（默认）；p1=向听排序；p2=期望值（试用，需显式打开） */
+ export type DiscardStrategy = 'p1' | 'p2' | 'legacy';
+ 
+ function resolveDiscardStrategy(explicit?: DiscardStrategy): DiscardStrategy {
+   if (explicit === 'p1' || explicit === 'p2' || explicit === 'legacy') return explicit;
+   // 试用开关：MAJIANG_DISCARD_STRATEGY=p1|p2
+   const env = process.env.MAJIANG_DISCARD_STRATEGY;
+   if (env === 'p1' || env === 'p2') return env;
+   return 'legacy';
+ }
+ 
+ export class AIPlayer extends Player {
+   private static idCounter = 1;
+ 
+   private visibleDiscards: Tile[] = [];
+   private discardStrategy: DiscardStrategy = 'legacy';
+   private ghostTile: GhostIdentity | null = null;
+   private tableInfo: { tilesLeft: number; opponentMeldCounts: number[] } | null = null;
++  private p1Params: P1Params = DEFAULT_P1_PARAMS;
+ 
+   public setVisibleDiscards(tiles: Tile[]): void {
+     this.visibleDiscards = tiles.map(t => t.clone());
+   }
+ 
+   public setGhostTile(ghost: GhostIdentity | null): void {
+     this.ghostTile = ghost;
+   }
+ 
+   public setTableInfo(info: { tilesLeft: number; opponentMeldCounts: number[] }): void {
+     this.tableInfo = { tilesLeft: info.tilesLeft, opponentMeldCounts: [...info.opponentMeldCounts] };
+   }
+ 
++  /** 仅影响 P1 策略 */
++  public setP1Params(params: P1Params): void {
++    this.p1Params = { ...params };
++  }
++
+   public setDiscardStrategy(strategy: DiscardStrategy): void {
+     this.discardStrategy = strategy;
+   }
+ 
+   public getDiscardStrategy(): DiscardStrategy {
+     return this.discardStrategy;
+   }
+ 
+   /** 鸣牌意愿：P1 按向听评估；其他策略一律做（吃返回 undefined 即沿用原选组） */
+   public decideCall(action: 'peng' | 'gang', tile: Tile): boolean;
+@@ -321,23 +328,23 @@ export class AIPlayer extends Player {
+         if (index >= 0 && index < this.handTiles.length) {
+           debugLog(`AI P2期望值选择索引 ${index}: ${this.handTiles[index].toString()}`);
+           return index;
+         }
+         return this.pickFallbackDiscardIndex();
+       }
+ 
+       const defense = this.tableInfo !== null && isDefenseMode({
+         ...this.tableInfo,
+         ownShanten: RuleEngine.calculateShanten(this, this.ghostTile),
+-      });
++      }, this.p1Params);
+       const index = pickDiscardIndex(
+-        { ...ctx, defense },
++        { ...ctx, defense, params: this.p1Params },
+         (i, tile) => this.evaluateTileValue(tile, i)
+       );
+       if (index >= 0 && index < this.handTiles.length) {
+         debugLog(`AI P1排序选择索引 ${index}: ${this.handTiles[index].toString()}`);
+         return index;
+       }
+       return this.pickFallbackDiscardIndex();
+     } catch (error) {
+       errorLog(`AI出牌决策发生错误: ${error instanceof Error ? error.message : error}`);
+       errorLog(`错误堆栈: ${error instanceof Error ? error.stack : '无堆栈信息'}`);
+diff --git a/src/majiang/strategy/heuristics/defense-mode.ts b/src/majiang/strategy/heuristics/defense-mode.ts
+index 6252eb6..ab86117 100644
+--- a/src/majiang/strategy/heuristics/defense-mode.ts
++++ b/src/majiang/strategy/heuristics/defense-mode.ts
+@@ -1,16 +1,25 @@
++import { DEFAULT_P1_PARAMS, P1Params } from './p1-params';
++
+ export interface DefenseModeInput {
+   /** 牌墙剩余张数 */
+   tilesLeft: number;
+   /** 各对手副露组数（revealedSets.length） */
+   opponentMeldCounts: number[];
+   /** 自己出牌前（含刚摸的牌）的向听，已认本局鬼 */
+   ownShanten: number;
+ }
+ 
+ /**
+- * 后期防守开关：牌墙将尽 + 有对手已鸣两组 + 自己离听牌还远。
++ * 后期防守开关：牌墙将尽 + 有对手已鸣够组数 + 自己离听牌还远（阈值见 P1Params）。
+  * ponytail: 只看副露数与牌墙，不读对手弃牌节奏；升级路径为按对手弃牌推断听牌概率。
+  */
+-export function isDefenseMode({ tilesLeft, opponentMeldCounts, ownShanten }: DefenseModeInput): boolean {
+-  return tilesLeft <= 24 && opponentMeldCounts.some((n) => n >= 2) && ownShanten >= 2;
++export function isDefenseMode(
++  { tilesLeft, opponentMeldCounts, ownShanten }: DefenseModeInput,
++  params: P1Params = DEFAULT_P1_PARAMS
++): boolean {
++  return (
++    tilesLeft <= params.defenseTilesLeftMax &&
++    opponentMeldCounts.some((n) => n >= params.defenseOpponentMeldsMin) &&
++    ownShanten >= params.defenseOwnShantenMin
++  );
+ }
+diff --git a/src/majiang/strategy/heuristics/discard-ranker.ts b/src/majiang/strategy/heuristics/discard-ranker.ts
+index 5095e24..5df0f73 100644
+--- a/src/majiang/strategy/heuristics/discard-ranker.ts
++++ b/src/majiang/strategy/heuristics/discard-ranker.ts
+@@ -1,25 +1,28 @@
+ import { Player, PlayerType } from '../../core/player';
+ import { Tile, TileType } from '../../core/tile';
+ import { TileSet } from '../../core/rule-types';
+ import { RuleEngine } from '../../core/rule-engine';
+ import { calculateShanten } from '../../core/shanten';
+ import { GhostIdentity, isGhostTile } from '../../core/ghost';
++import { DEFAULT_P1_PARAMS, P1Params } from './p1-params';
+ 
+ export interface DiscardRankContext {
+   handTiles: Tile[];
+   revealedSets: TileSet[];
+   visibleDiscards?: Tile[];
+   /** 本局鬼；有值时优先留鬼，并用认鬼听牌结果挑选弃牌 */
+   ghost?: GhostIdentity | null;
+   /** 后期防守：true 时危险度排第一（见 defense-mode.ts） */
+   defense?: boolean;
++  /** P1 可调参数；不传用默认值 */
++  params?: P1Params;
+ }
+ 
+ export interface DiscardCandidateScore {
+   index: number;
+   tile: Tile;
+   shantenAfter: number;
+   ukeire: number;
+   danger: number;
+   legacyValue: number;
+ }
+@@ -73,63 +76,76 @@ function countUkeire(
+       total += Math.max(0, 4 - (seen.get(tileKey(drawn)) ?? 0));
+     }
+   }
+   return total;
+ }
+ 
+ function tileKey(t: Tile): string {
+   return `${t.type}-${t.value}`;
+ }
+ 
+-function scoreDanger(tile: Tile, visibleDiscards: Tile[] | undefined): number {
++function scoreDanger(tile: Tile, visibleDiscards: Tile[] | undefined, params: P1Params): number {
+   const seen = new Set((visibleDiscards ?? []).map(tileKey));
+   if (seen.has(tileKey(tile))) return 0;
+-  if (tile.type === TileType.FENG || tile.type === TileType.JIAN) return 1;
+-  return 2;
++  if (tile.type === TileType.FENG || tile.type === TileType.JIAN) return params.dangerHonor;
++  return params.dangerSuit;
++}
++
++/**
++ * 候选排序：防守时危险度第一；否则向听 → 有效牌（差距在容差内跳过）→ 危险度 → 有效牌 → 旧权重 → 下标。
++ * ponytail: 容差比较不满足传递性，排序结果依赖输入顺序但仍确定；需要严格全序时改为按有效牌分桶。
++ */
++export function compareDiscardCandidates(
++  a: DiscardCandidateScore,
++  b: DiscardCandidateScore,
++  defense: boolean,
++  params: P1Params
++): number {
++  if (defense && a.danger !== b.danger) return a.danger - b.danger;
++  if (a.shantenAfter !== b.shantenAfter) return a.shantenAfter - b.shantenAfter;
++  if (Math.abs(a.ukeire - b.ukeire) > params.ukeireTolerance) return b.ukeire - a.ukeire;
++  if (a.danger !== b.danger) return a.danger - b.danger;
++  if (a.ukeire !== b.ukeire) return b.ukeire - a.ukeire;
++  if (a.legacyValue !== b.legacyValue) return a.legacyValue - b.legacyValue;
++  return a.index - b.index;
+ }
+ 
+ export function scoreDiscardCandidates(
+   ctx: DiscardRankContext,
+   legacyValueAt: (index: number, tile: Tile) => number = () => 0
+ ): DiscardCandidateScore[] {
++  const params = ctx.params ?? DEFAULT_P1_PARAMS;
+   const { handTiles, revealedSets } = ctx;
+   const ghost = ctx.ghost ?? null;
+   const seen = countSeen(ctx);
+   const meldCount = revealedSets.length;
+   const byKind = new Map<string, { shantenAfter: number; ukeire: number }>();
+   const scores: DiscardCandidateScore[] = handTiles.map((tile, index) => {
+     let cached = byKind.get(tileKey(tile));
+     if (!cached) {
+       const rest = handTiles.filter((_, i) => i !== index);
+       const shantenAfter = calculateShanten(rest, meldCount, ghost);
+       cached = { shantenAfter, ukeire: countUkeire(rest, meldCount, shantenAfter, seen, ghost) };
+       byKind.set(tileKey(tile), cached);
+     }
+     const { shantenAfter, ukeire } = cached;
+     return {
+       index,
+       tile,
+       shantenAfter,
+       ukeire,
+-      danger: scoreDanger(tile, ctx.visibleDiscards),
++      danger: scoreDanger(tile, ctx.visibleDiscards, params),
+       legacyValue: legacyValueAt(index, tile)
+     };
+   });
+ 
+-  scores.sort((a, b) => {
+-    if (ctx.defense && a.danger !== b.danger) return a.danger - b.danger;
+-    if (a.shantenAfter !== b.shantenAfter) return a.shantenAfter - b.shantenAfter;
+-    if (a.ukeire !== b.ukeire) return b.ukeire - a.ukeire;
+-    if (a.danger !== b.danger) return a.danger - b.danger;
+-    if (a.legacyValue !== b.legacyValue) return a.legacyValue - b.legacyValue;
+-    return a.index - b.index;
+-  });
++  scores.sort((a, b) => compareDiscardCandidates(a, b, Boolean(ctx.defense), params));
+   return scores;
+ }
+ 
+ function discardKeepsTing(
+   ctx: DiscardRankContext,
+   dropIndex: number,
+   ghost: GhostIdentity
+ ): boolean {
+   const probe = cloneProbe(ctx.handTiles, ctx.revealedSets, dropIndex);
+   return RuleEngine.isTing(probe, ghost);
+diff --git a/src/majiang/strategy/heuristics/p1-default-params.ts b/src/majiang/strategy/heuristics/p1-default-params.ts
+new file mode 100644
+index 0000000..018a361
+--- /dev/null
++++ b/src/majiang/strategy/heuristics/p1-default-params.ts
+@@ -0,0 +1,11 @@
++import type { P1Params } from './p1-params';
++
++/** P1 默认参数：自我对弈循环晋级后整文件覆盖，手改会被覆盖 */
++export const DEFAULT_P1_PARAMS: P1Params = {
++  defenseTilesLeftMax: 24,
++  defenseOpponentMeldsMin: 2,
++  defenseOwnShantenMin: 2,
++  dangerHonor: 1,
++  dangerSuit: 2,
++  ukeireTolerance: 0,
++};
+diff --git a/src/majiang/strategy/heuristics/p1-params.ts b/src/majiang/strategy/heuristics/p1-params.ts
+new file mode 100644
+index 0000000..0c2ea2c
+--- /dev/null
++++ b/src/majiang/strategy/heuristics/p1-params.ts
+@@ -0,0 +1,32 @@
++/** P1 可调参数；自我对弈循环（scripts/training/majiang/selfplay）在 P1_PARAM_SPACE 内爬山 */
++export interface P1Params {
++  /** 防守开关：牌墙剩余张数 ≤ 此值 */
++  defenseTilesLeftMax: number;
++  /** 防守开关：至少一个对手副露组数 ≥ 此值 */
++  defenseOpponentMeldsMin: number;
++  /** 防守开关：自己向听 ≥ 此值 */
++  defenseOwnShantenMin: number;
++  /** 场上未出现过的字牌危险值 */
++  dangerHonor: number;
++  /** 场上未出现过的数牌危险值 */
++  dangerSuit: number;
++  /** 有效牌数相差 ≤ 此值时先比危险度 */
++  ukeireTolerance: number;
++}
++
++export interface ParamRange {
++  min: number;
++  max: number;
++  step: number;
++}
++
++export const P1_PARAM_SPACE: Record<keyof P1Params, ParamRange> = {
++  defenseTilesLeftMax: { min: 12, max: 40, step: 4 },
++  defenseOpponentMeldsMin: { min: 1, max: 3, step: 1 },
++  defenseOwnShantenMin: { min: 1, max: 4, step: 1 },
++  dangerHonor: { min: 0, max: 3, step: 1 },
++  dangerSuit: { min: 1, max: 3, step: 1 },
++  ukeireTolerance: { min: 0, max: 4, step: 1 },
++};
++
++export { DEFAULT_P1_PARAMS } from './p1-default-params';
+diff --git a/tests/majiang/p1-params.test.ts b/tests/majiang/p1-params.test.ts
+new file mode 100644
+index 0000000..587a1d6
+--- /dev/null
++++ b/tests/majiang/p1-params.test.ts
+@@ -0,0 +1,72 @@
++import { expect } from 'chai';
++import { Tile, TileType } from '../../src/majiang/core/tile';
++import { isDefenseMode } from '../../src/majiang/strategy/heuristics/defense-mode';
++import {
++  compareDiscardCandidates,
++  DiscardCandidateScore,
++  pickDiscardIndex,
++} from '../../src/majiang/strategy/heuristics/discard-ranker';
++import { DEFAULT_P1_PARAMS, P1_PARAM_SPACE, P1Params } from '../../src/majiang/strategy/heuristics/p1-params';
++
++const W = TileType.WAN, S = TileType.TIAO, P = TileType.TONG, F = TileType.FENG, J = TileType.JIAN;
++let nextId = 1;
++const hand = (spec: Array<[TileType, number]>) => spec.map(([t, v]) => new Tile(t, v, nextId++));
++const isHonor = (t: Tile) => t.type === F || t.type === J;
++
++describe('p1-params · 默认值与搜索范围', () => {
++  it('默认值与改造前写死的数一致', () => {
++    expect(DEFAULT_P1_PARAMS).to.deep.equal({
++      defenseTilesLeftMax: 24,
++      defenseOpponentMeldsMin: 2,
++      defenseOwnShantenMin: 2,
++      dangerHonor: 1,
++      dangerSuit: 2,
++      ukeireTolerance: 0,
++    });
++  });
++
++  it('搜索范围与设计文档一致，且默认值落在范围内、在步长格点上', () => {
++    expect(P1_PARAM_SPACE).to.deep.equal({
++      defenseTilesLeftMax: { min: 12, max: 40, step: 4 },
++      defenseOpponentMeldsMin: { min: 1, max: 3, step: 1 },
++      defenseOwnShantenMin: { min: 1, max: 4, step: 1 },
++      dangerHonor: { min: 0, max: 3, step: 1 },
++      dangerSuit: { min: 1, max: 3, step: 1 },
++      ukeireTolerance: { min: 0, max: 4, step: 1 },
++    });
++    for (const k of Object.keys(P1_PARAM_SPACE) as Array<keyof P1Params>) {
++      const { min, max, step } = P1_PARAM_SPACE[k];
++      const v = DEFAULT_P1_PARAMS[k];
++      expect(v >= min && v <= max && (v - min) % step === 0, k).to.equal(true);
++    }
++  });
++});
++
++describe('p1-params · 策略读参数', () => {
++  it('防守开关读牌墙上限', () => {
++    const input = { tilesLeft: 30, opponentMeldCounts: [2, 0, 0], ownShanten: 2 };
++    expect(isDefenseMode(input)).to.equal(false);
++    expect(isDefenseMode(input, { ...DEFAULT_P1_PARAMS, defenseTilesLeftMax: 32 })).to.equal(true);
++  });
++
++  it('危险度读字牌/数牌参数（防守时危险度排第一）', () => {
++    const tiles = hand([
++      [W, 1], [W, 4], [W, 7], [S, 2], [S, 5], [S, 8], [P, 3],
++      [P, 6], [P, 9], [F, 1], [F, 2], [F, 3], [F, 4], [J, 1],
++    ]);
++    const pick = (params?: P1Params) =>
++      tiles[pickDiscardIndex({ handTiles: tiles, revealedSets: [], visibleDiscards: [], defense: true, params })];
++    expect(isHonor(pick())).to.equal(true);
++    expect(isHonor(pick({ ...DEFAULT_P1_PARAMS, dangerHonor: 3, dangerSuit: 1 }))).to.equal(false);
++  });
++
++  it('有效牌容差：差距在容差内改看危险度', () => {
++    const tile = new Tile(W, 5, nextId++);
++    const a: DiscardCandidateScore = { index: 0, tile, shantenAfter: 1, ukeire: 20, danger: 2, legacyValue: 0 };
++    const b: DiscardCandidateScore = { index: 1, tile, shantenAfter: 1, ukeire: 18, danger: 0, legacyValue: 0 };
++    const cmp = (tol: number) => compareDiscardCandidates(a, b, false, { ...DEFAULT_P1_PARAMS, ukeireTolerance: tol });
++    expect(cmp(0)).to.be.below(0);
++    expect(cmp(1)).to.be.below(0);
++    expect(cmp(2)).to.be.above(0);
++  });
++});

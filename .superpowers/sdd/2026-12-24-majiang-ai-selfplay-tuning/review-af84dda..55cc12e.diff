@@ -1,0 +1,627 @@
+# Review package: af84dda..55cc12e
+
+## Commits
+55cc12e fix(majiang): 自我对弈循环按终审修正（防守范围放宽、无变化挑战者、留出集写回门槛、环境变量校验）
+
+## Files changed
+ .../plans/2026-12-24-majiang-ai-selfplay-tuning.md |   6 +-
+ ...2026-12-24-majiang-ai-selfplay-tuning-design.md |  17 +++-
+ scripts/training/majiang/selfplay/report.ts        |  19 ++--
+ scripts/training/majiang/selfplay/selfplay-loop.ts | 112 +++++++++++++++------
+ scripts/training/majiang/selfplay/stats.ts         |  10 +-
+ src/majiang/strategy/heuristics/p1-params.ts       |   2 +-
+ tests/majiang/p1-params.test.ts                    |   2 +-
+ tests/majiang/selfplay-tuning.test.ts              |  19 +++-
+ 8 files changed, 135 insertions(+), 52 deletions(-)
+
+## Diff
+diff --git a/docs/superpowers/plans/2026-12-24-majiang-ai-selfplay-tuning.md b/docs/superpowers/plans/2026-12-24-majiang-ai-selfplay-tuning.md
+index f57cb4e..92c8f84 100644
+--- a/docs/superpowers/plans/2026-12-24-majiang-ai-selfplay-tuning.md
++++ b/docs/superpowers/plans/2026-12-24-majiang-ai-selfplay-tuning.md
+@@ -46,26 +46,26 @@ graph TB
+   S --> L
+   M --> L
+   R --> L
+   L -->|"写回"| PD
+ ```
+ 
+ ## Global Constraints
+ 
+ - 不改 `src/majiang/ui/`，不改规则判定（胡、吃、碰、杠、胜负）；core 只加可选参数，不传时行为不变（线上仍用 `Math.random()`）。
+ - 全部参数默认值与当前 P1 代码一致：牌墙上限 24、对手副露下限 2、自己向听下限 2、字牌危险 1、数牌危险 2、有效牌容差 0。
+-- 搜索范围：牌墙上限 12~40 步长 4；对手副露下限 1~3 步长 1；自己向听下限 1~4 步长 1；字牌危险 0~3 步长 1；数牌危险 1~3 步长 1；有效牌容差 0~4 步长 1。
++- 搜索范围：牌墙上限 12~72 步长 4（终审放宽：实测默认 24 时防守几乎不触发）；对手副露下限 1~3 步长 1；自己向听下限 1~4 步长 1；字牌危险 0~3 步长 1；数牌危险 1~3 步长 1；有效牌容差 0~4 步长 1。
+ - 复式：一个种子 4 局，牌山相同，**庄家固定座位 0**，挑战者依次坐座位 0、1、2、3。
+ - 胜局占比 = 挑战者胜局数 / 有胜负的局数（平局、出错局不计）；误差按种子为单位算，95% 置信区间。
+-- 晋级：第一批 250 种子（1000 局），下限 > 25% 进闸门，上限 < 25% 落选，否则补 500 种子（累计 750 种子 / 3000 局）再看下限 > 25%。
++- 晋级：第一批 250 种子（1000 局），下限 > 25% 进闸门，上限 < 25% 落选，否则补 500 种子（累计 750 种子 / 3000 局）再看下限 > 25%。恰好 25% 且区间宽度为 0（打法与冠军完全相同）记为「无变化」：不补第二批、不跑闸门、不计入连续落选。
+ - 回归闸门：同一组闸门种子上「挑战者 对 3 个旧版 AI」的胜局占比 ≥ 第 0 代同口径成绩 − 2 个百分点。
+-- 停止：连续 20 个挑战者落选，或总时长满 8 小时；最终冠军自动写回默认参数（与第 0 代不同时才写）。
++- 停止：连续 20 个挑战者落选，或总时长满 8 小时；最终冠军与第 0 代不同、且留出集「最终冠军 对 3 个第 0 代」置信区间下限 > 25% 时才自动写回默认参数；报告写明写回与否及原因。
+ - 冠军存档 `models/majiang/selfplay/champions.json` 与报告 `models/majiang/selfplay/report.md` 入库；`*.log`（已被 `.gitignore` 忽略）和 `/tmp/majiang-selfplay/` 下的临时导出不入库。
+ - 提交：中文提交说明；本仓默认不主动提交，执行到提交步骤时须已获用户授权；每次提交后必须 `git push`。
+ - 现有 `scripts/training/majiang/battle-p1-vs-legacy-1000.ts` 不改（新评测入口另建，旧脚本保留作历史对照）。
+ 
+ ---
+ 
+ ### Task 1: 洗牌可传随机源（core 可复现）
+ 
+ **Files:**
+ - Create: `scripts/training/majiang/selfplay/rng.ts`
+diff --git a/docs/superpowers/specs/2026-12-24-majiang-ai-selfplay-tuning-design.md b/docs/superpowers/specs/2026-12-24-majiang-ai-selfplay-tuning-design.md
+index b02f13b..e9af980 100644
+--- a/docs/superpowers/specs/2026-12-24-majiang-ai-selfplay-tuning-design.md
++++ b/docs/superpowers/specs/2026-12-24-majiang-ai-selfplay-tuning-design.md
+@@ -51,74 +51,83 @@
+ - **以种子为单位**算误差。同一副牌的 4 局结果相关，不能当成 4 个独立样本。
+ - 挑战者胜局占比 = 挑战者胜局数 / 有胜负的局数（与现有脚本口径一致，平局不计入）。
+ - 输出：胜局占比、95% 置信区间（统计误差范围）上下限、局数、种子数。
+ 
+ ## 3. 可调参数
+ 
+ 全部参数默认值与当前 P1 代码一致。
+ 
+ | 参数 | 默认值 | 搜索范围 | 步长 | 作用 |
+ |---|---|---|---|---|
+-| 防守开关：牌墙剩余张数上限 | 24 | 12~40 | 4 | 牌墙少于多少张时考虑防守 |
++| 防守开关：牌墙剩余张数上限 | 24 | 12~72 | 4 | 牌墙少于多少张时考虑防守 |
+ | 防守开关：对手副露组数下限 | 2 | 1~3 | 1 | 至少有一个对手鸣了这么多组 |
+ | 防守开关：自己向听下限 | 2 | 1~4 | 1 | 自己离听牌至少还差这么多步 |
+ | 危险度：字牌 | 1 | 0~3 | 1 | 场上未出现过的字牌危险值 |
+ | 危险度：数牌 | 2 | 1~3 | 1 | 场上未出现过的数牌危险值 |
+ | 有效牌容差 | 0 | 0~4 | 1 | 有效牌数相差在这几张以内时，改看危险度 |
+ 
+ 说明：
+ 
++- 牌墙上限范围：实测默认 24 张时防守几乎不触发（对局多在牌墙剩 30~80 张时结束），故放宽到 72。
+ - 「场上已打出过的牌」危险度固定为 0，不作为参数。
+ - 前期方案里的「鸣牌上限向听」已去掉。现有吃碰逻辑已经只在能降向听时才鸣，再加一个上限没有明确收益，反而多一个要调的值。
+ 
+ **默认值一致性检查（必须通过）**：改造前，先用固定种子 200 个（800 局）跑一次当前代码，记下每局胜者。改造后用默认参数跑同样的种子，每局胜者必须完全一致。不一致则说明改造改变了行为，停止并排查。
+ 
+ ## 4. 自我对弈循环
+ 
+ ### 4.1 流程
+ 
+ ```mermaid
+ graph TB
+   C0["第0代冠军 默认参数"] --> M["挑战者生成 随机选1到2个参数 在范围内移动一步"]
+   M --> E1["第一批 250个种子 共1000局 挑战者 对 3个冠军"]
+   E1 --> D1{"置信区间下限 大于 25"}
++  E1 --> NC{"恰好25 且区间宽度为0"}
++  NC -->|"是"| N0["无变化 打法同冠军 不计入连续落选"]
++  N0 --> S
+   D1 -->|"是"| R["回归闸门 同种子 挑战者 对 3个旧版AI 不低于第0代 2个百分点"]
+   D1 -->|"否"| D2{"置信区间上限 小于 25"}
+   D2 -->|"是"| L["落选"]
+   D2 -->|"否"| E2["补第二批 500个种子 累计 750个种子 共3000局"]
+   E2 --> D3{"置信区间下限 大于 25"}
+   D3 -->|"是"| R
+   D3 -->|"否"| L
+   R -->|"通过"| P["晋级 成为新冠军 存档"]
+   R -->|"不通过"| L
+   P --> S{"停止条件"}
+   L --> S
+   S -->|"未满足"| M
+-  S -->|"连续20个落选 或 满8小时"| F["最终冠军 写入游戏默认参数 生成报告"]
++  S -->|"连续20个落选 或 满8小时"| F["最终对比 生成报告"]
++  F --> H{"留出集 冠军对3个第0代 置信区间下限 大于 25"}
++  H -->|"是"| W["写入游戏默认参数"]
++  H -->|"否"| K["不写回 保留原默认参数"]
+ ```
+ 
+ ### 4.2 挑战者生成
+ 
+ - 每次从当前冠军出发，随机选 1 或 2 个参数，在搜索范围内向上或向下移动一步。
+ - 冠军的每个参数值都不会超出范围。
+ - 同一个挑战者参数组合只评测一次（记录在报告里，避免重复浪费时间）。
+ 
+ ### 4.3 晋级门槛
+ 
+ - **「对 3 个冠军」**：挑战者坐一个座位，其余 3 个座位都是当前冠军参数。冠军之间互为对手，本身的理论胜局占比为 25%。
+ - **两段式判定**：先打 1000 局；判不出来再补到 3000 局。
+ - **回归闸门**：挑战者必须通过回归闸门，才算晋级。用同一组种子打「挑战者对 3 个旧版 AI」，成绩不能比第 0 代低 2 个百分点以上。这一步是防止「赢了冠军，却变弱」的循环克制。
+ 
+ ### 4.4 停止与输出
+ 
+ - 停止条件：连续 20 个挑战者落选，或总时长满 8 小时。两者满足其一即停。
+-- 最终冠军自动写入游戏默认参数文件（即 P1 AI 的默认参数），并生成报告。
++- 最终冠军与第 0 代不同，且留出集（一组新种子上「最终冠军 对 3 个第 0 代」）置信区间下限 > 25% 时，才自动写入游戏默认参数文件（即 P1 AI 的默认参数）；否则不写回。报告写明写回与否及原因。
++- 「无变化」挑战者（对冠军恰好 25% 且置信区间宽度为 0，即打法与冠军完全相同）：不补第二批、不跑闸门、不计入连续落选，报告单独计数。
++- 循环中途出错：已有第 0 代基线时仍生成报告（停止原因为「出错中止」，最终对比标为未跑），不写回默认参数。
+ - 报告内容：每代冠军参数、每代胜局占比与置信区间、回归闸门结果、停止原因。
+ 
+ ## 5. 模块与改动范围
+ 
+ | 文件 | 改动 | 归属层 |
+ |---|---|---|
+ | `src/majiang/core/tile.ts` | 洗牌函数加可选随机源参数 | core（只加参数，不改规则） |
+ | `src/majiang/core/tile-manager.ts` | 透传随机源 | core |
+ | `src/majiang/core/game.ts` | 不改（评测脚本直接设公开字段 `bankerIndex`） | — |
+ | `src/majiang/strategy/heuristics/` | 新增参数定义与读取；危险度、防守开关、容差读取参数 | strategy |
+@@ -151,12 +160,12 @@ graph TB
+ | 评测偏差 | 庄家或座位不均衡会让结果偏向某一方 | 庄家固定、挑战者轮换座位（第 2.2 节） |
+ 
+ ## 8. 本期不做
+ 
+ - ~~向听计算缓存~~：已改为先行完成单局提速（评测脚本去空等 + 向听/有效牌计算去克隆、同种牌复用），1000 局 1047 秒 → 25 秒，逐局决策指纹与优化前一致（`scripts/training/majiang/perf-equivalence.ts`）。鬼牌局「打后仍听」检查仍走完整胡牌判定，约 140 毫秒/局，未优化。
+ - 种群进化、贝叶斯优化：参数只有 6 个，单爬山足够。
+ - 蒙特卡洛模拟、神经网络：另立设计。
+ 
+ ## 9. 待确认
+ 
+-- 第 4.4 节「冠军自动写入默认参数」：按你选择的「回归闸门通过即自动换」执行。如果希望最终换默认前先看报告，告诉我改成人工确认。
++- 第 4.4 节「冠军自动写入默认参数」：按你选择的「回归闸门通过即自动换」执行。终审补充：写回前另需通过留出集门槛（见 4.4）。如果希望最终换默认前先看报告，告诉我改成人工确认。
+ - 第 2.2 节已改回「庄家固定座位 0、挑战者轮换」（理由见 2.2 修订说明）。
+diff --git a/scripts/training/majiang/selfplay/report.ts b/scripts/training/majiang/selfplay/report.ts
+index d198816..fc5fa77 100644
+--- a/scripts/training/majiang/selfplay/report.ts
++++ b/scripts/training/majiang/selfplay/report.ts
+@@ -2,20 +2,22 @@ import { P1_PARAM_SPACE, P1Params } from '../../../../src/majiang/strategy/heuri
+ import type { WinRate } from './stats';
+ 
+ const KEYS = Object.keys(P1_PARAM_SPACE) as Array<keyof P1Params>;
+ 
+ export interface TrialRecord {
+   k: number;
+   params: P1Params;
+   vsChampion: WinRate;
+   gate: WinRate | null;
+   promoted: boolean;
++  /** 与冠军打法完全相同，未跑第二批与闸门 */
++  noChange: boolean;
+ }
+ 
+ export interface Generation {
+   gen: number;
+   params: P1Params;
+   fromTrial: number | null;
+   gate: WinRate;
+ }
+ 
+ export interface FinalCheck {
+@@ -37,50 +39,53 @@ export function renderDefaultParamsFile(p: P1Params): string {
+ const pct = (x: number) => `${(x * 100).toFixed(2)}%`;
+ const ci = (w: WinRate) => `${pct(w.rate)}（${pct(w.lower)} ~ ${pct(w.upper)}，${w.games} 局 / ${w.seeds} 种子）`;
+ const paramsText = (p: P1Params) => KEYS.map((k) => `${k}=${p[k]}`).join(' ');
+ 
+ export function renderReport(r: {
+   startedAt: string;
+   finishedAt: string;
+   stopReason: string;
+   generations: Generation[];
+   trials: TrialRecord[];
+-  finalCheck: FinalCheck;
+-  wroteDefaults: boolean;
++  finalCheck: FinalCheck | null;
++  writeReason: string;
+ }): string {
++  const fc = r.finalCheck;
++  const none = '未跑到最终对比';
+   const lines = [
+     '# 麻将 P1 自我对弈调参报告',
+     '',
+     `- 开始：${r.startedAt}`,
+     `- 结束：${r.finishedAt}`,
+     `- 停止原因：${r.stopReason}`,
+     `- 评测挑战者：${r.trials.length} 个；晋级：${r.generations.length - 1} 次`,
+-    `- 已写回游戏默认参数：${r.wroteDefaults ? '是' : '否'}`,
++    `- 打法无变化的挑战者：${r.trials.filter((t) => t.noChange).length} 个`,
++    `- 已写回游戏默认参数：${r.writeReason}`,
+     '',
+     '## 最终对比（同一组新种子）',
+     '',
+     '| 对局 | 胜局占比（95% 置信区间） |',
+     '|---|---|',
+-    `| 最终冠军 对 3 个旧版 AI | ${ci(r.finalCheck.championVsLegacy)} |`,
+-    `| 第 0 代 对 3 个旧版 AI | ${ci(r.finalCheck.gen0VsLegacy)} |`,
+-    `| 最终冠军 对 3 个第 0 代 | ${r.finalCheck.championVsGen0 ? ci(r.finalCheck.championVsGen0) : '冠军即第 0 代，未比'} |`,
++    `| 最终冠军 对 3 个旧版 AI | ${fc ? ci(fc.championVsLegacy) : none} |`,
++    `| 第 0 代 对 3 个旧版 AI | ${fc ? ci(fc.gen0VsLegacy) : none} |`,
++    `| 最终冠军 对 3 个第 0 代 | ${!fc ? none : fc.championVsGen0 ? ci(fc.championVsGen0) : '冠军即第 0 代，未比'} |`,
+     '',
+     '## 每代冠军',
+     '',
+     '| 代 | 来自挑战者 | 参数 | 闸门：对 3 个旧版 AI |',
+     '|---|---|---|---|',
+     ...r.generations.map((g) => `| ${g.gen} | ${g.fromTrial ?? '—'} | ${paramsText(g.params)} | ${ci(g.gate)} |`),
+     '',
+     '## 全部挑战者',
+     '',
+     '| 序号 | 参数 | 对 3 个冠军 | 闸门 | 结果 |',
+     '|---|---|---|---|---|',
+     ...r.trials.map(
+       (t) =>
+-        `| ${t.k} | ${paramsText(t.params)} | ${ci(t.vsChampion)} | ${t.gate ? ci(t.gate) : '—'} | ${t.promoted ? '晋级' : '落选'} |`
++        `| ${t.k} | ${paramsText(t.params)} | ${ci(t.vsChampion)} | ${t.gate ? ci(t.gate) : '—'} | ${t.noChange ? '无变化' : t.promoted ? '晋级' : '落选'} |`
+     ),
+     '',
+     '> 只调现有规则的权重，有天花板；突破需要蒙特卡洛或神经网络，另立设计。自动化通过 ≠ 人工验收通过。',
+     '',
+   ];
+   return lines.join('\n');
+ }
+diff --git a/scripts/training/majiang/selfplay/selfplay-loop.ts b/scripts/training/majiang/selfplay/selfplay-loop.ts
+index 62cb7d1..75f6d69 100644
+--- a/scripts/training/majiang/selfplay/selfplay-loop.ts
++++ b/scripts/training/majiang/selfplay/selfplay-loop.ts
+@@ -8,47 +8,72 @@
+  *   SELFPLAY_WRITE_DEFAULTS(1；0 = 不写回游戏默认参数，冒烟用)
+  */
+ import * as fs from 'fs';
+ import * as path from 'path';
+ import { DEFAULT_P1_PARAMS, P1Params } from '../../../../src/majiang/strategy/heuristics/p1-params';
+ import { evaluate, EvalJob, seedRange } from './evaluate';
+ import type { GameOutcome, PlayerSpec } from './harness';
+ import { mutate, paramsKey } from './mutate';
+ import { FinalCheck, Generation, renderDefaultParamsFile, renderReport, TrialRecord } from './report';
+ import { mulberry32 } from './rng';
+-import { challengerWinRate, judge, passesGate, WinRate } from './stats';
++import { challengerWinRate, holdoutPasses, judge, passesGate, WinRate } from './stats';
+ 
+-const env = (k: string, d: number) => (process.env[k] !== undefined ? Number(process.env[k]) : d);
++function env(k: string, d: number): number {
++  const v = process.env[k];
++  if (v === undefined) return d;
++  const n = Number(v);
++  if (v.trim() === '' || !Number.isFinite(n)) throw new Error(`环境变量 ${k} 须为数字: ${v}`);
++  return n;
++}
++function posInt(k: string, d: number): number {
++  const n = env(k, d);
++  if (!Number.isInteger(n) || n < 1) throw new Error(`环境变量 ${k} 须为不小于 1 的整数: ${n}`);
++  return n;
++}
+ const ROOT = path.join(__dirname, '../../../..');
+ const OUT_DIR = path.resolve(ROOT, process.env.SELFPLAY_OUT_DIR ?? 'models/majiang/selfplay');
+-const WORKERS = env('SELFPLAY_WORKERS', 8);
+-const S1 = env('SELFPLAY_STAGE1_SEEDS', 250);
+-const S2 = env('SELFPLAY_STAGE2_SEEDS', 500);
+-const GATE = env('SELFPLAY_GATE_SEEDS', 250);
+-const FINAL = env('SELFPLAY_FINAL_SEEDS', 250);
+-const MAX_REJECTS = env('SELFPLAY_MAX_REJECTS', 20);
+-const MAX_HOURS = env('SELFPLAY_MAX_HOURS', 8);
+-const WRITE_DEFAULTS = env('SELFPLAY_WRITE_DEFAULTS', 1) === 1;
+ const DEFAULT_PARAMS_FILE = path.join(ROOT, 'src/majiang/strategy/heuristics/p1-default-params.ts');
++let WORKERS = 8, S1 = 250, S2 = 500, GATE = 250, FINAL = 250, MAX_REJECTS = 20, MAX_HOURS = 8;
++let WRITE_DEFAULTS = true;
+ 
+ /** 种子区间互不重叠：基线 1~200 / 最终对比 800001~ / 闸门 900001~ / 第 k 个挑战者 1000000+k*10000~ */
+-const GATE_SEEDS = seedRange(900_001, 900_000 + GATE);
+-const FINAL_SEEDS = seedRange(800_001, 800_000 + FINAL);
++let GATE_SEEDS: number[] = [];
++let FINAL_SEEDS: number[] = [];
+ const trialBase = (k: number) => 1_000_000 + k * 10_000;
+ 
++/** 在主流程里调用，出错走统一的 catch */
++function loadConfig(): void {
++  WORKERS = posInt('SELFPLAY_WORKERS', 8);
++  S1 = posInt('SELFPLAY_STAGE1_SEEDS', 250);
++  S2 = posInt('SELFPLAY_STAGE2_SEEDS', 500);
++  GATE = posInt('SELFPLAY_GATE_SEEDS', 250);
++  FINAL = posInt('SELFPLAY_FINAL_SEEDS', 250);
++  MAX_REJECTS = posInt('SELFPLAY_MAX_REJECTS', 20);
++  MAX_HOURS = env('SELFPLAY_MAX_HOURS', 8);
++  if (MAX_HOURS <= 0) throw new Error(`环境变量 SELFPLAY_MAX_HOURS 须大于 0: ${MAX_HOURS}`);
++  if (S1 + S2 >= 10_000) throw new Error(`第一批 + 第二批种子数须小于 10000（每个挑战者的种子区间宽 10000）: ${S1 + S2}`);
++  if (GATE >= 100_000) throw new Error(`环境变量 SELFPLAY_GATE_SEEDS 须小于 100000（避免与挑战者种子重叠）: ${GATE}`);
++  if (FINAL >= 100_000) throw new Error(`环境变量 SELFPLAY_FINAL_SEEDS 须小于 100000（避免与闸门种子重叠）: ${FINAL}`);
++  const write = env('SELFPLAY_WRITE_DEFAULTS', 1);
++  if (write !== 0 && write !== 1) throw new Error(`环境变量 SELFPLAY_WRITE_DEFAULTS 须为 0 或 1: ${write}`);
++  WRITE_DEFAULTS = write === 1;
++  GATE_SEEDS = seedRange(900_001, 900_000 + GATE);
++  FINAL_SEEDS = seedRange(800_001, 800_000 + FINAL);
++}
++
+ const LEGACY: PlayerSpec = { strategy: 'legacy' };
+ const p1 = (params: P1Params): PlayerSpec => ({ strategy: 'p1', params });
+ 
+ const logFile = path.join(OUT_DIR, 'selfplay.log');
+ function log(line: string): void {
+   const msg = `${new Date().toISOString()} ${line}\n`;
+-  fs.appendFileSync(logFile, msg, 'utf8');
++  if (fs.existsSync(OUT_DIR)) fs.appendFileSync(logFile, msg, 'utf8');
+   process.stderr.write(msg);
+ }
+ 
+ /** 出错局超过 5% 说明对局本身有问题，继续跑只会得出错误结论 */
+ async function play(job: EvalJob): Promise<GameOutcome[]> {
+   const outcomes = await evaluate(job, WORKERS);
+   const failed = outcomes.filter((o) => o.softFail);
+   if (failed.length > outcomes.length * 0.05) {
+     throw new Error(`出错局过多 ${failed.length}/${outcomes.length}，首个错误：${failed[0].error ?? '未知'}`);
+   }
+@@ -60,38 +85,52 @@ async function rate(seeds: number[], challenger: PlayerSpec, opponent: PlayerSpe
+ }
+ 
+ function nextUnseen(champion: P1Params, rng: () => number, seen: Set<string>): P1Params | null {
+   for (let i = 0; i < 200; i++) {
+     const c = mutate(champion, rng);
+     if (!seen.has(paramsKey(c))) return c;
+   }
+   return null;
+ }
+ 
++const pct = (x: number) => `${(x * 100).toFixed(2)}%`;
++let startedAt = '';
++const generations: Generation[] = [];
++const trials: TrialRecord[] = [];
++const save = (extra: object = {}) =>
++  fs.writeFileSync(
++    path.join(OUT_DIR, 'champions.json'),
++    JSON.stringify({ startedAt, generations, trials, ...extra }, null, 2)
++  );
++const writeReport = (stopReason: string, finalCheck: FinalCheck | null, writeReason: string) => {
++  const finishedAt = new Date().toISOString();
++  save({ finishedAt, stopReason, finalCheck, writeReason });
++  fs.writeFileSync(
++    path.join(OUT_DIR, 'report.md'),
++    renderReport({ startedAt, finishedAt, stopReason, generations, trials, finalCheck, writeReason })
++  );
++};
++
+ (async () => {
++  loadConfig();
+   fs.mkdirSync(OUT_DIR, { recursive: true });
+-  const startedAt = new Date().toISOString();
++  startedAt = new Date().toISOString();
+   const t0 = Date.now();
+   const rng = mulberry32(env('SELFPLAY_RNG_SEED', 20261224));
+   const gen0 = { ...DEFAULT_P1_PARAMS };
+   let champion = gen0;
+ 
+   log(`开始：第 0 代 ${paramsKey(gen0)}，先跑闸门基线`);
+   const gen0Gate = await rate(GATE_SEEDS, p1(gen0), LEGACY);
+-  const generations: Generation[] = [{ gen: 0, params: gen0, fromTrial: null, gate: gen0Gate }];
+-  const trials: TrialRecord[] = [];
++  generations.push({ gen: 0, params: gen0, fromTrial: null, gate: gen0Gate });
++  save();
+   const seen = new Set([paramsKey(gen0)]);
+-  const save = (extra: object = {}) =>
+-    fs.writeFileSync(
+-      path.join(OUT_DIR, 'champions.json'),
+-      JSON.stringify({ startedAt, generations, trials, ...extra }, null, 2)
+-    );
+ 
+   let rejectStreak = 0;
+   let k = 0;
+   let stopReason = '';
+   for (;;) {
+     if (rejectStreak >= MAX_REJECTS) { stopReason = `连续 ${MAX_REJECTS} 个挑战者落选`; break; }
+     if (Date.now() - t0 >= MAX_HOURS * 3600_000) { stopReason = `运行满 ${MAX_HOURS} 小时`; break; }
+     const challenger = nextUnseen(champion, rng, seen);
+     if (!challenger) { stopReason = '当前冠军一步之内的参数组合已全部评测'; break; }
+     seen.add(paramsKey(challenger));
+@@ -102,53 +141,62 @@ function nextUnseen(champion: P1Params, rng: () => number, seen: Set<string>): P
+       { seeds: seedRange(base + 1, base + S1), challenger: p1(challenger), opponent: p1(champion) });
+     let vsChampion = challengerWinRate(outcomes);
+     let verdict = judge(vsChampion, false);
+     if (verdict === 'need-more') {
+       outcomes = outcomes.concat(await play(
+         { seeds: seedRange(base + S1 + 1, base + S1 + S2), challenger: p1(challenger), opponent: p1(champion) }));
+       vsChampion = challengerWinRate(outcomes);
+       verdict = judge(vsChampion, true);
+     }
+ 
++    const noChange = verdict === 'no-change';
+     let gate: WinRate | null = null;
+     let promoted = false;
+     if (verdict === 'promote-candidate') {
+       gate = await rate(GATE_SEEDS, p1(challenger), LEGACY);
+       promoted = passesGate(gate, gen0Gate);
+     }
+-    trials.push({ k, params: challenger, vsChampion, gate, promoted });
++    trials.push({ k, params: challenger, vsChampion, gate, promoted, noChange });
+     log(`挑战者 ${k} [${paramsKey(challenger)}] 对冠军 ${(vsChampion.rate * 100).toFixed(2)}% ` +
+       `(${(vsChampion.lower * 100).toFixed(2)}~${(vsChampion.upper * 100).toFixed(2)}) ` +
+-      `闸门 ${gate ? (gate.rate * 100).toFixed(2) + '%' : '-'} → ${promoted ? '晋级' : '落选'}`);
++      `闸门 ${gate ? (gate.rate * 100).toFixed(2) + '%' : '-'} → ${noChange ? '无变化' : promoted ? '晋级' : '落选'}`);
+ 
+     if (promoted) {
+       champion = challenger;
+       generations.push({ gen: generations.length, params: challenger, fromTrial: k, gate: gate! });
+       rejectStreak = 0;
+-    } else {
++    } else if (!noChange) {
+       rejectStreak += 1;
+     }
+     save();
+   }
+ 
+   log(`停止：${stopReason}；跑最终对比`);
+   const changed = paramsKey(champion) !== paramsKey(gen0);
+   const championVsLegacy = await rate(FINAL_SEEDS, p1(champion), LEGACY);
+   const finalCheck: FinalCheck = {
+     championVsLegacy,
+     gen0VsLegacy: changed ? await rate(FINAL_SEEDS, p1(gen0), LEGACY) : championVsLegacy,
+     championVsGen0: changed ? await rate(FINAL_SEEDS, p1(champion), p1(gen0)) : null,
+   };
+ 
+-  const wroteDefaults = WRITE_DEFAULTS && changed;
++  const holdout = finalCheck.championVsGen0;
++  const passed = holdoutPasses(holdout);
++  const wroteDefaults = WRITE_DEFAULTS && changed && passed;
++  const writeReason = !changed ? '否（冠军即第 0 代）'
++    : !WRITE_DEFAULTS ? '否（SELFPLAY_WRITE_DEFAULTS=0）'
++    : passed ? `是（冠军对第 0 代的置信区间下限 ${pct(holdout!.lower)} > 25%）`
++    : `否（冠军对第 0 代的置信区间下限 ${pct(holdout!.lower)} 未高于 25%）`;
+   if (wroteDefaults) fs.writeFileSync(DEFAULT_PARAMS_FILE, renderDefaultParamsFile(champion));
+-  const finishedAt = new Date().toISOString();
+-  save({ finishedAt, stopReason, finalCheck, wroteDefaults });
+-  fs.writeFileSync(
+-    path.join(OUT_DIR, 'report.md'),
+-    renderReport({ startedAt, finishedAt, stopReason, generations, trials, finalCheck, wroteDefaults })
+-  );
+-  log(`完成：最终冠军 ${paramsKey(champion)}，写回默认参数=${wroteDefaults}`);
++  writeReport(stopReason, finalCheck, writeReason);
++  log(`完成：最终冠军 ${paramsKey(champion)}，写回默认参数：${writeReason}`);
+ })().catch((e) => {
+   log('出错 ' + (e instanceof Error ? e.stack : String(e)));
++  if (generations.length > 0) {
++    try {
++      writeReport(`出错中止：${e instanceof Error ? e.message : String(e)}`, null, '否（出错中止）');
++    } catch (e2) {
++      log('出错后写报告失败 ' + String(e2));
++    }
++  }
+   process.exit(1);
+ });
+diff --git a/scripts/training/majiang/selfplay/stats.ts b/scripts/training/majiang/selfplay/stats.ts
+index d093c8c..44d3625 100644
+--- a/scripts/training/majiang/selfplay/stats.ts
++++ b/scripts/training/majiang/selfplay/stats.ts
+@@ -27,23 +27,29 @@ export function challengerWinRate(outcomes: GameOutcome[]): WinRate {
+   const clusters = [...bySeed.values()];
+   const n = clusters.length;
+   const wins = clusters.reduce((s, c) => s + c.w, 0);
+   const decided = clusters.reduce((s, c) => s + c.d, 0);
+   const rate = decided > 0 ? wins / decided : 0;
+   const ss = clusters.reduce((s, c) => s + (c.w - rate * c.d) ** 2, 0);
+   const se = n > 1 && decided > 0 ? Math.sqrt((n / (n - 1)) * ss) / decided : 0;
+   return { rate, lower: rate - 1.96 * se, upper: rate + 1.96 * se, games: outcomes.length, decided, seeds: n, softFails };
+ }
+ 
+-export type Verdict = 'promote-candidate' | 'reject' | 'need-more';
++export type Verdict = 'promote-candidate' | 'reject' | 'need-more' | 'no-change';
+ 
+-/** 对 3 个冠军的理论占比是 25%；第一批判不出来才补第二批 */
++/** 对 3 个冠军的理论占比是 25%；第一批判不出来才补第二批；恰好 25% 且区间宽度为 0 = 打法与冠军完全相同 */
+ export function judge(wr: WinRate, finalStage: boolean): Verdict {
++  if (wr.decided > 0 && wr.upper - wr.lower < 1e-12 && Math.abs(wr.rate - 0.25) < 1e-12) return 'no-change';
+   if (wr.lower > 0.25) return 'promote-candidate';
+   if (!finalStage && wr.upper >= 0.25) return 'need-more';
+   return 'reject';
+ }
+ 
+ /** 回归闸门：对旧版 AI 的成绩不得比第 0 代低 2 个百分点以上 */
+ export function passesGate(challenger: WinRate, gen0: WinRate): boolean {
+   return challenger.rate >= gen0.rate - 0.02 - 1e-12;
+ }
++
++/** 留出集门槛：最终冠军 对 3 个第 0 代 的置信区间下限须高于 25% 才写回默认参数 */
++export function holdoutPasses(championVsGen0: WinRate | null): boolean {
++  return championVsGen0 !== null && championVsGen0.lower > 0.25;
++}
+diff --git a/src/majiang/strategy/heuristics/p1-params.ts b/src/majiang/strategy/heuristics/p1-params.ts
+index 0c2ea2c..23a549f 100644
+--- a/src/majiang/strategy/heuristics/p1-params.ts
++++ b/src/majiang/strategy/heuristics/p1-params.ts
+@@ -14,19 +14,19 @@ export interface P1Params {
+   ukeireTolerance: number;
+ }
+ 
+ export interface ParamRange {
+   min: number;
+   max: number;
+   step: number;
+ }
+ 
+ export const P1_PARAM_SPACE: Record<keyof P1Params, ParamRange> = {
+-  defenseTilesLeftMax: { min: 12, max: 40, step: 4 },
++  defenseTilesLeftMax: { min: 12, max: 72, step: 4 },
+   defenseOpponentMeldsMin: { min: 1, max: 3, step: 1 },
+   defenseOwnShantenMin: { min: 1, max: 4, step: 1 },
+   dangerHonor: { min: 0, max: 3, step: 1 },
+   dangerSuit: { min: 1, max: 3, step: 1 },
+   ukeireTolerance: { min: 0, max: 4, step: 1 },
+ };
+ 
+ export { DEFAULT_P1_PARAMS } from './p1-default-params';
+diff --git a/tests/majiang/p1-params.test.ts b/tests/majiang/p1-params.test.ts
+index 587a1d6..7d703b2 100644
+--- a/tests/majiang/p1-params.test.ts
++++ b/tests/majiang/p1-params.test.ts
+@@ -20,21 +20,21 @@ describe('p1-params · 默认值与搜索范围', () => {
+       defenseOpponentMeldsMin: 2,
+       defenseOwnShantenMin: 2,
+       dangerHonor: 1,
+       dangerSuit: 2,
+       ukeireTolerance: 0,
+     });
+   });
+ 
+   it('搜索范围与设计文档一致，且默认值落在范围内、在步长格点上', () => {
+     expect(P1_PARAM_SPACE).to.deep.equal({
+-      defenseTilesLeftMax: { min: 12, max: 40, step: 4 },
++      defenseTilesLeftMax: { min: 12, max: 72, step: 4 },
+       defenseOpponentMeldsMin: { min: 1, max: 3, step: 1 },
+       defenseOwnShantenMin: { min: 1, max: 4, step: 1 },
+       dangerHonor: { min: 0, max: 3, step: 1 },
+       dangerSuit: { min: 1, max: 3, step: 1 },
+       ukeireTolerance: { min: 0, max: 4, step: 1 },
+     });
+     for (const k of Object.keys(P1_PARAM_SPACE) as Array<keyof P1Params>) {
+       const { min, max, step } = P1_PARAM_SPACE[k];
+       const v = DEFAULT_P1_PARAMS[k];
+       expect(v >= min && v <= max && (v - min) % step === 0, k).to.equal(true);
+diff --git a/tests/majiang/selfplay-tuning.test.ts b/tests/majiang/selfplay-tuning.test.ts
+index b2b7074..dff5510 100644
+--- a/tests/majiang/selfplay-tuning.test.ts
++++ b/tests/majiang/selfplay-tuning.test.ts
+@@ -1,19 +1,19 @@
+ import { expect } from 'chai';
+ import * as fs from 'fs';
+ import * as path from 'path';
+ import { renderDefaultParamsFile } from '../../scripts/training/majiang/selfplay/report';
+ import { createFullTileSet, shuffleTiles } from '../../src/majiang/core/tile';
+ import { TileManager } from '../../src/majiang/core/tile-manager';
+ import { mulberry32 } from '../../scripts/training/majiang/selfplay/rng';
+ import type { GameOutcome } from '../../scripts/training/majiang/selfplay/harness';
+-import { challengerWinRate, judge, passesGate, WinRate } from '../../scripts/training/majiang/selfplay/stats';
++import { challengerWinRate, holdoutPasses, judge, passesGate, WinRate } from '../../scripts/training/majiang/selfplay/stats';
+ import { mutate, paramsKey } from '../../scripts/training/majiang/selfplay/mutate';
+ import { DEFAULT_P1_PARAMS, P1_PARAM_SPACE, P1Params } from '../../src/majiang/strategy/heuristics/p1-params';
+ 
+ describe('selfplay · 可复现洗牌', () => {
+   const order = (seed: number) =>
+     shuffleTiles(createFullTileSet(), mulberry32(seed)).map((t) => t.id).join(',');
+ 
+   it('同一种子两次洗牌顺序一致，不同种子不一致', () => {
+     expect(order(7)).to.equal(order(7));
+     expect(order(7)).to.not.equal(order(8));
+@@ -65,28 +65,43 @@ describe('selfplay · 统计口径', () => {
+     const wr = (lower: number, upper: number, rate = (lower + upper) / 2): WinRate =>
+       ({ rate, lower, upper, games: 0, decided: 0, seeds: 0, softFails: 0 });
+     expect(judge(wr(0.26, 0.3), false)).to.equal('promote-candidate');
+     expect(judge(wr(0.2, 0.24), false)).to.equal('reject');
+     expect(judge(wr(0.23, 0.27), false)).to.equal('need-more');
+     expect(judge(wr(0.23, 0.27), true)).to.equal('reject');
+     expect(judge(wr(0.251, 0.27), true)).to.equal('promote-candidate');
+     expect(passesGate(wr(0, 0, 0.42), wr(0, 0, 0.44))).to.equal(true);
+     expect(passesGate(wr(0, 0, 0.419), wr(0, 0, 0.44))).to.equal(false);
+   });
++
++  it('与冠军打法完全相同（恰好 25% 且区间宽度为 0）判为无变化', () => {
++    const same: WinRate = { rate: 0.25, lower: 0.25, upper: 0.25, games: 16, decided: 12, seeds: 4, softFails: 0 };
++    expect(judge(same, false)).to.equal('no-change');
++    expect(judge(same, true)).to.equal('no-change');
++    expect(judge({ ...same, decided: 0 }, false)).to.not.equal('no-change');
++    expect(judge({ ...same, rate: 0.25, lower: 0.2, upper: 0.3 }, false)).to.equal('need-more');
++  });
++
++  it('留出集写回门槛：冠军对第 0 代置信区间下限须高于 25%', () => {
++    const w = (lower: number): WinRate => ({ rate: lower + 0.01, lower, upper: lower + 0.02, games: 0, decided: 1, seeds: 0, softFails: 0 });
++    expect(holdoutPasses(null)).to.equal(false);
++    expect(holdoutPasses(w(0.25))).to.equal(false);
++    expect(holdoutPasses(w(0.2501))).to.equal(true);
++  });
+ });
+ 
+ describe('selfplay · 挑战者生成', () => {
+   const keys = Object.keys(P1_PARAM_SPACE) as Array<keyof P1Params>;
+ 
+   it('只动 1~2 个参数，每个恰好一步，且不出范围', () => {
+     const rng = mulberry32(42);
+-    const edge: P1Params = { ...DEFAULT_P1_PARAMS, ukeireTolerance: 4, dangerSuit: 1, defenseTilesLeftMax: 40 };
++    const edge: P1Params = { ...DEFAULT_P1_PARAMS, ukeireTolerance: 4, dangerSuit: 1, defenseTilesLeftMax: 72 };
+     for (const champion of [DEFAULT_P1_PARAMS, edge]) {
+       for (let i = 0; i < 500; i++) {
+         const c = mutate(champion, rng);
+         const changed = keys.filter((k) => c[k] !== champion[k]);
+         expect(changed.length).to.be.within(1, 2);
+         for (const k of keys) {
+           const { min, max, step } = P1_PARAM_SPACE[k];
+           expect(c[k]).to.be.within(min, max);
+           if (changed.includes(k)) expect(Math.abs(c[k] - champion[k])).to.equal(step);
+         }

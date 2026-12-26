@@ -1,0 +1,107 @@
+# Review package: fb54bbb..e248ffb
+
+## Commits
+e248ffb feat(majiang): P1 参数新增好形二步进张开关（默认关闭）
+
+## Files changed
+ src/majiang/strategy/heuristics/p1-default-params.ts | 1 +
+ src/majiang/strategy/heuristics/p1-params.ts         | 3 +++
+ tests/majiang/p1-params.test.ts                      | 2 ++
+ 3 files changed, 6 insertions(+)
+
+## Diff
+diff --git a/src/majiang/strategy/heuristics/p1-default-params.ts b/src/majiang/strategy/heuristics/p1-default-params.ts
+index 71a3922..a1b1bf1 100644
+--- a/src/majiang/strategy/heuristics/p1-default-params.ts
++++ b/src/majiang/strategy/heuristics/p1-default-params.ts
+@@ -3,11 +3,12 @@ import type { P1Params } from './p1-params';
+ /** P1 默认参数：自我对弈循环晋级后整文件覆盖，手改会被覆盖 */
+ export const DEFAULT_P1_PARAMS: P1Params = {
+   defenseTilesLeftMax: 24,
+   defenseOpponentMeldsMin: 2,
+   defenseOwnShantenMin: 2,
+   dangerHonor: 1,
+   dangerSuit: 2,
+   dangerMiddle: 2,
+   ukeireTolerance: 0,
+   defenseDangerWeight: 0,
++  shapeLookahead: 0,
+ };
+diff --git a/src/majiang/strategy/heuristics/p1-params.ts b/src/majiang/strategy/heuristics/p1-params.ts
+index 4c96421..bb1988f 100644
+--- a/src/majiang/strategy/heuristics/p1-params.ts
++++ b/src/majiang/strategy/heuristics/p1-params.ts
+@@ -9,30 +9,33 @@ export interface P1Params {
+   /** 场上未出现过的字牌危险值 */
+   dangerHonor: number;
+   /** 场上未出现过的数牌危险值 */
+   dangerSuit: number;
+   /** 未现中张 2~8 危险值 */
+   dangerMiddle: number;
+   /** 有效牌数相差 ≤ 此值时先比危险度 */
+   ukeireTolerance: number;
+   /** 防守模式下每点危险度折算的有效牌惩罚，0 为旧版硬防守 */
+   defenseDangerWeight: number;
++  /** 1 向听候选算二步进张好形分：0 关，1 开 */
++  shapeLookahead: number;
+ }
+ 
+ export interface ParamRange {
+   min: number;
+   max: number;
+   step: number;
+ }
+ 
+ export const P1_PARAM_SPACE: Record<keyof P1Params, ParamRange> = {
+   defenseTilesLeftMax: { min: 12, max: 84, step: 4 },
+   defenseOpponentMeldsMin: { min: 1, max: 3, step: 1 },
+   defenseOwnShantenMin: { min: 1, max: 4, step: 1 },
+   dangerHonor: { min: 0, max: 3, step: 1 },
+   dangerSuit: { min: 1, max: 3, step: 1 },
+   dangerMiddle: { min: 1, max: 5, step: 1 },
+   ukeireTolerance: { min: 0, max: 4, step: 1 },
+   defenseDangerWeight: { min: 0, max: 6, step: 1 },
++  shapeLookahead: { min: 0, max: 1, step: 1 },
+ };
+ 
+ export { DEFAULT_P1_PARAMS } from './p1-default-params';
+diff --git a/tests/majiang/p1-params.test.ts b/tests/majiang/p1-params.test.ts
+index c53b085..323582c 100644
+--- a/tests/majiang/p1-params.test.ts
++++ b/tests/majiang/p1-params.test.ts
+@@ -18,33 +18,35 @@ describe('p1-params · 默认值与搜索范围', () => {
+   it('默认值与改造前写死的数一致', () => {
+     expect(DEFAULT_P1_PARAMS).to.deep.equal({
+       defenseTilesLeftMax: 24,
+       defenseOpponentMeldsMin: 2,
+       defenseOwnShantenMin: 2,
+       dangerHonor: 1,
+       dangerSuit: 2,
+       dangerMiddle: 2,
+       ukeireTolerance: 0,
+       defenseDangerWeight: 0,
++      shapeLookahead: 0,
+     });
+   });
+ 
+   it('搜索范围与设计文档一致，且默认值落在范围内、在步长格点上', () => {
+     expect(P1_PARAM_SPACE).to.deep.equal({
+       defenseTilesLeftMax: { min: 12, max: 84, step: 4 },
+       defenseOpponentMeldsMin: { min: 1, max: 3, step: 1 },
+       defenseOwnShantenMin: { min: 1, max: 4, step: 1 },
+       dangerHonor: { min: 0, max: 3, step: 1 },
+       dangerSuit: { min: 1, max: 3, step: 1 },
+       dangerMiddle: { min: 1, max: 5, step: 1 },
+       ukeireTolerance: { min: 0, max: 4, step: 1 },
+       defenseDangerWeight: { min: 0, max: 6, step: 1 },
++      shapeLookahead: { min: 0, max: 1, step: 1 },
+     });
+     for (const k of Object.keys(P1_PARAM_SPACE) as Array<keyof P1Params>) {
+       const { min, max, step } = P1_PARAM_SPACE[k];
+       const v = DEFAULT_P1_PARAMS[k];
+       expect(v >= min && v <= max && (v - min) % step === 0, k).to.equal(true);
+     }
+   });
+ });
+ 
+ describe('p1-params · 策略读参数', () => {

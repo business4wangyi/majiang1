@@ -1,0 +1,107 @@
+# Review package: dd3f01f..d5d3e12
+
+## Commits
+d5d3e12 fix(majiang): harness 测试断言无出错局并保留出错信息
+
+## Files changed
+ scripts/training/majiang/selfplay/harness.ts       | 12 +++++++++---
+ tests/majiang/integration/selfplay-harness.test.ts |  1 +
+ 2 files changed, 10 insertions(+), 3 deletions(-)
+
+## Diff
+diff --git a/scripts/training/majiang/selfplay/harness.ts b/scripts/training/majiang/selfplay/harness.ts
+index 56cbe44..bade09d 100644
+--- a/scripts/training/majiang/selfplay/harness.ts
++++ b/scripts/training/majiang/selfplay/harness.ts
+@@ -11,20 +11,22 @@ import { mulberry32 } from './rng';
+ export type PlayerSpec = { strategy: 'legacy' } | { strategy: 'p1' };
+ 
+ export interface GameOutcome {
+   seed: number;
+   challengerSeat: number;
+   bankerSeat: number;
+   /** 本局胜者座位；空数组 = 流局 */
+   winners: number[];
+   /** 对局抛错（不计入胜负统计） */
+   softFail: boolean;
++  /** softFail 时的错误信息 */
++  error?: string;
+ }
+ 
+ /** 发牌固定从座位 0 开始；庄家固定 0，挑战者轮换座位即可让 4 手起手牌各拿一次、当庄一次 */
+ export const BANKER_SEAT = 0;
+ 
+ /** 一局打到结束；与 battle-p1-vs-legacy-1000.ts 的 safeStartGameAndEnd 覆盖版一致 */
+ async function playUntilEnd(this: any): Promise<void> {
+   try {
+     this.startGame();
+     while (this.game.state === GameState.PLAYING) {
+@@ -68,41 +70,45 @@ export function createHarness() {
+   async function playSeed(seed: number, challenger: PlayerSpec, opponent: PlayerSpec): Promise<GameOutcome[]> {
+     const out: GameOutcome[] = [];
+     try {
+       for (let challengerSeat = 0; challengerSeat < ais.length; challengerSeat++) {
+         game.reset();
+         game.bankerIndex = BANKER_SEAT;
+         tiles.setRandomSource(mulberry32(seed));
+         ais.forEach((ai, seat) => applySpec(ai, seat === challengerSeat ? challenger : opponent));
+         const winBefore = ais.map((a) => a.winCount);
+         let softFail = false;
++        let error: string | undefined;
+         try {
+           await playUntilEnd.call(handler);
+-        } catch {
++        } catch (e) {
+           softFail = true;
++          error = e instanceof Error ? e.message : String(e);
+         }
+         const winners = softFail
+           ? []
+           : ais.flatMap((a, seat) => (a.winCount > winBefore[seat] ? [seat] : []));
+-        out.push({ seed, challengerSeat, bankerSeat: BANKER_SEAT, winners, softFail });
++        const outcome: GameOutcome = { seed, challengerSeat, bankerSeat: BANKER_SEAT, winners, softFail };
++        if (softFail) outcome.error = error;
++        out.push(outcome);
+         if (game.state !== GameState.ENDED) game.setState(GameState.ENDED);
+       }
+     } finally {
+       tiles.setRandomSource();
+     }
+     return out;
+   }
+ 
+   return { playSeed };
+ }
+ 
+-/** 批量跑局时静音、去掉思考停顿与界面等待、拦截 process.exit（对局代码里有 exit 调用）；只给命令行与子进程用 */
++/** 批量跑局时静音、去掉思考停顿与界面等待、拦截 process.exit（对局代码里有 exit 调用）；只给命令行与子进程用；不可撤销且会把所有定时器压成 0，禁止在 mocha 里调用 */
+ export function silenceForBatch(): void {
+   const noop = () => undefined;
+   for (const key of Object.getOwnPropertyNames(Object.getPrototypeOf(displayManager))) {
+     const v = (displayManager as any)[key];
+     if (typeof v === 'function' && key !== 'constructor') (displayManager as any)[key] = noop;
+   }
+   console.log = noop as any;
+   console.info = noop as any;
+   console.warn = noop as any;
+   process.exit = ((code?: number) => {
+diff --git a/tests/majiang/integration/selfplay-harness.test.ts b/tests/majiang/integration/selfplay-harness.test.ts
+index 303e178..a2cb2ed 100644
+--- a/tests/majiang/integration/selfplay-harness.test.ts
++++ b/tests/majiang/integration/selfplay-harness.test.ts
+@@ -4,14 +4,15 @@ import { createHarness } from '../../../scripts/training/majiang/selfplay/harnes
+ 
+ describe('selfplay · 复式对局 harness', function () {
+   this.timeout(180_000);
+   after(() => setAutoPlayMode(false));
+ 
+   it('同一种子打两遍逐局一致；庄家固定座位 0；挑战者 4 个座位各坐一次', async () => {
+     const h = createHarness();
+     const a = await h.playSeed(11, { strategy: 'p1' }, { strategy: 'legacy' });
+     const b = await h.playSeed(11, { strategy: 'p1' }, { strategy: 'legacy' });
+     expect(a).to.deep.equal(b);
++    expect(a.every((o) => !o.softFail)).to.equal(true);
+     expect(a.map((o) => o.challengerSeat)).to.deep.equal([0, 1, 2, 3]);
+     expect(a.every((o) => o.bankerSeat === 0 && o.seed === 11)).to.equal(true);
+   });
+ });
