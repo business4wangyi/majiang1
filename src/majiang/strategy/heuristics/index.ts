@@ -28,3 +28,22 @@ export {
   MathKernelEvContext,
   MathKernelEvScore,
 } from './p1-math-kernel-ev';
+
+export {
+  AI_PROFILE_IDS,
+  getAiProfileConfig,
+  parseAiProfile,
+  resolveAiProfileFromStrategy,
+  AiProfileId,
+  AiProfileConfig,
+} from './ai-profiles';
+
+export {
+  buildAiAdvice,
+  BuildAiAdviceInput,
+  AdviceOpponentInput,
+  TableAiAdvice,
+  TableAiAdviceCandidate,
+  AiAdviceStance,
+  AiRiskLevel,
+} from './ai-advisor';

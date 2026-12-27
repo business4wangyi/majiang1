@@ -117,6 +117,7 @@ graph TB
 | PF-LOB-11 | 清空本会话累计：二次确认，连同最近对局一起清；无数据置灰 | ✅ | F-09 | `#clearSessionBtn`、`app.js:2171-2189` |
 | PF-LOB-12 | 大厅装饰牌（不可交互） | ✅ | — | `#lobbyDeskTiles` |
 | PF-LOB-13 | 大厅诊断：以 JSON 查看当前状态（次要入口） | ✅ | — | `#lobbyDiagDetails` |
+| PF-LOB-14 | 开局 AI 策略档位选择（增强版 P1 / 期望值 / 旧 AI，同步作用于军师与 3 家对手）+ AI 辅助开关 + 不限时练习开关 | ✅ | — | `#lobbyAiConfig`、`#aiProfileGroup`、`#lobbyAiAssistToggle`、`#lobbyNoTimeoutToggle`、`api-bridge.js`；E2E `E21` |
 
 ## 3. 局内牌桌 `PF-TBL`（CLI + Web）
 
@@ -149,6 +150,7 @@ graph TB
 | PF-TBL-25 | 牌桌加载面板 | — | ✅ | — | `#tableLoadingPanel` |
 | PF-TBL-26 | 局内随时「查看结算」入口 | — | ✅ | — | `#openResult` |
 | PF-TBL-27 | 关键动作强提示动效（碰 / 杠 / 胡），普通动作轻提示 | — | ✅ | — | `styles.css` `recentHitStrong` / `recentHitPulse` |
+| PF-TBL-28 | 局内 AI 辅助打牌指引：手牌/动作「荐」标、单行军师条、原位展开前 3 候选与攻守理由卡、局内随时开关（只建议不代打） | — | ✅ | — | `#aiAdviceBar`、`#aiAdviceDetail`、`#enableAiAssistBtn`、`app.js renderAiAdvice`；E2E `E21` |
 
 ## 4. 结算 `PF-RES`（CLI + Web）
 
@@ -236,6 +238,7 @@ graph TB
 | PF-API-06 | 测试夹具 13 种：`peng-ready`、`chi-ready`、`chi-multi-ready`、`hu-ready`、`pass-ready`、`gang-ready`、`angang-ready`、`tsumo-ready`、`draw-ready`、`discard-ready`、`ting-discard-ready`、`ting-peng-ready`、`ting-off-ready` | 🧪 | `session:32-63, 102-111` |
 | PF-API-07 | 快照字段合同：座位、手牌、牌河、可用动作、结算摘要、复盘时间线、听牌、托管、鬼牌、响应上下文 | ✅ | `snapshot:99-146` |
 | PF-API-08 | 同源托管 Web 静态资源（`:4100`，端口可用 `MAJIANG_API_PORT` 改） | ✅ | `api-server.ts:122-128`、`majiang-api-server.ts` |
+| PF-API-09 | `POST /games` 新增 `aiProfile` / `enableAiAssist`、`POST /games/:id/actions` 新增 `ai_assist` 元动作、快照新增 `aiProfile` / `aiAssistEnabled` / `aiAdvice` | ✅ | `strategy/heuristics/{ai-profiles,ai-advisor}.ts`、`session`、`snapshot`、`api-server.ts`；`api-ai-assist.test.ts` |
 
 ### 8.2 规则合同 `PF-RULE`（UI 不得重写，只能消费）
 

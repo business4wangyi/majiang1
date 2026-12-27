@@ -7,7 +7,16 @@ import { TileManager } from '../core/tile-manager';
 import { GameEventHandler } from '../ui/game-event-handler';
 import * as input from '../ui/input';
 import { AUTO_PLAY_MODE, setAutoPlayMode } from '../config/runtime-state';
-import { pickDiscardIndex } from '../strategy/heuristics';
+import { AIPlayer, resolveDiscardStrategy } from '../strategy/agents/ai-player';
+import {
+  AdviceOpponentInput,
+  AiProfileId,
+  TableAiAdvice,
+  buildAiAdvice,
+  getAiProfileConfig,
+  pickDiscardIndex,
+  resolveAiProfileFromStrategy,
+} from '../strategy/heuristics';
 import { AutoTrainPlayerStat, AutoTrainResult } from './auto-train-result';
 import {
   BuildTableSnapshotOptions,
@@ -80,6 +89,10 @@ export interface GameSessionOptions {
   initialScores?: Record<string, number>;
   /** api 模式人类决策限时（毫秒）；0 关闭；默认 DEFAULT_TURN_TIMEOUT_MS */
   turnTimeoutMs?: number;
+  /** 本局 AI 策略档位（传入时同步应用到所有 AIPlayer 对手与顾问建议） */
+  aiProfile?: AiProfileId;
+  /** 是否开启局内 AI 辅助指引（默认 false） */
+  enableAiAssist?: boolean;
 }
 
 export const DEFAULT_TURN_TIMEOUT_MS = 15000;
@@ -100,7 +113,7 @@ export interface SessionActionInput {
   tileIndex?: number;
   /** 仅 id='chi'：吃法下标（0 起），对应快照 chi 动作 chiCombinations 的顺序；多组时必填，单组可省略 */
   chiCombinationIndex?: number;
-  /** 仅 id='auto_host'：开/关 */
+  /** 仅 id='auto_host' | 'ai_assist'：开/关 */
   enabled?: boolean;
 }
 
@@ -163,6 +176,8 @@ export class GameSession {
   private replaySeq = 0;
   private replayEndedLogged = false;
   private autoHost = false;
+  private aiProfile: AiProfileId = 'legacy';
+  private aiAssistEnabled = false;
   private turnTimeoutMs = DEFAULT_TURN_TIMEOUT_MS;
   /** 人类决策点截止时间；按局面指纹在首次出快照时起算 */
   private turnDeadline: { key: string; at: number } | null = null;
@@ -171,6 +186,7 @@ export class GameSession {
     tingWaits: TableTingWait[];
     discardTingHints: TableDiscardTingHint[];
   } | null = null;
+  private adviceCache: { key: string; advice: TableAiAdvice | null } | null = null;
 
   private constructor(
     game: Game,
@@ -209,8 +225,19 @@ export class GameSession {
       game.setupPlayers(false);
     }
 
+    const players = game.getAllPlayers();
+    if (options.aiProfile) {
+      const cfg = getAiProfileConfig(options.aiProfile);
+      for (const player of players) {
+        if (player instanceof AIPlayer) {
+          player.setDiscardStrategy(cfg.strategy);
+          player.setP1Params(cfg.p1Params);
+        }
+      }
+    }
+
     if (options.initialScores) {
-      for (const player of game.getAllPlayers()) {
+      for (const player of players) {
         const inherited = options.initialScores[player.name];
         if (typeof inherited === 'number' && Number.isFinite(inherited)) {
           player.score = inherited;
@@ -222,6 +249,13 @@ export class GameSession {
     handler.externalRoundControl = true;
     handler.sessionDrivesHuman = mode === 'api';
     const session = new GameSession(game, handler, mode, gameId, options.fixture);
+    const firstAi = players.find((p): p is AIPlayer => p instanceof AIPlayer);
+    session.aiProfile =
+      options.aiProfile ??
+      resolveAiProfileFromStrategy(
+        firstAi ? firstAi.getDiscardStrategy() : resolveDiscardStrategy()
+      );
+    session.aiAssistEnabled = options.enableAiAssist === true;
     if (options.turnTimeoutMs !== undefined) session.turnTimeoutMs = options.turnTimeoutMs;
     return session;
   }
@@ -295,6 +329,9 @@ export class GameSession {
 
     if (action.id === 'auto_host') {
       return this.applyAutoHostMeta(action.enabled);
+    }
+    if (action.id === 'ai_assist') {
+      return this.applyAiAssistMeta(action.enabled);
     }
 
     // 托管代打：开着时拒绝人手吃碰杠出牌/胡/过；关托管仍走上方元动作分支
@@ -384,9 +421,15 @@ export class GameSession {
       canEnableAutoHost: this.computeCanEnableAutoHost(),
       tingWaits: ting.tingWaits,
       discardTingHints: ting.discardTingHints,
+      aiProfile: this.aiProfile,
+      aiAssistEnabled: this.aiAssistEnabled,
+      aiAdvice: null,
     };
     const snapshot = buildTableSnapshotFromGame(this.game, { ...defaults, ...options });
     snapshot.responseContext.remainingMs = this.turnRemainingMs(snapshot.phase);
+    if (options?.aiAdvice === undefined) {
+      snapshot.aiAdvice = this.computeAiAdvice(snapshot, ting);
+    }
     return snapshot;
   }
 
@@ -506,6 +549,106 @@ export class GameSession {
     }
     this.autoHost = false;
     return this.getTableSnapshot();
+  }
+
+  /** Session 元动作：开/关 AI 辅助指引；不记复盘，非法或终局拒绝且不脏写 */
+  private applyAiAssistMeta(enabled: unknown): TableSnapshot {
+    if (typeof enabled !== 'boolean') {
+      throw new SessionActionError('ai_assist.enabled must be boolean');
+    }
+    if (this.game.state === GameState.ENDED) {
+      throw new SessionActionError('ai_assist cannot be toggled after game ended');
+    }
+    this.aiAssistEnabled = enabled;
+    return this.getTableSnapshot();
+  }
+
+  /** 计算当前人类决策点的 AI 辅助建议；关闭/托管/非人类决策态返回 null，按局面指纹缓存 */
+  private computeAiAdvice(
+    snapshot: TableSnapshot,
+    ting: { tingWaits: TableTingWait[]; discardTingHints: TableDiscardTingHint[] }
+  ): TableAiAdvice | null {
+    if (
+      !snapshot.aiAssistEnabled ||
+      this.autoHost ||
+      (snapshot.phase !== 'player_turn' && snapshot.phase !== 'response_window')
+    ) {
+      return null;
+    }
+    const players = this.game.getAllPlayers();
+    const humanIdx = players.findIndex((p) => p.type === PlayerType.HUMAN);
+    if (humanIdx < 0) return null;
+    const human = players[humanIdx];
+
+    const pendingTile = this.game.pendingAction?.tile ?? null;
+    const cacheKey = `${this.fingerprint()}:${snapshot.phase}:${snapshot.isRobbingKong}:${this.aiProfile}:${pendingTile ? pendingTile.toString() : ''}`;
+    if (this.adviceCache?.key === cacheKey) {
+      return this.adviceCache.advice;
+    }
+
+    const relativeSeats: Array<{ offset: number; label: string }> = [
+      { offset: 1, label: '下家' },
+      { offset: 2, label: '对家' },
+      { offset: 3, label: '上家' },
+    ];
+    const opponents: AdviceOpponentInput[] = [];
+    for (const { offset, label } of relativeSeats) {
+      const opp = players[(humanIdx + offset) % players.length];
+      if (!opp || opp === human) continue;
+      const sets = opp.revealedSets ?? [];
+      opponents.push({
+        seatLabel: label,
+        discards: opp.discardedTiles ?? [],
+        meldCount: sets.length,
+        melds: sets.filter((s) => s.source !== 'an'),
+      });
+    }
+
+    const visibleDiscards: Tile[] = [];
+    const visibleMelds: Tile[] = [];
+    for (const p of players) {
+      for (const t of p.discardedTiles ?? []) {
+        visibleDiscards.push(t);
+      }
+      if (p !== human) {
+        for (const set of p.revealedSets ?? []) {
+          if (set.source === 'an') continue;
+          for (const t of set.tiles ?? []) {
+            visibleMelds.push(t);
+          }
+        }
+      }
+    }
+
+    const availableActionIds = snapshot.availableActions
+      .filter((a) => a.available)
+      .map((a) => a.id);
+    if (
+      snapshot.phase === 'player_turn' &&
+      human.needsToDiscard() &&
+      !availableActionIds.includes('discard')
+    ) {
+      availableActionIds.push('discard');
+    }
+
+    const advice = buildAiAdvice({
+      profileId: this.aiProfile,
+      phase: snapshot.phase,
+      handTiles: human.handTiles,
+      revealedSets: human.revealedSets ?? [],
+      visibleDiscards,
+      visibleMelds,
+      opponents,
+      tilesLeft: this.game.getRemainingTiles(),
+      ghost: this.game.ghostTile,
+      availableActionIds,
+      responseTile: snapshot.phase === 'response_window' ? pendingTile : null,
+      isRobbingKong: snapshot.isRobbingKong,
+      discardTingIndexes: new Set(ting.discardTingHints.map((h) => h.tileIndex)),
+      lastDrawnTile: human.lastDrawnTile ?? null,
+    });
+    this.adviceCache = { key: cacheKey, advice };
+    return advice;
   }
 
   /** 用于非法动作后断言「未脏写」 */

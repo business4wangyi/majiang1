@@ -85,6 +85,9 @@ const appState = {
   pendingFocusTargetId: null,
   /** 吃组按钮复用键：组合列表 + 响应身份；倒计时 tick 不变则不拆 DOM */
   chiCombinationRenderKey: "",
+  /** AI 辅助理由卡展开态（换局、关闭辅助、托管或终局时自动收起） */
+  aiAdviceExpanded: false,
+  lastAiAdviceGameId: "",
 };
 
 function nowTag() {
@@ -320,6 +323,34 @@ function chiCombinationRenderSignature(model, combos, calledTile) {
   });
 }
 
+function getActiveAiAdvice(model) {
+  if (!model || model.phase === "ended" || model.autoHost || !model.aiAssistEnabled) return null;
+  const advice = model.aiAdvice;
+  if (!advice || typeof advice !== "object") return null;
+  return advice;
+}
+
+function syncChiChoiceAiHighlight(btn, idx, recommendedChiIndex) {
+  const isRecommended = recommendedChiIndex !== null && idx === recommendedChiIndex;
+  const comboText = btn.dataset.chiComboText || "";
+  const aiAriaSuffix = (UiCopy.aiAssist && UiCopy.aiAssist.recommendedAriaSuffix) || "，AI 推荐";
+  const aiBadgeText = (UiCopy.aiAssist && UiCopy.aiAssist.badgeText) || "荐";
+  btn.classList.toggle("chi-choice--ai-recommended", isRecommended);
+  btn.setAttribute("aria-label", `吃 ${comboText}${isRecommended ? aiAriaSuffix : ""}`);
+  const existingBadge = btn.querySelector(".action-ai-badge");
+  if (isRecommended) {
+    if (!existingBadge) {
+      const badge = document.createElement("span");
+      badge.className = "action-ai-badge";
+      badge.textContent = aiBadgeText;
+      badge.setAttribute("aria-hidden", "true");
+      btn.appendChild(badge);
+    }
+  } else if (existingBadge) {
+    existingBadge.remove();
+  }
+}
+
 function renderChiCombinationChoices(model, lockAllActions) {
   const chiChoicesEl = document.getElementById("chiCombinationChoices");
   if (!chiChoicesEl) return;
@@ -333,14 +364,25 @@ function renderChiCombinationChoices(model, lockAllActions) {
     return;
   }
 
+  const aiAdvice = getActiveAiAdvice(model);
+  let recommendedChiIndex = null;
+  if (aiAdvice && aiAdvice.recommendedAction === "chi") {
+    if (Number.isInteger(aiAdvice.recommendedChiIndex)) {
+      recommendedChiIndex = aiAdvice.recommendedChiIndex;
+    } else if (combos.length === 1) {
+      recommendedChiIndex = 0;
+    }
+  }
+
   const calledTile = normalizeTileLabel(
     (model.responseContext && model.responseContext.tile) || (model.latestEvent && model.latestEvent.tile) || ""
   );
   const renderKey = chiCombinationRenderSignature(model, combos, calledTile);
   const existing = chiChoicesEl.querySelectorAll("[data-chi-combination-index]");
   if (appState.chiCombinationRenderKey === renderKey && existing.length === combos.length) {
-    existing.forEach((btn) => {
+    existing.forEach((btn, idx) => {
       btn.disabled = locked;
+      syncChiChoiceAiHighlight(btn, idx, recommendedChiIndex);
     });
     return;
   }
@@ -351,7 +393,7 @@ function renderChiCombinationChoices(model, lockAllActions) {
     btn.type = "button";
     btn.className = "chi-combination-btn";
     btn.setAttribute("data-chi-combination-index", String(idx));
-    btn.setAttribute("aria-label", `吃 ${combo.join(" ")}`);
+    btn.dataset.chiComboText = combo.join(" ");
     btn.disabled = locked;
 
     let calledMarked = false;
@@ -365,6 +407,8 @@ function renderChiCombinationChoices(model, lockAllActions) {
       }
       btn.appendChild(tileNode);
     });
+
+    syncChiChoiceAiHighlight(btn, idx, recommendedChiIndex);
 
     btn.addEventListener("click", () => {
       if (btn.disabled) return;
@@ -606,6 +650,29 @@ function selectLobbyMode(enableGhost) {
   rerender();
 }
 
+const VALID_AI_PROFILES = ["p1_enhanced", "p1_ev", "legacy"];
+
+function selectLobbyAiProfile(profile) {
+  if (!VALID_AI_PROFILES.includes(profile)) return;
+  appState.lobby.aiProfile = profile;
+  if (appState.phase === "lobby_error") {
+    appState.phase = "lobby_idle";
+    appState.lastLobbyError = null;
+  }
+  rerender();
+}
+
+function syncLobbyFromCurrentTable() {
+  const snap = appState.tableSnapshot;
+  if (!snap || typeof snap !== "object") return;
+  if (VALID_AI_PROFILES.includes(snap.aiProfile)) {
+    appState.lobby.aiProfile = snap.aiProfile;
+  }
+  if (typeof snap.aiAssistEnabled === "boolean") {
+    appState.lobby.enableAiAssist = snap.aiAssistEnabled;
+  }
+}
+
 /** 对照 lobby-hifi desk-tiles：弱预览底部装饰牌（只构图，不参与交互） */
 const LOBBY_DESK_PREVIEW_TILES = [
   { label: "发", ghost: true },
@@ -650,6 +717,23 @@ function renderLobby() {
     ctaSub.textContent = ghostOn
       ? `当前：${UiCopy.lobby.modeGhostLabel}`
       : `当前：${UiCopy.lobby.modePlainLabel}`;
+  }
+
+  const activeAiProfile = VALID_AI_PROFILES.includes(appState.lobby.aiProfile)
+    ? appState.lobby.aiProfile
+    : "p1_enhanced";
+  document.querySelectorAll("#aiProfileGroup [data-ai-profile]").forEach((btn) => {
+    const selected = btn.getAttribute("data-ai-profile") === activeAiProfile;
+    btn.classList.toggle("selected", selected);
+    btn.setAttribute("aria-pressed", selected ? "true" : "false");
+  });
+  const aiAssistToggle = document.getElementById("lobbyAiAssistToggle");
+  if (aiAssistToggle) {
+    aiAssistToggle.checked = Boolean(appState.lobby.enableAiAssist);
+  }
+  const noTimeoutToggle = document.getElementById("lobbyNoTimeoutToggle");
+  if (noTimeoutToggle) {
+    noTimeoutToggle.checked = Boolean(appState.lobby.noTimeout);
   }
 
   const sessionChip = document.getElementById("sessionChip");
@@ -1110,6 +1194,13 @@ function renderHand(model) {
     (model.availableActions || []).some((a) => a.id === "discard" && a.available);
   const huReady = (model.availableActions || []).some((a) => a.id === "hu" && a.available);
   const tingHintIndexes = new Set((model.discardTingHints || []).map((h) => h.tileIndex));
+  const aiAdvice = getActiveAiAdvice(model);
+  const recommendedTileIndex =
+    aiAdvice && aiAdvice.recommendedAction === "discard" && Number.isInteger(aiAdvice.recommendedTileIndex)
+      ? aiAdvice.recommendedTileIndex
+      : null;
+  const aiBadgeText = (UiCopy.aiAssist && UiCopy.aiAssist.badgeText) || "荐";
+  const aiAriaSuffix = (UiCopy.aiAssist && UiCopy.aiAssist.recommendedAriaSuffix) || "，AI 推荐";
   handDisplayOrder(model).forEach((idx) => {
     const tile = model.selfHand[idx];
     const btn = document.createElement("button");
@@ -1131,9 +1222,19 @@ function renderHand(model) {
       mark.setAttribute("aria-hidden", "true");
       btn.appendChild(mark);
     }
+    const aiRecommended = recommendedTileIndex === idx;
+    if (aiRecommended) {
+      btn.classList.add("tile--ai-recommended");
+      const aiMark = document.createElement("span");
+      aiMark.className = "tile-ai-mark";
+      aiMark.textContent = aiBadgeText;
+      aiMark.setAttribute("aria-hidden", "true");
+      btn.appendChild(aiMark);
+    }
     const ghostMark = isGhostHandTile(tile, model) ? "，鬼" : "";
     const tingMark = tingHint ? "，打出可听" : "";
-    btn.setAttribute("aria-label", `手牌 ${tile}${ghostMark}${tingMark}${appState.selectedTileIndex === idx ? "，已选中" : ""}`);
+    const aiAriaMark = aiRecommended ? aiAriaSuffix : "";
+    btn.setAttribute("aria-label", `手牌 ${tile}${ghostMark}${tingMark}${aiAriaMark}${appState.selectedTileIndex === idx ? "，已选中" : ""}`);
     btn.setAttribute("aria-pressed", appState.selectedTileIndex === idx ? "true" : "false");
     btn.disabled = lockHand || hosting;
     if (hosting) btn.setAttribute("aria-disabled", "true");
@@ -1261,6 +1362,298 @@ async function submitAutoHost(enabled) {
   }
 }
 
+function formatAiShanten(shanten) {
+  if (typeof shanten !== "number" || !Number.isFinite(shanten)) return "";
+  if (shanten <= -1) return "已胡";
+  if (shanten === 0) return "已听牌";
+  return `${shanten} 向听`;
+}
+
+function renderAiAdvice(model) {
+  const enableBtn = document.getElementById("enableAiAssistBtn");
+  const bar = document.getElementById("aiAdviceBar");
+  const stanceEl = document.getElementById("aiAdviceStance");
+  const summaryEl = document.getElementById("aiAdviceSummary");
+  const toggleDetailBtn = document.getElementById("toggleAiAdviceDetailBtn");
+  const disableBtn = document.getElementById("disableAiAssistBtn");
+  const detailEl = document.getElementById("aiAdviceDetail");
+  const metaEl = document.getElementById("aiAdviceDetailMeta");
+  const extraNoteEl = document.getElementById("aiAdviceExtraNote");
+  const candidatesEl = document.getElementById("aiAdviceCandidates");
+  if (!enableBtn || !bar || !stanceEl || !summaryEl || !toggleDetailBtn || !disableBtn || !detailEl || !metaEl || !extraNoteEl || !candidatesEl) {
+    return;
+  }
+
+  const currentGameId = String((model && model.gameId) || "");
+  if (currentGameId !== appState.lastAiAdviceGameId) {
+    appState.lastAiAdviceGameId = currentGameId;
+    appState.aiAdviceExpanded = false;
+  }
+
+  const copy = UiCopy.aiAssist || {};
+  const busy = Boolean(appState.submitting || appState.phase === "table_loading");
+  const suppressed = !model || model.phase === "ended" || Boolean(model.autoHost);
+
+  if (suppressed) {
+    appState.aiAdviceExpanded = false;
+    enableBtn.classList.add("hidden");
+    bar.classList.add("hidden");
+    detailEl.classList.add("hidden");
+    toggleDetailBtn.setAttribute("aria-expanded", "false");
+    return;
+  }
+
+  if (!model.aiAssistEnabled) {
+    appState.aiAdviceExpanded = false;
+    bar.classList.add("hidden");
+    detailEl.classList.add("hidden");
+    toggleDetailBtn.setAttribute("aria-expanded", "false");
+    enableBtn.textContent = copy.enableBtn || "开启 AI 辅助";
+    enableBtn.disabled = busy;
+    enableBtn.classList.remove("hidden");
+    return;
+  }
+
+  enableBtn.classList.add("hidden");
+  const advice = getActiveAiAdvice(model);
+  if (!advice) {
+    appState.aiAdviceExpanded = false;
+    bar.classList.add("hidden");
+    detailEl.classList.add("hidden");
+    toggleDetailBtn.setAttribute("aria-expanded", "false");
+    return;
+  }
+
+  const stanceKey = ["attack", "cautious", "defense"].includes(advice.stance) ? advice.stance : "attack";
+  const stanceLabel = (copy.stanceLabels && copy.stanceLabels[stanceKey]) || stanceKey;
+  stanceEl.className = `ai-advice-stance ai-advice-stance--${stanceKey}`;
+  stanceEl.textContent = stanceLabel;
+
+  const summaryText = typeof advice.summary === "string" ? advice.summary : "";
+  summaryEl.textContent = summaryText;
+  summaryEl.title = summaryText;
+
+  const showReasonText = copy.showReason || "看理由";
+  const hideReasonText = copy.hideReason || "收起理由";
+  toggleDetailBtn.textContent = appState.aiAdviceExpanded ? `${hideReasonText} ▴` : `${showReasonText} ▾`;
+  toggleDetailBtn.setAttribute("aria-expanded", appState.aiAdviceExpanded ? "true" : "false");
+
+  disableBtn.textContent = copy.toggleOn || "辅助：开";
+  disableBtn.disabled = busy;
+
+  bar.classList.remove("hidden");
+  detailEl.classList.toggle("hidden", !appState.aiAdviceExpanded);
+
+  metaEl.textContent = "";
+  const profileLabel =
+    advice.profileLabel ||
+    (copy.profiles && copy.profiles[advice.profileId]) ||
+    (copy.profiles && copy.profiles[model.aiProfile]) ||
+    advice.profileId ||
+    "";
+  if (profileLabel) {
+    const profileChip = document.createElement("span");
+    profileChip.className = "ai-advice-meta__profile";
+    profileChip.textContent = profileLabel;
+    metaEl.appendChild(profileChip);
+  }
+  const shantenText = formatAiShanten(advice.currentShanten);
+  if (shantenText) {
+    const shantenChip = document.createElement("span");
+    shantenChip.className = "ai-advice-meta__shanten";
+    shantenChip.textContent = `当前 ${shantenText}`;
+    metaEl.appendChild(shantenChip);
+  }
+  if (advice.stanceReason) {
+    const stanceReasonSpan = document.createElement("span");
+    stanceReasonSpan.className = "ai-advice-meta__stance-reason";
+    stanceReasonSpan.textContent = String(advice.stanceReason);
+    metaEl.appendChild(stanceReasonSpan);
+  }
+
+  if (advice.extraNote) {
+    extraNoteEl.textContent = String(advice.extraNote);
+    extraNoteEl.classList.remove("hidden");
+  } else {
+    extraNoteEl.textContent = "";
+    extraNoteEl.classList.add("hidden");
+  }
+
+  candidatesEl.textContent = "";
+  const candidates = Array.isArray(advice.candidates) ? advice.candidates : [];
+  const handLength = Array.isArray(model.selfHand) ? model.selfHand.length : 0;
+  const badgeText = copy.badgeText || "荐";
+  const riskLabels = copy.riskLabels || { safe: "安全", medium: "中", high: "高危" };
+
+  candidates.forEach((candidate) => {
+    if (!candidate || typeof candidate !== "object") return;
+    const isDiscardSelectable =
+      candidate.kind === "discard" &&
+      Number.isInteger(candidate.tileIndex) &&
+      candidate.tileIndex >= 0 &&
+      candidate.tileIndex < handLength;
+
+    const row = document.createElement(isDiscardSelectable ? "button" : "div");
+    if (isDiscardSelectable) {
+      row.type = "button";
+      row.className = "ai-candidate-row ai-candidate-row--selectable";
+      row.dataset.candidateTileIndex = String(candidate.tileIndex);
+      const isSelected = appState.selectedTileIndex === candidate.tileIndex;
+      if (isSelected) row.classList.add("ai-candidate-row--selected");
+      row.setAttribute("aria-pressed", isSelected ? "true" : "false");
+    } else {
+      row.className = "ai-candidate-row";
+    }
+    if (candidate.isRecommended) {
+      row.classList.add("ai-candidate-row--recommended");
+    }
+
+    const head = document.createElement("div");
+    head.className = "ai-candidate-row__head";
+
+    const titleGroup = document.createElement("span");
+    titleGroup.className = "ai-candidate-row__title";
+    if (candidate.isRecommended) {
+      const recBadge = document.createElement("span");
+      recBadge.className = "ai-candidate-badge";
+      recBadge.textContent = badgeText;
+      titleGroup.appendChild(recBadge);
+    }
+    const labelSpan = document.createElement("span");
+    labelSpan.className = "ai-candidate-label";
+    labelSpan.textContent = String(candidate.label || candidate.tileLabel || "");
+    titleGroup.appendChild(labelSpan);
+
+    if (isDiscardSelectable) {
+      const hintSpan = document.createElement("span");
+      hintSpan.className = "ai-candidate-hint";
+      hintSpan.textContent = "点选抬牌";
+      titleGroup.appendChild(hintSpan);
+    }
+    head.appendChild(titleGroup);
+
+    const metricsGroup = document.createElement("span");
+    metricsGroup.className = "ai-candidate-row__metrics";
+    const candShanten = formatAiShanten(candidate.shantenAfter);
+    if (candShanten) {
+      const chip = document.createElement("span");
+      chip.className = "ai-metric-chip";
+      chip.textContent = candShanten;
+      metricsGroup.appendChild(chip);
+    }
+    if (typeof candidate.ukeire === "number" && Number.isFinite(candidate.ukeire)) {
+      const chip = document.createElement("span");
+      chip.className = "ai-metric-chip";
+      chip.textContent = `进张 ${candidate.ukeire}`;
+      metricsGroup.appendChild(chip);
+    }
+    if (["safe", "medium", "high"].includes(candidate.riskLevel)) {
+      const riskPill = document.createElement("span");
+      riskPill.className = `ai-risk-pill ai-risk-pill--${candidate.riskLevel}`;
+      riskPill.textContent = riskLabels[candidate.riskLevel] || candidate.riskLevel;
+      metricsGroup.appendChild(riskPill);
+    }
+    if (typeof candidate.evScore === "number" && Number.isFinite(candidate.evScore)) {
+      const evChip = document.createElement("span");
+      evChip.className = "ai-metric-chip ai-metric-chip--ev";
+      evChip.textContent = `综合 ${candidate.evScore.toFixed(2)}`;
+      metricsGroup.appendChild(evChip);
+    }
+    head.appendChild(metricsGroup);
+    row.appendChild(head);
+
+    const tags = Array.isArray(candidate.tags) ? candidate.tags : [];
+    const reasonText = typeof candidate.reason === "string" ? candidate.reason : "";
+    if (tags.length > 0 || reasonText) {
+      const body = document.createElement("div");
+      body.className = "ai-candidate-row__body";
+      tags.forEach((tag) => {
+        if (!tag) return;
+        const tagSpan = document.createElement("span");
+        tagSpan.className = "ai-candidate-tag";
+        tagSpan.textContent = String(tag);
+        body.appendChild(tagSpan);
+      });
+      if (reasonText) {
+        const reasonSpan = document.createElement("span");
+        reasonSpan.className = "ai-candidate-reason";
+        reasonSpan.textContent = reasonText;
+        body.appendChild(reasonSpan);
+      }
+      row.appendChild(body);
+    }
+
+    if (isDiscardSelectable) {
+      row.addEventListener("click", () => {
+        if (model.autoHost || model.phase === "ended") return;
+        appState.inlineError = null;
+        appState.selectedTileIndex = candidate.tileIndex;
+        announceForScreenReader(`已选中建议打牌 ${candidate.tileLabel || candidate.label || ""}`);
+        rerender();
+      });
+    }
+
+    candidatesEl.appendChild(row);
+  });
+}
+
+function bindAiAssistControls() {
+  const enableBtn = document.getElementById("enableAiAssistBtn");
+  if (enableBtn && enableBtn.dataset.bound !== "1") {
+    enableBtn.dataset.bound = "1";
+    enableBtn.addEventListener("click", () => {
+      toggleAiAssist(true);
+    });
+  }
+  const disableBtn = document.getElementById("disableAiAssistBtn");
+  if (disableBtn && disableBtn.dataset.bound !== "1") {
+    disableBtn.dataset.bound = "1";
+    disableBtn.addEventListener("click", () => {
+      toggleAiAssist(false);
+    });
+  }
+  const toggleDetailBtn = document.getElementById("toggleAiAdviceDetailBtn");
+  if (toggleDetailBtn && toggleDetailBtn.dataset.bound !== "1") {
+    toggleDetailBtn.dataset.bound = "1";
+    toggleDetailBtn.addEventListener("click", () => {
+      appState.aiAdviceExpanded = !appState.aiAdviceExpanded;
+      rerender();
+    });
+  }
+}
+
+async function toggleAiAssist(enabled) {
+  if (appState.submitting) return;
+  const handler = appState.actionHandler || defaultActionHandler;
+  appState.submitting = true;
+  rerender();
+  try {
+    const result = await handler({
+      actionId: "ai_assist",
+      payload: { enabled: Boolean(enabled) },
+      model: getCurrentViewModel(),
+    });
+    if (!result.ok) {
+      showToast((result.error && result.error.message) || "AI 辅助切换失败", "error");
+      if (result.snapshot || result.nextModel) {
+        appState.tableSnapshot = result.snapshot || result.nextModel;
+        syncLobbyFromCurrentTable();
+      }
+      return;
+    }
+    if (result.nextModel) {
+      appState.tableSnapshot = result.nextModel;
+      syncLobbyFromCurrentTable();
+    }
+    if (!enabled) {
+      appState.aiAdviceExpanded = false;
+    }
+  } finally {
+    appState.submitting = false;
+    rerender();
+  }
+}
+
 function renderActionBar(model) {
   const sortedActions = [...model.availableActions].sort((a, b) => ACTION_ORDER.indexOf(a.id) - ACTION_ORDER.indexOf(b.id));
   const actionMap = new Map(sortedActions.map((a) => [a.id, a]));
@@ -1299,16 +1692,24 @@ function renderActionBar(model) {
   renderChiCombinationChoices(model, lockAllActions);
   document.getElementById("availableActionTitle").textContent = scope === "response" ? "可响应：" : scope === "turn" ? "可操作：" : "当前动作：";
   const robKongLabel = (UiCopy.table && UiCopy.table.robKongLabel) || "抢杠胡";
+  const aiAdvice = getActiveAiAdvice(model);
+  const recommendedAction =
+    aiAdvice && ["hu", "gang", "peng", "chi", "pass"].includes(aiAdvice.recommendedAction)
+      ? aiAdvice.recommendedAction
+      : null;
+  const aiBadgeText = (UiCopy.aiAssist && UiCopy.aiAssist.badgeText) || "荐";
+  const aiAriaSuffix = (UiCopy.aiAssist && UiCopy.aiAssist.recommendedAriaSuffix) || "，AI 推荐";
+  const actionLabelFallback = { hu: "胡", pass: "过", peng: "碰", gang: "杠", chi: "吃", discard: "出牌", confirm: "确认", cancel: "取消" };
   document.querySelectorAll("[data-action-id]").forEach((btn) => {
     const actionId = btn.getAttribute("data-action-id");
-    const action = actionMap.get(actionId) || { label: btn.textContent, available: false, reasonText: "当前不可用" };
-    const actionLabelFallback = { hu: "胡", pass: "过", peng: "碰", gang: "杠", chi: "吃", discard: "出牌", confirm: "确认", cancel: "取消" };
+    const action = actionMap.get(actionId) || { label: actionLabelFallback[actionId] || actionId, available: false, reasonText: "当前不可用" };
     let labelText = action.label && action.label !== actionId ? action.label : (actionLabelFallback[actionId] || action.label || actionId);
     // 抢杠胡：快照/引擎标 isRobbingKong 或 label 已是产品文案；UI 不自算可否抢
     if (actionId === "hu" && action.available && (model.isRobbingKong || labelText === robKongLabel)) {
       labelText = robKongLabel;
     }
     btn.textContent = labelText;
+    btn.removeAttribute("aria-label");
     btn.classList.toggle("action-seal--long", labelText.length > 1);
     btn.classList.remove("action-primary", "action-main-path", "action-available", "action-disabled", "hidden-by-phase");
     btn.removeAttribute("data-primary");
@@ -1354,6 +1755,14 @@ function renderActionBar(model) {
     }
     if (scope === "response" && actionId !== primaryActionId && actionId !== "pass") {
       btn.classList.add("action-secondary-choice");
+    }
+    if (!disabled && recommendedAction === actionId) {
+      const badge = document.createElement("span");
+      badge.className = "action-ai-badge";
+      badge.textContent = aiBadgeText;
+      badge.setAttribute("aria-hidden", "true");
+      btn.appendChild(badge);
+      btn.setAttribute("aria-label", `${labelText}${aiAriaSuffix}`);
     }
 
     if (action.available && ["hu", "gang", "peng"].includes(actionId)) {
@@ -1880,6 +2289,7 @@ function rerender() {
   renderSeats(model);
   renderRiver(model);
   renderHand(model);
+  renderAiAdvice(model);
   renderTingBar(model);
   renderDiscardTingTip(model);
   renderActionBar(model);
@@ -1949,6 +2359,10 @@ async function defaultGameCreationHandler({ lobby } = {}) {
   await new Promise((resolve) => setTimeout(resolve, 700));
   const base = createDefaultTableSnapshot();
   const enableGhost = !!(lobby && lobby.enableGhost);
+  const aiProfile =
+    lobby && VALID_AI_PROFILES.includes(lobby.aiProfile) ? lobby.aiProfile : "p1_enhanced";
+  const aiAssistEnabled = Boolean(lobby && lobby.enableAiAssist);
+  const noTimeout = Boolean(lobby && lobby.noTimeout);
   return {
     ok: true,
     tableSnapshot: {
@@ -1958,6 +2372,12 @@ async function defaultGameCreationHandler({ lobby } = {}) {
       ghostTileLabel: enableGhost ? base.ghostTileLabel || "发" : null,
       ghostIndicatorLabel: enableGhost ? base.ghostIndicatorLabel || "中" : null,
       isRobbingKong: false,
+      aiProfile,
+      aiAssistEnabled,
+      aiAdvice: null,
+      responseContext: noTimeout
+        ? { ...(base.responseContext || {}), remainingMs: null }
+        : base.responseContext,
       phase: "player_turn",
       turnHint: "轮到你出牌",
       availableActions: (base.availableActions || []).map((action) => {
@@ -2018,6 +2438,12 @@ async function defaultActionHandler({ actionId, payload, model }) {
 
   if (actionId === "auto_host") {
     next.autoHost = Boolean(payload && payload.enabled);
+    return { ok: true, nextModel: next };
+  }
+
+  if (actionId === "ai_assist") {
+    next.aiAssistEnabled = Boolean(payload && payload.enabled);
+    if (!next.aiAssistEnabled) next.aiAdvice = null;
     return { ok: true, nextModel: next };
   }
 
@@ -2197,6 +2623,7 @@ async function submitAction(actionId, chiCombinationIndex, options) {
 
 function bindEvents() {
   bindAutoHostBtn();
+  bindAiAssistControls();
   document.getElementById("startGameBtn").addEventListener("click", createGame);
   const lobbyErrorRetry = document.getElementById("lobbyErrorRetry");
   if (lobbyErrorRetry) {
@@ -2209,6 +2636,33 @@ function bindEvents() {
   }
   if (modePlain) {
     modePlain.addEventListener("click", () => selectLobbyMode(false));
+  }
+  document.querySelectorAll("#aiProfileGroup [data-ai-profile]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectLobbyAiProfile(btn.getAttribute("data-ai-profile"));
+    });
+  });
+  const lobbyAiAssistToggle = document.getElementById("lobbyAiAssistToggle");
+  if (lobbyAiAssistToggle) {
+    lobbyAiAssistToggle.addEventListener("change", () => {
+      appState.lobby.enableAiAssist = lobbyAiAssistToggle.checked;
+      if (appState.phase === "lobby_error") {
+        appState.phase = "lobby_idle";
+        appState.lastLobbyError = null;
+      }
+      rerender();
+    });
+  }
+  const lobbyNoTimeoutToggle = document.getElementById("lobbyNoTimeoutToggle");
+  if (lobbyNoTimeoutToggle) {
+    lobbyNoTimeoutToggle.addEventListener("change", () => {
+      appState.lobby.noTimeout = lobbyNoTimeoutToggle.checked;
+      if (appState.phase === "lobby_error") {
+        appState.phase = "lobby_idle";
+        appState.lastLobbyError = null;
+      }
+      rerender();
+    });
   }
   const clearSessionBtn = document.getElementById("clearSessionBtn");
   clearSessionBtn.addEventListener("click", () => {
@@ -2367,6 +2821,7 @@ function bindEvents() {
 
   document.getElementById("backLobbyBtn").addEventListener("click", () => {
     closeOverlay("resultModal", "startGameBtn");
+    syncLobbyFromCurrentTable();
     appState.route = "lobby";
     appState.phase = "lobby_idle";
     rerender();
@@ -2374,6 +2829,7 @@ function bindEvents() {
 
   document.getElementById("restartBtn").addEventListener("click", async () => {
     closeOverlay("resultModal", "startGameBtn");
+    syncLobbyFromCurrentTable();
     await createGame();
   });
 
@@ -2418,8 +2874,22 @@ function bindEvents() {
   const handleKeyboardShortcut = (event) => {
     const model = getCurrentViewModel();
     if (event.key === "Escape") {
+      if (closeGhostDiscardConfirm()) {
+        event.preventDefault();
+        rerender();
+        return;
+      }
+      const detailEl = document.getElementById("aiAdviceDetail");
+      if (appState.aiAdviceExpanded && detailEl && !detailEl.classList.contains("hidden")) {
+        appState.aiAdviceExpanded = false;
+        announceForScreenReader("已收起 AI 辅助理由");
+        event.preventDefault();
+        rerender();
+        const toggleBtn = document.getElementById("toggleAiAdviceDetailBtn");
+        if (toggleBtn && !toggleBtn.classList.contains("hidden")) toggleBtn.focus();
+        return;
+      }
       const closed =
-        closeGhostDiscardConfirm() ||
         closeOverlay("actionExplainDrawer", "openActionExplainDrawerBtn") ||
         closeOverlay("replayModal") ||
         closeOverlay("resultModal", "openResult");
@@ -2824,7 +3294,7 @@ window.__majiangE2e = {
       throw new Error("no hand");
     }
     appState.selectedTileIndex = 0;
-    await submitAction("discard");
+    await submitAction("discard", undefined, { confirmedGhostDiscard: true });
   },
   async discardIllegal() {
     appState.selectedTileIndex = 9999;

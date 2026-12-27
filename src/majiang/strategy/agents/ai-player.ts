@@ -17,7 +17,7 @@ import { DEFAULT_P1_PARAMS, P1Params } from '../heuristics/p1-params';
 /** 弃牌策略：legacy=旧权重（默认）；p1=向听排序；p2=期望值（试用，需显式打开） */
 export type DiscardStrategy = 'p1' | 'p2' | 'legacy';
 
-function resolveDiscardStrategy(explicit?: DiscardStrategy): DiscardStrategy {
+export function resolveDiscardStrategy(explicit?: DiscardStrategy): DiscardStrategy {
   if (explicit === 'p1' || explicit === 'p2' || explicit === 'legacy') return explicit;
   // 试用开关：MAJIANG_DISCARD_STRATEGY=p1|p2
   const env = process.env.MAJIANG_DISCARD_STRATEGY;
@@ -59,6 +59,10 @@ export class AIPlayer extends Player {
   /** 仅影响 P1 策略 */
   public setP1Params(params: P1Params): void {
     this.p1Params = { ...params };
+  }
+
+  public getP1Params(): P1Params {
+    return { ...this.p1Params };
   }
 
   public setDiscardStrategy(strategy: DiscardStrategy): void {

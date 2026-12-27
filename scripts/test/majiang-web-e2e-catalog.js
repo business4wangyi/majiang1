@@ -60,6 +60,13 @@ const CASES = [
     runner: 'tingBarAutoHost',
     fixture: 'hu-ready',
   },
+  {
+    id: 'E21',
+    title: 'AI 辅助指引与不限时',
+    tier: 'smoke',
+    runner: 'aiAssistFlow',
+    fixture: 'ting-discard-ready',
+  },
 ];
 
 function getE2eCases() {

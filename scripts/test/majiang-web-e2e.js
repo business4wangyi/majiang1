@@ -866,6 +866,284 @@ async function assertTingBarAutoHostViaUi(base) {
   });
 }
 
+/** E21：AI 辅助指引与不限时（大厅默认态、出牌建议/理由展开选牌不直出/Esc收起、响应窗推荐角标且过不变主印、局内关开切换） */
+async function assertAiAssistFlowViaUi(base) {
+  const startFixture = async (page, fixture, aiProfile) => {
+    await page.goto(`${base}/index.html?fixture=${fixture}`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 60000,
+    });
+    await page.waitForFunction(() => window.__majiangApiBridgeInstalled === true, null, {
+      timeout: 10000,
+    });
+    if (aiProfile) {
+      await page.click(`#lobbyAiConfig [data-ai-profile="${aiProfile}"]`);
+    }
+    await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().includes('/games') &&
+          r.request().method() === 'POST' &&
+          r.status() === 201,
+        { timeout: 60000 }
+      ),
+      page.click('#startGameBtn'),
+    ]);
+  };
+
+  return withBrowser(async (page) => {
+    // 1. 大厅默认态：#lobbyAiConfig、p1_enhanced、#lobbyAiAssistToggle 与 #lobbyNoTimeoutToggle 均默认开启
+    await page.goto(`${base}/index.html?fixture=ting-discard-ready`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 60000,
+    });
+    await page.waitForFunction(() => window.__majiangApiBridgeInstalled === true, null, {
+      timeout: 10000,
+    });
+    await page.waitForSelector('#lobbyAiConfig', { state: 'visible', timeout: 10000 });
+    const lobbyState = await page.evaluate(() => {
+      const p1Btn = document.querySelector('#lobbyAiConfig [data-ai-profile="p1_enhanced"]');
+      const otherPressed = Array.from(
+        document.querySelectorAll('#lobbyAiConfig [data-ai-profile]')
+      )
+        .filter((el) => el.getAttribute('data-ai-profile') !== 'p1_enhanced')
+        .some((el) => el.getAttribute('aria-pressed') === 'true');
+      const assist = document.getElementById('lobbyAiAssistToggle');
+      const noTimeout = document.getElementById('lobbyNoTimeoutToggle');
+      return {
+        p1Pressed: p1Btn ? p1Btn.getAttribute('aria-pressed') : null,
+        p1Selected: Boolean(p1Btn && p1Btn.classList.contains('selected')),
+        otherPressed,
+        assistChecked: Boolean(assist && assist.checked),
+        noTimeoutChecked: Boolean(noTimeout && noTimeout.checked),
+      };
+    });
+    if (
+      lobbyState.p1Pressed !== 'true' ||
+      !lobbyState.p1Selected ||
+      lobbyState.otherPressed ||
+      !lobbyState.assistChecked ||
+      !lobbyState.noTimeoutChecked
+    ) {
+      throw new Error(`E21 lobby defaults unexpected: ${JSON.stringify(lobbyState)}`);
+    }
+
+    // 启动 ting-discard-ready：#turnTimer 隐藏、#aiAdviceBar 可见、手牌含 .tile-ai-mark 与 .tile-ting-mark
+    await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().includes('/games') &&
+          r.request().method() === 'POST' &&
+          r.status() === 201,
+        { timeout: 60000 }
+      ),
+      page.click('#startGameBtn'),
+    ]);
+    await page.waitForSelector('#aiAdviceBar:not(.hidden)', { timeout: 30000 });
+    await page.waitForSelector('#handTiles .tile-ai-mark', { timeout: 10000 });
+    await page.waitForSelector('#handTiles .tile-ting-mark', { timeout: 10000 });
+
+    const tableInitial = await page.evaluate(() => {
+      const timer = document.getElementById('turnTimer');
+      const timerHidden =
+        !timer ||
+        timer.classList.contains('hidden') ||
+        window.getComputedStyle(timer).display === 'none';
+      const aiMarks = document.querySelectorAll('#handTiles .tile-ai-mark').length;
+      const tingMarks = document.querySelectorAll('#handTiles .tile-ting-mark').length;
+      const handCount = document.querySelectorAll('#handTiles .tile').length;
+      return { timerHidden, aiMarks, tingMarks, handCount };
+    });
+    if (!tableInitial.timerHidden || tableInitial.aiMarks < 1 || tableInitial.tingMarks < 1) {
+      throw new Error(`E21 ting-discard-ready initial state unexpected: ${JSON.stringify(tableInitial)}`);
+    }
+
+    // 2. 展开 #aiAdviceDetail：<=3 条去重候选；点未选中候选仅置 aria-pressed="true" 不减手牌数；Esc 收起
+    await page.click('#toggleAiAdviceDetailBtn');
+    await page.waitForSelector('#aiAdviceDetail:not(.hidden)', { timeout: 10000 });
+    const detailInfo = await page.evaluate(() => {
+      const toggleBtn = document.getElementById('toggleAiAdviceDetailBtn');
+      const rows = Array.from(document.querySelectorAll('#aiAdviceCandidates .ai-candidate-row'));
+      const candidates = rows.map((row) => ({
+        tileIndex: row.getAttribute('data-candidate-tile-index'),
+        label: ((row.querySelector('.ai-candidate-label') || {}).textContent || '').trim(),
+        pressed: row.getAttribute('aria-pressed'),
+      }));
+      return {
+        ariaExpanded: toggleBtn ? toggleBtn.getAttribute('aria-expanded') : null,
+        candidates,
+      };
+    });
+    const labels = detailInfo.candidates.map((c) => c.label);
+    const uniqueLabels = new Set(labels);
+    if (
+      detailInfo.ariaExpanded !== 'true' ||
+      detailInfo.candidates.length < 1 ||
+      detailInfo.candidates.length > 3 ||
+      uniqueLabels.size !== labels.length
+    ) {
+      throw new Error(`E21 candidates unexpected: ${JSON.stringify(detailInfo)}`);
+    }
+
+    const unselectedCandidate = detailInfo.candidates.find(
+      (c) => c.tileIndex !== null && c.pressed === 'false'
+    );
+    if (!unselectedCandidate) {
+      throw new Error(
+        `E21 expected at least one non-selected selectable candidate: ${JSON.stringify(detailInfo)}`
+      );
+    }
+    await page.click(
+      `#aiAdviceCandidates .ai-candidate-row[data-candidate-tile-index="${unselectedCandidate.tileIndex}"]`
+    );
+    const afterCandidateClick = await page.evaluate((idx) => {
+      const tile = document.querySelector(`#handTiles .tile[data-hand-index="${idx}"]`);
+      const handCount = document.querySelectorAll('#handTiles .tile').length;
+      const phase = window.__majiangE2e ? window.__majiangE2e.getPhase() : null;
+      return {
+        tilePressed: tile ? tile.getAttribute('aria-pressed') : null,
+        handCount,
+        phase,
+      };
+    }, unselectedCandidate.tileIndex);
+    if (
+      afterCandidateClick.tilePressed !== 'true' ||
+      afterCandidateClick.handCount !== tableInitial.handCount ||
+      afterCandidateClick.phase !== 'player_turn'
+    ) {
+      throw new Error(
+        `E21 candidate click should select without discarding: ${JSON.stringify({
+          expectedHandCount: tableInitial.handCount,
+          afterCandidateClick,
+        })}`
+      );
+    }
+
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#aiAdviceDetail.hidden', { state: 'attached', timeout: 10000 });
+    const expandedAfterEsc = await page.getAttribute('#toggleAiAdviceDetailBtn', 'aria-expanded');
+    if (expandedAfterEsc !== 'false') {
+      throw new Error(`E21 Escape should collapse detail, aria-expanded=${expandedAfterEsc}`);
+    }
+
+    // 4. 局内关闭/开启 AI 辅助切换（先在当前 ting-discard-ready 对局验证）
+    await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().includes('/actions') &&
+          r.request().method() === 'POST' &&
+          r.status() === 200,
+        { timeout: 60000 }
+      ),
+      page.click('#disableAiAssistBtn'),
+    ]);
+    await page.waitForSelector('#aiAdviceBar.hidden', { state: 'attached', timeout: 10000 });
+    await page.waitForSelector('#enableAiAssistBtn:not(.hidden)', { timeout: 10000 });
+    const aiMarksWhenOff = await page.$$eval('#handTiles .tile-ai-mark', (nodes) => nodes.length);
+    if (aiMarksWhenOff !== 0) {
+      throw new Error(`E21 expected 0 .tile-ai-mark when disabled, got ${aiMarksWhenOff}`);
+    }
+
+    await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().includes('/actions') &&
+          r.request().method() === 'POST' &&
+          r.status() === 200,
+        { timeout: 60000 }
+      ),
+      page.click('#enableAiAssistBtn'),
+    ]);
+    await page.waitForSelector('#aiAdviceBar:not(.hidden)', { timeout: 10000 });
+    await page.waitForSelector('#enableAiAssistBtn.hidden', { state: 'attached', timeout: 10000 });
+    await page.waitForSelector('#handTiles .tile-ai-mark', { timeout: 10000 });
+
+    // 3. chi-multi-ready / peng-ready / chi-ready（含单吃必推吃的 legacy 档）响应窗：
+    //    可见推荐按钮有 .action-ai-badge，单吃推荐时有 .chi-choice--ai-recommended，且 pass 永不成为主印
+    const responseChecks = {};
+    const responseCases = [
+      { key: 'chi-multi-ready', fixture: 'chi-multi-ready', aiProfile: null, expectChiCount: 3 },
+      { key: 'peng-ready', fixture: 'peng-ready', aiProfile: null, expectChiCount: 0 },
+      { key: 'chi-ready', fixture: 'chi-ready', aiProfile: null, expectChiCount: 1 },
+      {
+        key: 'chi-ready:legacy',
+        fixture: 'chi-ready',
+        aiProfile: 'legacy',
+        expectChiCount: 1,
+        expectSingleChiRecommended: true,
+      },
+    ];
+    for (const item of responseCases) {
+      await startFixture(page, item.fixture, item.aiProfile);
+      await page.waitForSelector('#aiAdviceBar:not(.hidden)', { timeout: 30000 });
+      await page.waitForSelector(
+        '.action-bar button[data-action-id]:not(.hidden-by-phase) .action-ai-badge, #chiCombinationChoices:not(.hidden) button .action-ai-badge',
+        { timeout: 10000 }
+      );
+      const check = await page.evaluate(() => {
+        const chiButtons = Array.from(
+          document.querySelectorAll('#chiCombinationChoices:not(.hidden) button[data-chi-combination-index]')
+        );
+        const visibleBadges = Array.from(
+          document.querySelectorAll(
+            '.action-bar button[data-action-id]:not(.hidden-by-phase) .action-ai-badge, #chiCombinationChoices:not(.hidden) button .action-ai-badge'
+          )
+        ).map((badge) => {
+          const btn = badge.closest('button');
+          return {
+            action: btn ? btn.getAttribute('data-action-id') : null,
+            chiIndex: btn ? btn.getAttribute('data-chi-combination-index') : null,
+            hasChiRecommendedClass: Boolean(
+              btn && btn.classList.contains('chi-choice--ai-recommended')
+            ),
+            disabled: Boolean(btn && btn.disabled),
+            text: ((btn && btn.textContent) || '').trim(),
+          };
+        });
+        const passBtn = document.querySelector('.action-bar button[data-action-id="pass"]');
+        return {
+          chiChoiceCount: chiButtons.length,
+          visibleBadges,
+          passExists: Boolean(passBtn && !passBtn.classList.contains('hidden-by-phase')),
+          passPrimaryAttr: passBtn ? passBtn.getAttribute('data-primary') : null,
+          passHasPrimaryClass: Boolean(
+            passBtn &&
+              (passBtn.classList.contains('action-primary') ||
+                passBtn.classList.contains('action-main-path'))
+          ),
+        };
+      });
+      const badge = check.visibleBadges[0];
+      const chiBadgeOk = !badge || badge.chiIndex === null || badge.hasChiRecommendedClass;
+      const singleChiOk =
+        !item.expectSingleChiRecommended ||
+        (badge && badge.chiIndex === '0' && badge.hasChiRecommendedClass);
+      if (
+        check.chiChoiceCount !== item.expectChiCount ||
+        check.visibleBadges.length !== 1 ||
+        badge.disabled ||
+        !chiBadgeOk ||
+        !singleChiOk ||
+        !check.passExists ||
+        check.passPrimaryAttr === 'true' ||
+        check.passHasPrimaryClass
+      ) {
+        throw new Error(`E21 response window (${item.key}) unexpected: ${JSON.stringify(check)}`);
+      }
+      responseChecks[item.key] = check;
+    }
+
+    return {
+      lobbyState,
+      tableInitial,
+      candidateCount: detailInfo.candidates.length,
+      selectedCandidateIndex: unselectedCandidate.tileIndex,
+      responseChecks,
+      toggleRestored: true,
+    };
+  });
+}
+
 async function assertDrawReadyViaUi(base) {
   return withBrowser(async (page) => {
     await page.goto(`${base}/index.html?fixture=draw-ready`, {
@@ -1298,6 +1576,7 @@ async function main() {
     chiMultiSelect: () => withApiServer((base) => assertChiMultiSelectViaUi(base)),
     replayAndRecent: () => withApiServer((base) => assertReplayAndRecentViaUi(base)),
     tingBarAutoHost: () => withApiServer((base) => assertTingBarAutoHostViaUi(base)),
+    aiAssistFlow: () => withApiServer((base) => assertAiAssistFlowViaUi(base)),
   };
 
   let failed = 0;

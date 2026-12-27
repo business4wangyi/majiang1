@@ -10,6 +10,7 @@ import {
   parseMeldFixture,
   parseTurnTimeoutMs,
 } from '../session/game-session';
+import { parseAiProfile } from '../strategy/heuristics';
 
 export type MajiangGameStore = Map<string, GameSession>;
 
@@ -48,14 +49,29 @@ export function createMajiangApiApp(
       enableGhost?: unknown;
       initialScores?: unknown;
       turnTimeoutMs?: unknown;
+      aiProfile?: unknown;
+      enableAiAssist?: unknown;
     };
     let fixture;
     let initialScores;
     let turnTimeoutMs;
+    let aiProfile;
+    let enableAiAssist: boolean | undefined;
     try {
       fixture = parseMeldFixture(body.fixture);
       initialScores = parseInitialScores(body.initialScores);
       turnTimeoutMs = parseTurnTimeoutMs(body.turnTimeoutMs);
+      try {
+        aiProfile = parseAiProfile(body.aiProfile);
+      } catch (err) {
+        throw new SessionActionError(
+          err instanceof Error ? err.message : `invalid aiProfile: ${String(body.aiProfile)}`
+        );
+      }
+      if (body.enableAiAssist !== undefined && typeof body.enableAiAssist !== 'boolean') {
+        throw new SessionActionError('invalid enableAiAssist: expected boolean');
+      }
+      enableAiAssist = body.enableAiAssist;
     } catch (err) {
       if (err instanceof SessionActionError) {
         res.status(400).json({ error: err.message });
@@ -71,6 +87,8 @@ export function createMajiangApiApp(
       enableGhost,
       initialScores,
       turnTimeoutMs,
+      aiProfile,
+      enableAiAssist,
     });
     session.start();
     store.set(id, session);

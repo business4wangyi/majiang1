@@ -68,6 +68,40 @@
               </button>
             </section>
 
+            <section id="lobbyAiConfig" class="lobby-ai-config" aria-label="AI 与对局设置">
+              <div id="aiProfileGroup" class="ai-profile-segment" role="group" aria-label="AI 策略档位">
+                <button
+                  type="button"
+                  class="ai-profile-btn selected"
+                  data-ai-profile="p1_enhanced"
+                  aria-pressed="true"
+                >新 AI · 增强版</button>
+                <button
+                  type="button"
+                  class="ai-profile-btn"
+                  data-ai-profile="p1_ev"
+                  aria-pressed="false"
+                >新 AI · 期望值</button>
+                <button
+                  type="button"
+                  class="ai-profile-btn"
+                  data-ai-profile="legacy"
+                  aria-pressed="false"
+                >经典旧 AI</button>
+              </div>
+              <p id="lobbyAiProfileHint" class="lobby-ai-hint">同时作为你的军师与对手策略</p>
+              <div class="lobby-ai-switches">
+                <label class="lobby-ai-switch">
+                  <input id="lobbyAiAssistToggle" type="checkbox" checked />
+                  <span>AI 辅助指引</span>
+                </label>
+                <label class="lobby-ai-switch">
+                  <input id="lobbyNoTimeoutToggle" type="checkbox" checked />
+                  <span>不限时思考</span>
+                </label>
+              </div>
+            </section>
+
             <div class="lobby-side-fold">
               <details class="lobby-panel more-panel">
                 <summary>规则与其它</summary>
@@ -307,6 +341,22 @@
           <div class="hand-head">
             <span>你的手牌</span>
             <span id="actionReason" class="action-reason"></span>
+            <button id="enableAiAssistBtn" type="button" class="ghost-inline-btn ai-assist-restore hidden">开启 AI 辅助</button>
+          </div>
+          <section id="aiAdviceDetail" class="ai-advice-detail hidden" role="region" aria-label="AI 辅助理由详情">
+            <div id="aiAdviceDetailMeta" class="ai-advice-detail__meta"></div>
+            <p id="aiAdviceExtraNote" class="ai-advice-detail__note hidden"></p>
+            <div id="aiAdviceCandidates" class="ai-advice-candidates"></div>
+          </section>
+          <div id="aiAdviceBar" class="ai-advice-bar hidden" role="status" aria-live="polite">
+            <div class="ai-advice-bar__main">
+              <span id="aiAdviceStance" class="ai-advice-stance"></span>
+              <span id="aiAdviceSummary" class="ai-advice-summary"></span>
+            </div>
+            <div class="ai-advice-bar__actions">
+              <button id="toggleAiAdviceDetailBtn" type="button" class="ai-advice-btn ai-advice-btn--detail" aria-expanded="false" aria-controls="aiAdviceDetail">看理由 ▾</button>
+              <button id="disableAiAssistBtn" type="button" class="ai-advice-btn ai-advice-btn--toggle">辅助：开</button>
+            </div>
           </div>
           <div id="tingBar" class="ting-bar hidden">
             <span id="tingWaits" class="ting-bar__waits" role="status" aria-live="polite"></span>

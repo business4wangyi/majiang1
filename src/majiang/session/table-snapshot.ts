@@ -5,6 +5,7 @@ import { ROBBING_KONG_PRODUCT_LABEL } from '../core/robbing-kong';
 import { RuleEngine } from '../core/rule-engine';
 import { PlayerAction } from '../core/rule-types';
 import { Tile } from '../core/tile';
+import { AiProfileId, TableAiAdvice } from '../strategy/heuristics';
 
 /** 与 web-ui-prototype view-model-adapter 对齐的桌面阶段 */
 export type TablePhase =
@@ -143,6 +144,12 @@ export interface TableSnapshot {
   tingWaits: TableTingWait[];
   /** 14 张出牌态：打出后能听的手牌（Session 权威；UI 只读） */
   discardTingHints: TableDiscardTingHint[];
+  /** 本局 AI 策略档位（Session 权威；UI 只读） */
+  aiProfile: AiProfileId;
+  /** 局内 AI 辅助指引开关（Session 权威；UI 只读） */
+  aiAssistEnabled: boolean;
+  /** 当前决策点 AI 出牌/鸣牌建议；关闭/托管/非人类决策态为 null */
+  aiAdvice: TableAiAdvice | null;
 }
 
 export interface TableTingWait {
@@ -174,6 +181,9 @@ export interface BuildTableSnapshotOptions {
   canEnableAutoHost?: boolean;
   tingWaits?: TableTingWait[];
   discardTingHints?: TableDiscardTingHint[];
+  aiProfile?: AiProfileId;
+  aiAssistEnabled?: boolean;
+  aiAdvice?: TableAiAdvice | null;
 }
 
 function formatScoreDelta(delta: number): string {
@@ -521,5 +531,8 @@ export function buildTableSnapshotFromGame(
     canEnableAutoHost: options.canEnableAutoHost ?? false,
     tingWaits: options.tingWaits ?? [],
     discardTingHints: options.discardTingHints ?? [],
+    aiProfile: options.aiProfile ?? 'legacy',
+    aiAssistEnabled: Boolean(options.aiAssistEnabled),
+    aiAdvice: options.aiAdvice ?? null,
   };
 }

@@ -38,20 +38,29 @@
     // enableGhost 来自大厅入口；服务端 applyTuidaohuRules，UI 不自算鬼规则
     var body = {
       enableGhost: !!(ctx && ctx.lobby && ctx.lobby.enableGhost),
+      aiProfile: (ctx && ctx.lobby && ctx.lobby.aiProfile) || "p1_enhanced",
+      enableAiAssist: Boolean(ctx && ctx.lobby && ctx.lobby.enableAiAssist),
     };
     var totals = ctx && ctx.sessionScore && ctx.sessionScore.totalsByPlayer;
     if (totals && typeof totals === "object" && Object.keys(totals).length > 0) {
       body.initialScores = totals;
     }
+    var hasUrlTurnTimeout = false;
     try {
       var q = new URLSearchParams(global.location.search || "");
       var fixture = q.get("fixture");
       if (fixture) body.fixture = fixture;
-      // 可选 ?turnTimeoutMs=：测试用覆盖出牌/响应限时（0 关闭）；默认服务端 15 秒
+      // 可选 ?turnTimeoutMs=：测试用覆盖出牌/响应限时（0 关闭），优先于大厅「不限时思考」开关
       var turnTimeoutMs = q.get("turnTimeoutMs");
-      if (turnTimeoutMs !== null && turnTimeoutMs !== "") body.turnTimeoutMs = Number(turnTimeoutMs);
+      if (turnTimeoutMs !== null && turnTimeoutMs !== "") {
+        body.turnTimeoutMs = Number(turnTimeoutMs);
+        hasUrlTurnTimeout = true;
+      }
     } catch (_err) {
-      /* keep enableGhost only */
+      /* keep base body fields */
+    }
+    if (!hasUrlTurnTimeout && ctx && ctx.lobby && ctx.lobby.noTimeout) {
+      body.turnTimeoutMs = 0;
     }
     const result = await requestJson("POST", "/games", body);
     if (!result.ok || !result.json || !result.json.id || !result.json.snapshot) {
@@ -82,6 +91,12 @@
     if (actionId === "auto_host") {
       if (payload == null || typeof payload.enabled !== "boolean") {
         return { ok: false, error: makeError("托管开关缺少 enabled") };
+      }
+      body.enabled = payload.enabled;
+    }
+    if (actionId === "ai_assist") {
+      if (payload == null || typeof payload.enabled !== "boolean") {
+        return { ok: false, error: makeError("AI 辅助开关缺少 enabled") };
       }
       body.enabled = payload.enabled;
     }

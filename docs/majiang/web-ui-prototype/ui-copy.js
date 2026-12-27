@@ -93,6 +93,33 @@
     noBoard: "该步无牌面记录",
   };
 
+  const aiAssist = {
+    profiles: {
+      p1_enhanced: "新 AI · 增强版",
+      p1_ev: "新 AI · 期望值",
+      legacy: "经典旧 AI",
+    },
+    profileHint: "同时作为你的军师与对手策略",
+    lobbyAssistToggle: "AI 辅助指引",
+    lobbyNoTimeoutToggle: "不限时思考",
+    stanceLabels: {
+      attack: "进攻",
+      cautious: "谨慎",
+      defense: "防守",
+    },
+    riskLabels: {
+      safe: "安全",
+      medium: "中",
+      high: "高危",
+    },
+    showReason: "看理由",
+    hideReason: "收起理由",
+    toggleOn: "辅助：开",
+    enableBtn: "开启 AI 辅助",
+    badgeText: "荐",
+    recommendedAriaSuffix: "，AI 推荐",
+  };
+
   return {
     UNWIRED,
     formatLoadError,
@@ -103,5 +130,6 @@
     table,
     result,
     replay,
+    aiAssist,
   };
 });

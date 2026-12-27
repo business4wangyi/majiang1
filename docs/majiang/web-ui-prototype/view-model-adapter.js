@@ -132,6 +132,12 @@
       canEnableAutoHost: Boolean(source.canEnableAutoHost),
       tingWaits: Array.isArray(source.tingWaits) ? source.tingWaits : [],
       discardTingHints: Array.isArray(source.discardTingHints) ? source.discardTingHints : [],
+      aiProfile: source.aiProfile || "legacy",
+      aiAssistEnabled: Boolean(source.aiAssistEnabled),
+      aiAdvice:
+        source.aiAdvice && typeof source.aiAdvice === "object" && !Array.isArray(source.aiAdvice)
+          ? source.aiAdvice
+          : null,
     };
   }
 
@@ -144,6 +150,12 @@
       editable: false,
       /** 主入口默认鬼牌局；开局经 applyTuidaohuRules / API enableGhost */
       enableGhost: true,
+      /** AI 策略档位（同时作为军师与对手策略） */
+      aiProfile: "p1_enhanced",
+      /** 默认开启 AI 辅助指引 */
+      enableAiAssist: true,
+      /** 默认不限时思考（透传 turnTimeoutMs: 0；URL ?turnTimeoutMs= 优先） */
+      noTimeout: true,
       recentGames: [],
     };
   }
@@ -302,6 +314,9 @@
       recoverable: false,
       retryAction: null,
       diagnosticContext: null,
+      aiProfile: "p1_enhanced",
+      aiAssistEnabled: false,
+      aiAdvice: null,
     };
   }
 
