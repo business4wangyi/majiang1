@@ -53,6 +53,9 @@ export class GameEventHandler {
   /** 结算权威番型行（来自 WinConditions.calculateScore / 胡时 RuleEngine 明细） */
   private lastWinFanLines: Array<{ name: string; mul: string }> = [];
   private roundSettled = false;
+  /** 同一弃牌上 AI 点炮只评估一次；网页会先 tryResolveAiHu 再 checkOtherPlayersResponse。 */
+  private aiRonEvalTileId: number | null = null;
+  private aiRonDeclinedByPlayerId = new Map<number, boolean>();
 
   /** 汇总桌上各家已弃牌（clone），供 AI 现物危险度评估；窄 API，不暴露整局 Game */
   public collectVisibleDiscards(): Tile[] {
@@ -141,15 +144,23 @@ export class GameEventHandler {
   /** P1 评估后决定过牌搏自摸时返回 true；抢杠胡、人类与其他策略一律 false（照旧点炮胡） */
   public async aiDeclinesRon(player: Player, tile: Tile, isRobbingKong = false): Promise<boolean> {
     if (isRobbingKong || !(player instanceof AIPlayer)) return false;
+    if (this.aiRonEvalTileId !== tile.id) {
+      this.aiRonEvalTileId = tile.id;
+      this.aiRonDeclinedByPlayerId.clear();
+    }
+    const cached = this.aiRonDeclinedByPlayerId.get(player.id);
+    if (cached !== undefined) return cached;
     player.setGhostTile(this.game.ghostTile);
     player.setVisibleDiscards(this.collectVisibleDiscards());
     player.setVisibleMelds(this.collectOpponentMeldTiles(player));
     player.setTableInfo(this.collectTableInfo(player));
     this.injectMcTableIfNeeded(player);
-    if (player.getDiscardStrategy() === 'p1_mc') {
-      return !(await player.decideRonMc(tile, isRobbingKong));
-    }
-    return !player.decideRon(tile, isRobbingKong);
+    const declined =
+      player.getDiscardStrategy() === 'p1_mc'
+        ? !(await player.decideRonMc(tile, isRobbingKong))
+        : !player.decideRon(tile, isRobbingKong);
+    this.aiRonDeclinedByPlayerId.set(player.id, declined);
+    return declined;
   }
 
   /**

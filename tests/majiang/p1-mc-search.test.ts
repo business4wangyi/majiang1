@@ -4,7 +4,8 @@ import { TileManager } from '../../src/majiang/core/tile-manager';
 import { GameEventHandler } from '../../src/majiang/ui/game-event-handler';
 import { RuleEngine } from '../../src/majiang/core/rule-engine';
 import * as p1McSearch from '../../src/majiang/strategy/mc/p1-mc-search';
-import { PlayerType } from '../../src/majiang/core/player';
+import { PlayerState, PlayerType } from '../../src/majiang/core/player';
+import { AUTO_PLAY_MODE, setAutoPlayMode } from '../../src/majiang/config/runtime-state';
 import { GameSession, SessionFixtureId } from '../../src/majiang/session/game-session';
 import { buildMcPublicView } from '../../src/majiang/strategy/mc/p1-mc-public-view';
 import { determinizeMcWorld } from '../../src/majiang/strategy/mc/p1-mc-determinize';
@@ -373,10 +374,43 @@ describe('p1_mc 搜索', function () {
 
 describe('p1_mc 接入出牌鸣牌点炮', function () {
   this.timeout(15000);
+  const prevAuto = AUTO_PLAY_MODE;
 
   afterEach(() => {
     AIPlayer.rolloutLock = false;
+    setAutoPlayMode(prevAuto);
   });
+
+  async function withSearchSpy<T>(
+    impl: (opts: Parameters<typeof p1McSearch.searchMcAction>[0]) => Promise<McAction> | McAction,
+    run: (counter: { searches: number; ronSearches: number }) => Promise<T>
+  ): Promise<T> {
+    const counter = { searches: 0, ronSearches: 0 };
+    const originalSearch = p1McSearch.searchMcAction;
+    (p1McSearch as { searchMcAction: typeof originalSearch }).searchMcAction = (async (opts) => {
+      counter.searches += 1;
+      const ronOnly =
+        opts.candidates.some((c) => c.type === 'ron') &&
+        opts.candidates.every((c) => c.type === 'ron' || c.type === 'pass');
+      if (ronOnly) counter.ronSearches += 1;
+      return impl(opts);
+    }) as typeof originalSearch;
+    try {
+      return await run(counter);
+    } finally {
+      (p1McSearch as { searchMcAction: typeof originalSearch }).searchMcAction = originalSearch;
+    }
+  }
+
+  function junk13(baseId: number): Tile[] {
+    return [
+      new Tile(TileType.TIAO, 1, baseId), new Tile(TileType.TIAO, 2, baseId + 1), new Tile(TileType.TIAO, 8, baseId + 2),
+      new Tile(TileType.TONG, 1, baseId + 3), new Tile(TileType.TONG, 2, baseId + 4), new Tile(TileType.TONG, 3, baseId + 5),
+      new Tile(TileType.FENG, 3, baseId + 6), new Tile(TileType.FENG, 4, baseId + 7),
+      new Tile(TileType.JIAN, 1, baseId + 8), new Tile(TileType.JIAN, 2, baseId + 9), new Tile(TileType.JIAN, 3, baseId + 10),
+      new Tile(TileType.WAN, 8, baseId + 11), new Tile(TileType.WAN, 9, baseId + 12),
+    ];
+  }
 
   it('p1_mc 在 rolloutLock 时出牌与 p1 相同', () => {
     const hand = [
@@ -483,21 +517,181 @@ describe('p1_mc 接入出牌鸣牌点炮', function () {
     const handler = new GameEventHandler(game, TileManager.getInstance(), game.getAllPlayers());
     players[0].setMcTable(game, handler);
 
-    let searches = 0;
-    const originalSearch = p1McSearch.searchMcAction;
-    (p1McSearch as { searchMcAction: typeof originalSearch }).searchMcAction = (async (opts) => {
-      searches += 1;
-      return originalSearch(opts);
-    }) as typeof originalSearch;
+    await withSearchSpy(
+      (opts) => opts.fallback,
+      async (counter) => {
+        const handled = await handler.checkSpecialActions(players[0]);
+        expect(handled).to.equal(true);
+        expect(counter.searches).to.equal(0);
+        expect(game.state).to.equal(GameState.ENDED);
+      }
+    );
+  });
+
+  it('注入桌面后现场出牌会搜索一次', async () => {
+    setAutoPlayMode(true);
+    const game = new Game();
+    const hand = [
+      new Tile(TileType.WAN, 1, 1), new Tile(TileType.WAN, 2, 2), new Tile(TileType.WAN, 3, 3),
+      new Tile(TileType.WAN, 4, 4), new Tile(TileType.WAN, 5, 5), new Tile(TileType.WAN, 6, 6),
+      new Tile(TileType.TIAO, 2, 7), new Tile(TileType.TIAO, 3, 8), new Tile(TileType.TIAO, 4, 9),
+      new Tile(TileType.TONG, 7, 10), new Tile(TileType.TONG, 8, 11), new Tile(TileType.TONG, 9, 12),
+      new Tile(TileType.FENG, 2, 13), new Tile(TileType.JIAN, 1, 14),
+    ];
+    const players = [0, 1, 2, 3].map((i) => new AIPlayer(`AI${i}`, i === 0 ? 'p1_mc' : 'p1'));
+    players.forEach((p, i) => {
+      p.handTiles = (i === 0 ? hand : junk13(300 + i * 20)).map((t) => t.clone());
+      game.addPlayer(p);
+    });
+    game.setCurrentPlayerIndex(0);
+    players[0].state = PlayerState.ACTING;
+    const handler = new GameEventHandler(game, TileManager.getInstance(), game.getAllPlayers());
+
+    await withSearchSpy(
+      (opts) => opts.fallback,
+      async (counter) => {
+        await players[0].handleDiscard(handler);
+        expect(counter.searches).to.equal(1);
+      }
+    );
+  });
+
+  it('注入桌面后现场鸣牌会搜索一次', async () => {
+    const game = new Game();
+    const pengHand = [
+      new Tile(TileType.WAN, 1, 11), new Tile(TileType.WAN, 2, 12), new Tile(TileType.WAN, 3, 13),
+      new Tile(TileType.TIAO, 4, 14), new Tile(TileType.TIAO, 5, 15), new Tile(TileType.TIAO, 6, 16),
+      new Tile(TileType.TONG, 7, 17), new Tile(TileType.TONG, 9, 18),
+      new Tile(TileType.FENG, 1, 19), new Tile(TileType.FENG, 1, 20),
+      new Tile(TileType.FENG, 2, 21), new Tile(TileType.FENG, 2, 22),
+      new Tile(TileType.FENG, 3, 23),
+    ];
+    const south = new Tile(TileType.FENG, 2, 99);
+    const players = [0, 1, 2, 3].map((i) => new AIPlayer(`AI${i}`, i === 2 ? 'p1_mc' : 'p1'));
+    players.forEach((p, i) => {
+      p.handTiles = (i === 2 ? pengHand : junk13(400 + i * 20)).map((t) => t.clone());
+      game.addPlayer(p);
+    });
+    game.setCurrentPlayerIndex(0);
+    game.setLastDiscardedTile(south);
+    const handler = new GameEventHandler(game, TileManager.getInstance(), game.getAllPlayers());
+    const originalPeng = handler.handlePeng.bind(handler);
+    handler.handlePeng = async () => true;
 
     try {
-      const handled = await handler.checkSpecialActions(players[0]);
-      expect(handled).to.equal(true);
-      expect(searches).to.equal(0);
-      expect(game.state).to.equal(GameState.ENDED);
+      await withSearchSpy(
+        (opts) => opts.fallback,
+        async (counter) => {
+          await handler.checkOtherPlayersResponse(south);
+          expect(counter.searches).to.equal(1);
+        }
+      );
     } finally {
-      (p1McSearch as { searchMcAction: typeof originalSearch }).searchMcAction = originalSearch;
+      handler.handlePeng = originalPeng;
     }
+  });
+
+  it('注入桌面后现场点炮会搜索一次', async () => {
+    const game = new Game();
+    const tenpai = [
+      new Tile(TileType.WAN, 1, 31), new Tile(TileType.WAN, 2, 32),
+      new Tile(TileType.WAN, 4, 33), new Tile(TileType.WAN, 5, 34), new Tile(TileType.WAN, 6, 35),
+      new Tile(TileType.TIAO, 1, 36), new Tile(TileType.TIAO, 2, 37), new Tile(TileType.TIAO, 3, 38),
+      new Tile(TileType.TONG, 7, 39), new Tile(TileType.TONG, 8, 40), new Tile(TileType.TONG, 9, 41),
+      new Tile(TileType.FENG, 1, 42), new Tile(TileType.FENG, 1, 43),
+    ];
+    const threeWan = new Tile(TileType.WAN, 3, 98);
+    const players = [0, 1, 2, 3].map((i) => new AIPlayer(`AI${i}`, i === 2 ? 'p1_mc' : 'p1'));
+    players.forEach((p, i) => {
+      p.handTiles = (i === 2 ? tenpai : junk13(500 + i * 20)).map((t) => t.clone());
+      game.addPlayer(p);
+    });
+    game.setCurrentPlayerIndex(0);
+    game.setLastDiscardedTile(threeWan);
+    expect(RuleEngine.canHu(players[2], threeWan, {}, { ghost: game.ghostTile })).to.equal(true);
+    const handler = new GameEventHandler(game, TileManager.getInstance(), game.getAllPlayers());
+
+    await withSearchSpy(
+      (opts) => opts.fallback,
+      async (counter) => {
+        await handler.checkOtherPlayersResponse(threeWan);
+        expect(counter.ronSearches).to.equal(1);
+      }
+    );
+  });
+
+  it('rolloutLock 且已注入桌面时出牌鸣牌点炮都不搜索', async () => {
+    const game = new Game();
+    const hand = [
+      new Tile(TileType.WAN, 1, 1), new Tile(TileType.WAN, 2, 2), new Tile(TileType.WAN, 3, 3),
+      new Tile(TileType.WAN, 4, 4), new Tile(TileType.WAN, 5, 5), new Tile(TileType.WAN, 6, 6),
+      new Tile(TileType.TIAO, 2, 7), new Tile(TileType.TIAO, 3, 8), new Tile(TileType.TIAO, 4, 9),
+      new Tile(TileType.TONG, 7, 10), new Tile(TileType.TONG, 8, 11), new Tile(TileType.TONG, 9, 12),
+      new Tile(TileType.FENG, 2, 13), new Tile(TileType.JIAN, 1, 14),
+    ];
+    const players = [0, 1, 2, 3].map((i) => new AIPlayer(`AI${i}`, 'p1_mc'));
+    players.forEach((p) => {
+      p.handTiles = hand.map((t) => t.clone());
+      game.addPlayer(p);
+    });
+    const handler = new GameEventHandler(game, TileManager.getInstance(), game.getAllPlayers());
+    players[0].setMcTable(game, handler);
+    AIPlayer.rolloutLock = true;
+    const south = new Tile(TileType.FENG, 2, 77);
+
+    await withSearchSpy(
+      (opts) => opts.fallback,
+      async (counter) => {
+        await players[0].chooseDiscardIndexMc();
+        await players[0].decideCallMc('peng', south);
+        await players[0].decideRonMc(south);
+        expect(counter.searches).to.equal(0);
+      }
+    );
+    AIPlayer.rolloutLock = false;
+  });
+
+  it('网页同一弃牌点炮只搜索一次', async () => {
+    const session = GameSession.create({
+      mode: 'api',
+      enableGhost: false,
+      gameId: 'p1-mc-ron-once',
+    });
+    session.start();
+    const game = (session as any).game as Game;
+    const players = game.getAllPlayers();
+    const human = players[0];
+    const ai = players[2] as AIPlayer;
+    ai.setDiscardStrategy('p1_mc');
+    const tenpai = [
+      new Tile(TileType.WAN, 1, 31), new Tile(TileType.WAN, 2, 32),
+      new Tile(TileType.WAN, 4, 33), new Tile(TileType.WAN, 5, 34), new Tile(TileType.WAN, 6, 35),
+      new Tile(TileType.TIAO, 1, 36), new Tile(TileType.TIAO, 2, 37), new Tile(TileType.TIAO, 3, 38),
+      new Tile(TileType.TONG, 7, 39), new Tile(TileType.TONG, 8, 40), new Tile(TileType.TONG, 9, 41),
+      new Tile(TileType.FENG, 1, 42), new Tile(TileType.FENG, 1, 43),
+    ];
+    ai.handTiles = tenpai.map((t) => t.clone());
+    players[1].handTiles = junk13(600);
+    players[3].handTiles = junk13(620);
+    const threeWan = new Tile(TileType.WAN, 3, 98);
+    human.handTiles = [...junk13(640), threeWan];
+    human.state = PlayerState.ACTING;
+    game.setCurrentPlayerIndex(0);
+    game.setState(GameState.PLAYING);
+    expect(RuleEngine.canHu(ai, threeWan, {}, { ghost: game.ghostTile })).to.equal(true);
+
+    await withSearchSpy(
+      (opts) => {
+        const ronOnly =
+          opts.candidates.some((c) => c.type === 'ron') &&
+          opts.candidates.every((c) => c.type === 'ron' || c.type === 'pass');
+        return ronOnly ? { type: 'pass' } : opts.fallback;
+      },
+      async (counter) => {
+        await session.applyAction({ id: 'discard', tileIndex: human.handTiles.length - 1 });
+        expect(counter.ronSearches).to.equal(1);
+      }
+    );
   });
 });
 

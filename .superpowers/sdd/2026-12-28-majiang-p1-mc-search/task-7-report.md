@@ -104,3 +104,47 @@ npm run test:unit
 4. **单步搜索仍可能接近 1.5s**：超时闸在 Task 6；本任务只避免再叠加 0.8~2s 长停顿。
 5. **Task 5 rollout 偶发 `lastDrawnTile empty`**：本轮聚焦与 unit 未复现，未改 core。
 6. **未做网页人工试打**：自动化通过不等于人工验收。默认档仍是上一代，大厅尚未切 `p1_mc`（Task 8–10）。
+
+## Review fix (2026-12-28)
+
+对照评审两条 Important 修复。未改 core 胡/吃/碰/杠/结算，未改 `DEFAULT_AI_PROFILE`，p1/legacy 同步决策口径不变。
+
+### What changed
+
+1. **网页点炮同一张牌只评估一次**  
+   `GameEventHandler.aiDeclinesRon` 按弃牌 `tile.id` + 玩家 id 缓存本次结论。`tryResolveAiHu` 问过之后，`checkOtherPlayersResponse` 对同一弃牌不再重搜。换一张弃牌会清缓存。p1/legacy 仍走原来的确定性评估，只是第二次直接复用第一次答案。
+
+2. **补上「现场真的搜了一次」**  
+   注入真实 `Game` + `GameEventHandler` 后：出牌 / 鸣牌 / 点炮各断言 `searchMcAction` 调用次数；锁上且已注入桌面、自摸 HU 断言为 0。网页人类打出 AI 可胡张，点炮候选搜索次数为 1。计数补丁在出牌路径上能计到 1，自摸 `searches === 0` 不再是假绿。搜索计数测试把 `searchMcAction` 替成返回 fallback，避免每条用例打完整局。
+
+### Covering tests
+
+文件：`tests/majiang/p1-mc-search.test.ts`，并复跑 Task 7 Step 4 与鸣牌流程。
+
+命令：
+
+```bash
+node -e "require('ts-node/register'); const M=require('mocha'); const m=new M(); ['tests/majiang/p1-mc-search.test.ts','tests/majiang/call-evaluator.test.ts','tests/majiang/ai-advisor.test.ts','tests/majiang/discard-ranker.test.ts','tests/majiang/p1-call-flow.test.ts'].forEach(f=>m.addFile(require('path').resolve(f))); m.run(f=>process.exitCode=f?1:0)"
+```
+
+输出末尾：
+
+```
+    ✔ 注入桌面后现场出牌会搜索一次
+    ✔ 注入桌面后现场鸣牌会搜索一次
+    ✔ 注入桌面后现场点炮会搜索一次
+    ✔ rolloutLock 且已注入桌面时出牌鸣牌点炮都不搜索
+    ✔ 网页同一弃牌点炮只搜索一次 (43ms)
+
+  62 passing (14s)
+```
+
+exit 0。
+
+全量单元：
+
+```bash
+npm run test:unit
+```
+
+输出末尾：`3586 passing (13s)`，exit 0。未复现 Task 5 `lastDrawnTile empty`。`DEFAULT_AI_PROFILE` 仍为 `'p1_enhanced'`。
