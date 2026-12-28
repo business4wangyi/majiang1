@@ -27,11 +27,10 @@ describe('p1-params · 默认值与搜索范围', () => {
       ukeireTolerance: 0,
       defenseDangerWeight: 0,
       shapeLookahead: 0,
-      evDiscard: 0,
-      callQualityGate: 0,
+      callQualityGate: 1,
       waitEaseWeight: 1,
-      earlyShapeTiebreak: 0,
-      opponentDefenseModel: 0,
+      earlyShapeTiebreak: 1,
+      opponentDefenseModel: 2,
     });
   });
 
@@ -46,7 +45,6 @@ describe('p1-params · 默认值与搜索范围', () => {
       ukeireTolerance: { min: 0, max: 4, step: 1 },
       defenseDangerWeight: { min: 0, max: 6, step: 1 },
       shapeLookahead: { min: 0, max: 4, step: 1 },
-      evDiscard: { min: 0, max: 1, step: 1 },
       callQualityGate: { min: 0, max: 2, step: 1 },
       waitEaseWeight: { min: 0, max: 2, step: 1 },
       earlyShapeTiebreak: { min: 0, max: 2, step: 1 },

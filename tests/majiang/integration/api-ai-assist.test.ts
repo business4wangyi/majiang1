@@ -88,7 +88,7 @@ describe('API AI 辅助指引集成测试', function () {
   it('POST /games/:id/actions 支持 ai_assist 局内开关且不增加复盘节点', async () => {
     const created = await requestJson(server, 'POST', '/games', {
       fixture: 'discard-ready',
-      aiProfile: 'p1_ev',
+      aiProfile: 'legacy',
       enableAiAssist: true,
     });
     expect(created.status).to.equal(201);
@@ -111,15 +111,20 @@ describe('API AI 辅助指引集成测试', function () {
     expect(on.status).to.equal(200);
     expect(on.json.snapshot.aiAssistEnabled).to.equal(true);
     expect(on.json.snapshot.aiAdvice).to.be.an('object');
-    expect(on.json.snapshot.aiAdvice.profileId).to.equal('p1_ev');
+    expect(on.json.snapshot.aiAdvice.profileId).to.equal('legacy');
     expect(on.json.snapshot.replay.timeline.length).to.equal(replayLenBefore);
   });
 
-  it('非法 aiProfile 或非法 enableAiAssist 应返回 400', async () => {
+  it('非法或已下线的 aiProfile 或非法 enableAiAssist 应返回 400', async () => {
     const badProfile = await requestJson(server, 'POST', '/games', {
       aiProfile: 'invalid_x',
     });
     expect(badProfile.status).to.equal(400);
+
+    const removedProfile = await requestJson(server, 'POST', '/games', {
+      aiProfile: 'p1_ev',
+    });
+    expect(removedProfile.status).to.equal(400);
 
     const badToggle = await requestJson(server, 'POST', '/games', {
       enableAiAssist: 'yes',
@@ -165,6 +170,7 @@ describe('API AI 辅助指引集成测试', function () {
       gameId: 'default-ai-profile',
     });
     const defaultSnap = defaultSession.getTableSnapshot();
+    expect(defaultSnap.aiProfile).to.equal('p1_enhanced');
     expect(defaultSnap.aiAssistEnabled).to.equal(false);
     expect(defaultSnap.aiAdvice).to.equal(null);
   });

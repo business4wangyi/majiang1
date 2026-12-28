@@ -1,50 +1,48 @@
 import { expect } from 'chai';
 import {
   AI_PROFILE_IDS,
+  DEFAULT_AI_PROFILE,
   getAiProfileConfig,
   parseAiProfile,
   resolveAiProfileFromStrategy,
 } from '../../src/majiang/strategy/heuristics/ai-profiles';
+import { DEFAULT_P1_PARAMS } from '../../src/majiang/strategy/heuristics/p1-params';
 
 describe('ai-profiles 策略档位预设', () => {
-  it('应包含三档预设且 p1_enhanced 启用增强 P1 参数', () => {
-    expect(AI_PROFILE_IDS).to.deep.equal(['p1_enhanced', 'p1_ev', 'legacy']);
+  it('应包含两档预设且 p1_enhanced 与 DEFAULT_P1_PARAMS 完全对齐', () => {
+    expect(DEFAULT_AI_PROFILE).to.equal('p1_enhanced');
+    expect(AI_PROFILE_IDS).to.deep.equal(['p1_enhanced', 'legacy']);
     const enhanced = getAiProfileConfig('p1_enhanced');
     expect(enhanced.strategy).to.equal('p1');
+    expect(enhanced.label).to.equal('新 AI');
+    expect(enhanced.p1Params).to.deep.equal(DEFAULT_P1_PARAMS);
     expect(enhanced.p1Params.callQualityGate).to.equal(1);
     expect(enhanced.p1Params.waitEaseWeight).to.equal(1);
     expect(enhanced.p1Params.earlyShapeTiebreak).to.equal(1);
     expect(enhanced.p1Params.opponentDefenseModel).to.equal(2);
-    expect(enhanced.p1Params.evDiscard).to.equal(0);
   });
 
-  it('p1_ev 应在增强版基础上开启 evDiscard', () => {
-    const ev = getAiProfileConfig('p1_ev');
-    expect(ev.strategy).to.equal('p1');
-    expect(ev.p1Params.evDiscard).to.equal(1);
-    expect(ev.p1Params.callQualityGate).to.equal(1);
-    expect(ev.p1Params.opponentDefenseModel).to.equal(2);
-  });
-
-  it('legacy 应映射到旧策略且不修改 DEFAULT_P1_PARAMS', () => {
+  it('legacy 应映射到旧策略且返回参数副本', () => {
     const leg = getAiProfileConfig('legacy');
     expect(leg.strategy).to.equal('legacy');
+    expect(leg.label).to.equal('经典旧 AI');
+    leg.p1Params.callQualityGate = 0;
+    expect(DEFAULT_P1_PARAMS.callQualityGate).to.equal(1);
   });
 
-  it('parseAiProfile 应校验合法值、忽略空值、拒绝非法值', () => {
+  it('parseAiProfile 应校验合法值、忽略空值、拒绝已下线和非法值', () => {
     expect(parseAiProfile(undefined)).to.equal(undefined);
     expect(parseAiProfile(null)).to.equal(undefined);
     expect(parseAiProfile('')).to.equal(undefined);
     expect(parseAiProfile('p1_enhanced')).to.equal('p1_enhanced');
-    expect(parseAiProfile('p1_ev')).to.equal('p1_ev');
     expect(parseAiProfile('legacy')).to.equal('legacy');
+    expect(() => parseAiProfile('p1_ev')).to.throw();
     expect(() => parseAiProfile('unknown')).to.throw();
     expect(() => parseAiProfile(123)).to.throw();
   });
 
-  it('resolveAiProfileFromStrategy 应回落到闭合的 AiProfileId', () => {
+  it('resolveAiProfileFromStrategy 应与 DiscardStrategy 严格一一对应', () => {
     expect(resolveAiProfileFromStrategy('legacy')).to.equal('legacy');
     expect(resolveAiProfileFromStrategy('p1')).to.equal('p1_enhanced');
-    expect(resolveAiProfileFromStrategy('p2')).to.equal('p1_ev');
   });
 });

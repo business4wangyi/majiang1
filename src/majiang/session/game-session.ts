@@ -177,7 +177,7 @@ export class GameSession {
   private replaySeq = 0;
   private replayEndedLogged = false;
   private autoHost = false;
-  private aiProfile: AiProfileId = 'legacy';
+  private aiProfile: AiProfileId = 'p1_enhanced';
   private aiAssistEnabled = false;
   private turnTimeoutMs = DEFAULT_TURN_TIMEOUT_MS;
   /** 人类决策点截止时间；按局面指纹在首次出快照时起算 */

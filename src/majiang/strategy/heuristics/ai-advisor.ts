@@ -11,10 +11,6 @@ import {
   DiscardRankContext,
   scoreDiscardCandidates,
 } from './discard-ranker';
-import {
-  MathKernelEvScore,
-  scoreMathKernelEvCandidates,
-} from './p1-math-kernel-ev';
 import { bestChiIndex, CallEvalOptions, evaluateRonVsTsumo, shouldGang, shouldPeng } from './call-evaluator';
 import { isDefenseMode } from './defense-mode';
 import {
@@ -47,8 +43,6 @@ export interface TableAiAdviceCandidate {
   ukeire?: number;
   /** 放炮风险等级（人话翻译） */
   riskLevel?: AiRiskLevel;
-  /** 仅 p1_ev 档位有值：综合期望值分数（保留两位小数） */
-  evScore?: number;
   /** 1~2 个简短亮点标签，如 ["对手现物", "进张最多", "易胡度高"] */
   tags: string[];
   /** 一句简短中文对比说明 */
@@ -148,10 +142,6 @@ function formatTileLabel(tile: Tile): string {
   }
   const digit = CN_DIGITS[tile.value];
   return digit ? `${digit}${tile.type}` : tile.toString();
-}
-
-function roundTwo(value: number): number {
-  return Math.round(value * 100) / 100;
 }
 
 /** 纯函数复现旧版 AIPlayer.evaluateTileValue 权重，避免引入 UI/运行态依赖或循环引用 */
@@ -440,14 +430,6 @@ function classifyRiskLevel(params: {
 
   if (genbutsuAllHighThreat || tableSeen >= 3) return 'safe';
 
-  if (profileId === 'p1_ev') {
-    if (danger <= 0.15) return 'safe';
-    if (danger >= 0.45 || (threat.maxMelds >= 2 && isMiddleSuit(tile) && tableSeen === 0)) {
-      return 'high';
-    }
-    return 'medium';
-  }
-
   if (danger <= 0) return 'safe';
   if (
     (oppDanger !== undefined && oppDanger >= 1.8) ||
@@ -470,7 +452,6 @@ interface InternalDiscardOption {
   oppDanger?: number;
   waitEaseScore?: number;
   shapeQuality?: number;
-  evScore?: number;
   legacyValue?: number;
 }
 
@@ -600,32 +581,7 @@ function buildPlayerTurnAdvice(
   const rawByKind = new Map<string, InternalDiscardOption>();
   const kindOrder: string[] = [];
 
-  if (profile.id === 'p1_ev') {
-    const evScores: MathKernelEvScore[] = scoreMathKernelEvCandidates({
-      ...rankCtx,
-      tilesLeft,
-    });
-    orderedRawIndexes = evScores.map((s) => s.index);
-
-    for (const s of evScores) {
-      const key = tileKey(s.tile);
-      if (rawByKind.has(key)) continue;
-      kindOrder.push(key);
-      rawByKind.set(key, {
-        tile: s.tile,
-        rightmostIndex: rightmostIndexOf(s.tile),
-        allIndexes: indexesByKind.get(key)!,
-        shantenAfter: s.shantenAfter,
-        ukeire: s.ukeire,
-        danger: s.danger,
-        oppDanger:
-          opponentSnapshots.length > 0
-            ? scoreOpponentDanger(s.tile, opponentSnapshots, seenAll, tilesLeft, threat)
-            : undefined,
-        evScore: roundTwo(s.ev),
-      });
-    }
-  } else if (profile.id === 'legacy') {
+  if (profile.id === 'legacy') {
     const legacyScores = handTiles.map((tile, index) => ({
       index,
       tile,
@@ -764,7 +720,6 @@ function buildPlayerTurnAdvice(
     -Infinity,
     ...topOptions.map((o) => o.shapeQuality ?? -Infinity)
   );
-  const maxEv = Math.max(-Infinity, ...topOptions.map((o) => o.evScore ?? -Infinity));
   const bestOption = topOptions[0];
 
   const discardCandidates: TableAiAdviceCandidate[] = topOptions.map((opt, idx) => {
@@ -786,9 +741,6 @@ function buildPlayerTurnAdvice(
 
     const tags: string[] = [];
     if (isTingAfter) tags.push('打出即听');
-    if (profile.id === 'p1_ev' && opt.evScore !== undefined && opt.evScore === maxEv) {
-      tags.push('期望值最高');
-    }
     if (genbutsu.allHighThreat || (genbutsu.anyOpponent && threat.maxMelds >= 1)) {
       tags.push('对手现物');
     } else if (stance !== 'attack' && riskLevel === 'safe') {
@@ -832,11 +784,6 @@ function buildPlayerTurnAdvice(
       reason = isTingAfter
         ? `按旧版单牌价值最易拆出，打出即听（听口 ${opt.ukeire} 张）`
         : `按旧版单牌价值优先拆出，打出后 ${opt.shantenAfter} 向听、进张 ${opt.ukeire} 张`;
-    } else if (profile.id === 'p1_ev' && opt.evScore !== undefined) {
-      const evStr = opt.evScore >= 0 ? `+${opt.evScore.toFixed(2)}` : opt.evScore.toFixed(2);
-      reason = isTingAfter
-        ? `打出即听，有效听口 ${opt.ukeire} 张，综合期望 ${evStr}${riskPhrase}`
-        : `打出后 ${opt.shantenAfter} 向听、进张 ${opt.ukeire} 张，综合期望 ${evStr}${riskPhrase}`;
     } else if (idx > 0 && opt.shantenAfter > bestOption.shantenAfter) {
       reason = `打出后退至 ${opt.shantenAfter} 向听（有效进张 ${opt.ukeire} 张），效率逊于首推${riskPhrase}`;
     } else if (isTingAfter) {
@@ -854,7 +801,6 @@ function buildPlayerTurnAdvice(
       shantenAfter: opt.shantenAfter,
       ukeire: opt.ukeire,
       riskLevel,
-      ...(profile.id === 'p1_ev' && opt.evScore !== undefined ? { evScore: opt.evScore } : {}),
       tags: tags.slice(0, 2),
       reason,
     };
@@ -948,11 +894,6 @@ function buildPlayerTurnAdvice(
       : `建议打出 ${top.tileLabel} · 进入防守，优先打安全牌避炮`;
   } else if (top.tags.includes('打出即听')) {
     summary = `建议打出 ${top.tileLabel} · 打出即听，有效听口 ${top.ukeire ?? 0} 张`;
-  } else if (profile.id === 'p1_ev' && top.evScore !== undefined) {
-    const evStr = top.evScore >= 0 ? `+${top.evScore.toFixed(2)}` : top.evScore.toFixed(2);
-    const evLabel =
-      top.evScore === maxEv ? '综合期望最高' : `综合期望 ${evStr}`;
-    summary = `建议打出 ${top.tileLabel} · ${top.shantenAfter} 向听、进张 ${top.ukeire ?? 0} 张，${evLabel}`;
   } else {
     summary = `建议打出 ${top.tileLabel} · 保持 ${top.shantenAfter ?? currentShanten} 向听，有效进张 ${top.ukeire ?? 0} 张`;
   }

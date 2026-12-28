@@ -75,34 +75,6 @@ describe('ai-advisor 纯函数 AI 顾问', () => {
     expect(advice!.summary).to.be.a('string').and.not.empty;
   });
 
-  it('出牌态：p1_ev 档位应输出 evScore', () => {
-    const hand = [
-      t(TileType.WAN, 1, 1), t(TileType.WAN, 2, 2), t(TileType.WAN, 3, 3),
-      t(TileType.TIAO, 2, 4), t(TileType.TIAO, 3, 5), t(TileType.TIAO, 4, 6),
-      t(TileType.TONG, 5, 7), t(TileType.TONG, 6, 8), t(TileType.TONG, 7, 9),
-      t(TileType.WAN, 5, 10), t(TileType.WAN, 5, 11),
-      t(TileType.FENG, 4, 12), t(TileType.FENG, 4, 13), t(TileType.JIAN, 1, 14),
-    ];
-    const advice = buildAiAdvice({
-      profileId: 'p1_ev',
-      phase: 'player_turn',
-      handTiles: hand,
-      revealedSets: [],
-      visibleDiscards: [],
-      visibleMelds: [],
-      opponents: [],
-      tilesLeft: 48,
-      ghost: null,
-      availableActionIds: ['discard'],
-      isRobbingKong: false,
-      discardTingIndexes: new Set([13]),
-    });
-
-    expect(advice).to.not.equal(null);
-    expect(advice!.profileId).to.equal('p1_ev');
-    expect(advice!.candidates[0].evScore).to.be.a('number');
-  });
-
   it('出牌态：legacy 档位应产出有效建议且按牌种去重最多 3 个候选', () => {
     const hand = [
       t(TileType.WAN, 1, 1), t(TileType.WAN, 1, 2), t(TileType.WAN, 2, 3),
@@ -136,7 +108,6 @@ describe('ai-advisor 纯函数 AI 顾问', () => {
     expect(advice!.candidates.length).to.be.at.least(1).and.at.most(3);
     const labels = advice!.candidates.map((c) => c.tileLabel);
     expect(new Set(labels).size).to.equal(labels.length);
-    expect(advice!.candidates[0].evScore).to.equal(undefined);
   });
 
   it('出牌态：留鬼保护，手牌存在非鬼牌时不应推荐打出鬼牌', () => {
@@ -150,7 +121,7 @@ describe('ai-advisor 纯函数 AI 顾问', () => {
     // 把孤张红中设为鬼牌：虽然按普通牌看最孤立，但因是鬼牌绝不可优先推荐打出
     const ghost = { type: TileType.JIAN, value: 1 };
 
-    for (const profileId of ['p1_enhanced', 'p1_ev', 'legacy'] as const) {
+    for (const profileId of ['p1_enhanced', 'legacy'] as const) {
       const advice = buildAiAdvice({
         profileId,
         phase: 'player_turn',

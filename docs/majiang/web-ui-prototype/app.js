@@ -650,7 +650,7 @@ function selectLobbyMode(enableGhost) {
   rerender();
 }
 
-const VALID_AI_PROFILES = ["p1_enhanced", "p1_ev", "legacy"];
+const VALID_AI_PROFILES = ["p1_enhanced", "legacy"];
 
 function selectLobbyAiProfile(profile) {
   if (!VALID_AI_PROFILES.includes(profile)) return;
@@ -1552,12 +1552,6 @@ function renderAiAdvice(model) {
       riskPill.className = `ai-risk-pill ai-risk-pill--${candidate.riskLevel}`;
       riskPill.textContent = riskLabels[candidate.riskLevel] || candidate.riskLevel;
       metricsGroup.appendChild(riskPill);
-    }
-    if (typeof candidate.evScore === "number" && Number.isFinite(candidate.evScore)) {
-      const evChip = document.createElement("span");
-      evChip.className = "ai-metric-chip ai-metric-chip--ev";
-      evChip.textContent = `综合 ${candidate.evScore.toFixed(2)}`;
-      metricsGroup.appendChild(evChip);
     }
     head.appendChild(metricsGroup);
     row.appendChild(head);

@@ -5,8 +5,6 @@ import { GameEventHandler } from '../../ui/game-event-handler';
 import { AUTO_PLAY_MODE } from '../../config/runtime-state';
 import { WinConditions } from '../../core/win-conditions/win-conditions-main';
 import { chooseDiscardIndexRespectingGhost, pickDiscardIndex } from '../heuristics/discard-ranker';
-import { pickDiscardIndexByEv } from '../heuristics/ev-discard-evaluator';
-import { pickDiscardIndexByMathKernelEv } from '../heuristics/p1-math-kernel-ev';
 import type { OpponentSnapshot } from '../heuristics/opponent-defense';
 import { GhostIdentity } from '../../core/ghost';
 import { bestChiIndex, shouldGang, shouldPeng, shouldTakeRon } from '../heuristics/call-evaluator';
@@ -14,15 +12,15 @@ import { RuleEngine } from '../../core/rule-engine';
 import { isDefenseMode } from '../heuristics/defense-mode';
 import { DEFAULT_P1_PARAMS, P1Params } from '../heuristics/p1-params';
 
-/** 弃牌策略：legacy=旧权重（默认）；p1=向听排序；p2=期望值（试用，需显式打开） */
-export type DiscardStrategy = 'p1' | 'p2' | 'legacy';
+/** 弃牌策略：p1=新 AI（默认，向听启发式+增强攻守）；legacy=经典旧 AI */
+export type DiscardStrategy = 'p1' | 'legacy';
 
 export function resolveDiscardStrategy(explicit?: DiscardStrategy): DiscardStrategy {
-  if (explicit === 'p1' || explicit === 'p2' || explicit === 'legacy') return explicit;
-  // 试用开关：MAJIANG_DISCARD_STRATEGY=p1|p2
+  if (explicit === 'p1' || explicit === 'legacy') return explicit;
+  // 环境变量覆盖：MAJIANG_DISCARD_STRATEGY=p1|legacy
   const env = process.env.MAJIANG_DISCARD_STRATEGY;
-  if (env === 'p1' || env === 'p2') return env;
-  return 'legacy';
+  if (env === 'p1' || env === 'legacy') return env;
+  return 'p1';
 }
 
 export class AIPlayer extends Player {
@@ -31,7 +29,7 @@ export class AIPlayer extends Player {
   private visibleDiscards: Tile[] = [];
   private visibleMelds: Tile[] = [];
   private opponentSnapshots: OpponentSnapshot[] = [];
-  private discardStrategy: DiscardStrategy = 'legacy';
+  private discardStrategy: DiscardStrategy = 'p1';
   private ghostTile: GhostIdentity | null = null;
   private tableInfo: { tilesLeft: number; opponentMeldCounts: number[] } | null = null;
   private p1Params: P1Params = DEFAULT_P1_PARAMS;
@@ -359,36 +357,6 @@ export class AIPlayer extends Player {
             debugLog(`AI legacy选择索引 ${idx}: ${this.handTiles[idx].toString()}`);
             return idx;
           }
-        }
-        return this.pickFallbackDiscardIndex();
-      }
-
-      if (this.discardStrategy === 'p2') {
-        const index = pickDiscardIndexByEv(
-          ctx,
-          (i, tile) => this.evaluateTileValue(tile, i)
-        );
-        if (index >= 0 && index < this.handTiles.length) {
-          debugLog(`AI P2期望值选择索引 ${index}: ${this.handTiles[index].toString()}`);
-          return index;
-        }
-        return this.pickFallbackDiscardIndex();
-      }
-
-      if (this.p1Params.evDiscard === 1 && this.tableInfo !== null) {
-        const defense = isDefenseMode({
-          ...this.tableInfo,
-          ownShanten: RuleEngine.calculateShanten(this, this.ghostTile),
-        }, this.p1Params);
-        const index = pickDiscardIndexByMathKernelEv({
-          ...ctx,
-          tilesLeft: this.tableInfo.tilesLeft,
-          defense,
-          params: this.p1Params,
-        });
-        if (index >= 0 && index < this.handTiles.length) {
-          debugLog(`AI P1期望值选择索引 ${index}: ${this.handTiles[index].toString()}`);
-          return index;
         }
         return this.pickFallbackDiscardIndex();
       }

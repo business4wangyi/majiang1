@@ -132,7 +132,7 @@
       canEnableAutoHost: Boolean(source.canEnableAutoHost),
       tingWaits: Array.isArray(source.tingWaits) ? source.tingWaits : [],
       discardTingHints: Array.isArray(source.discardTingHints) ? source.discardTingHints : [],
-      aiProfile: source.aiProfile || "legacy",
+      aiProfile: source.aiProfile || "p1_enhanced",
       aiAssistEnabled: Boolean(source.aiAssistEnabled),
       aiAdvice:
         source.aiAdvice && typeof source.aiAdvice === "object" && !Array.isArray(source.aiAdvice)

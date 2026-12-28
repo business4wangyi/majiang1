@@ -531,7 +531,7 @@ export function buildTableSnapshotFromGame(
     canEnableAutoHost: options.canEnableAutoHost ?? false,
     tingWaits: options.tingWaits ?? [],
     discardTingHints: options.discardTingHints ?? [],
-    aiProfile: options.aiProfile ?? 'legacy',
+    aiProfile: options.aiProfile ?? 'p1_enhanced',
     aiAssistEnabled: Boolean(options.aiAssistEnabled),
     aiAdvice: options.aiAdvice ?? null,
   };

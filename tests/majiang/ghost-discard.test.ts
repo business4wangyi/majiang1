@@ -4,7 +4,6 @@ import { Player, PlayerType } from '../../src/majiang/core/player';
 import { RuleEngine } from '../../src/majiang/core/rule-engine';
 import { AIPlayer } from '../../src/majiang/strategy/agents/ai-player';
 import { pickDiscardIndex } from '../../src/majiang/strategy/heuristics/discard-ranker';
-import { pickDiscardIndexByEv } from '../../src/majiang/strategy/heuristics/ev-discard-evaluator';
 
 let nextId = 1;
 function t(type: TileType, value: number): Tile {
@@ -53,14 +52,8 @@ describe('鬼牌局出牌 · 留鬼', () => {
     expect(handTiles[idx].type === TileType.FENG && handTiles[idx].value === 1).to.equal(false);
   });
 
-  it('期望值排序在鬼是东风时，不应打出东风', () => {
-    const handTiles = tingPlusJunk();
-    const idx = pickDiscardIndexByEv({ handTiles, revealedSets: [], ghost: GHOST_EAST });
-    expect(handTiles[idx].type === TileType.FENG && handTiles[idx].value === 1).to.equal(false);
-  });
-
-  it('默认电脑在鬼是 3 筒且 3 筒落单时，不应打出 3 筒', () => {
-    const ai = new AIPlayer('测鬼');
+  it('旧版电脑在鬼是 3 筒且 3 筒落单时，不应打出 3 筒', () => {
+    const ai = new AIPlayer('测鬼', 'legacy');
     ai.handTiles = pungsWithIsolatedThreeTong();
     ai.setGhostTile({ type: TileType.TONG, value: 3 });
     const idx = ai.getAIMove();
@@ -68,16 +61,8 @@ describe('鬼牌局出牌 · 留鬼', () => {
     expect(picked.type === TileType.TONG && picked.value === 3).to.equal(false);
   });
 
-  it('P1 电脑在鬼是东风时，不应打出东风', () => {
-    const ai = new AIPlayer('测P1鬼', 'p1');
-    ai.handTiles = tingPlusJunk();
-    ai.setGhostTile(GHOST_EAST);
-    const picked = ai.handTiles[ai.getAIMove()];
-    expect(picked.type === TileType.FENG && picked.value === 1).to.equal(false);
-  });
-
-  it('P2 电脑在鬼是东风时，不应打出东风', () => {
-    const ai = new AIPlayer('测P2鬼', 'p2');
+  it('默认 P1 电脑在鬼是东风时，不应打出东风', () => {
+    const ai = new AIPlayer('测P1鬼');
     ai.handTiles = tingPlusJunk();
     ai.setGhostTile(GHOST_EAST);
     const picked = ai.handTiles[ai.getAIMove()];

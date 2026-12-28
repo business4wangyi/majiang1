@@ -95,8 +95,7 @@
 
   const aiAssist = {
     profiles: {
-      p1_enhanced: "新 AI · 增强版",
-      p1_ev: "新 AI · 期望值",
+      p1_enhanced: "新 AI",
       legacy: "经典旧 AI",
     },
     profileHint: "同时作为你的军师与对手策略",
