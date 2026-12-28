@@ -302,4 +302,164 @@ describe('分数结算（API 胡牌后座位分不得全 0）', function () {
     expect(fans.some((f) => f.name === '自摸' && f.mul === '×3')).to.equal(true);
     expect(winner.lastRoundDelta).to.equal(6);
   });
+
+  const makeSimpleWinningHand14 = (baseId: number): Tile[] => [
+    new Tile(TileType.WAN, 1, baseId + 1),
+    new Tile(TileType.WAN, 1, baseId + 2),
+    new Tile(TileType.WAN, 1, baseId + 3),
+    new Tile(TileType.WAN, 2, baseId + 4),
+    new Tile(TileType.WAN, 3, baseId + 5),
+    new Tile(TileType.WAN, 4, baseId + 6),
+    new Tile(TileType.TIAO, 3, baseId + 7),
+    new Tile(TileType.TIAO, 4, baseId + 8),
+    new Tile(TileType.TIAO, 5, baseId + 9),
+    new Tile(TileType.TONG, 7, baseId + 10),
+    new Tile(TileType.TONG, 8, baseId + 11),
+    new Tile(TileType.TONG, 9, baseId + 12),
+    new Tile(TileType.FENG, FengValue.DONG, baseId + 13),
+    new Tile(TileType.FENG, FengValue.DONG, baseId + 14),
+  ];
+
+  it('多轮后闲家门清自摸不得误判为地胡（修复 currentRound 恒为 0 的缺陷）', () => {
+    const game = new Game();
+    game.setupPlayers(true);
+    const wall = TileManager.getInstance();
+    wall.reset();
+    const handler = new GameEventHandler(game, wall);
+    handler.startGame();
+
+    const players = game.getAllPlayers();
+    // 模拟四家已连续打过多轮（各打出 3 张牌，期间摸牌数远超首轮）
+    for (let r = 0; r < 3; r++) {
+      for (const p of players) {
+        p.discardedTiles.push(new Tile(TileType.FENG, FengValue.BEI, 9100 + r * 10 + p.id));
+        game.incrementDrawCount();
+      }
+    }
+    const west = players[2];
+    game.setCurrentPlayerIndex(2);
+    west.handTiles = makeSimpleWinningHand14(9200);
+
+    handler.handlePlayerHu(west, null);
+    handler.settleEndedRound();
+
+    expect(west.diHuFlag, '打了多轮后自摸绝不能被判为地胡').to.equal(false);
+    expect(west.tianHuFlag).to.equal(false);
+    const fans = handler.getLastWinPresentation()?.fanLines || [];
+    expect(fans.some((f) => String(f.name).includes('地胡'))).to.equal(false);
+    // 鸡胡基础分 2，自摸三家共付 6，不应叠加地胡 4 分变成 18
+    expect(west.lastRoundDelta).to.equal(6);
+  });
+
+  it('庄家开局首摸直接自摸胡应判为天胡并加 8 分', () => {
+    const game = new Game();
+    game.setupPlayers(true);
+    const wall = TileManager.getInstance();
+    wall.reset();
+    const handler = new GameEventHandler(game, wall);
+    handler.startGame();
+
+    const banker = game.getAllPlayers()[game.bankerIndex];
+    banker.handTiles = makeSimpleWinningHand14(9300);
+
+    handler.handlePlayerHu(banker, null);
+    handler.settleEndedRound();
+
+    expect(banker.tianHuFlag, '庄家起手零弃牌无副露首摸自摸应判天胡').to.equal(true);
+    expect(banker.diHuFlag).to.equal(false);
+    const fans = handler.getLastWinPresentation()?.fanLines || [];
+    expect(fans.some((f) => f.name === '天胡')).to.equal(true);
+    // 鸡胡 2 + 天胡 8 = 每家 10，三家合付 30
+    expect(banker.lastRoundDelta).to.equal(30);
+  });
+
+  it('轮庄后闲家第一轮首次摸牌自摸（全场无吃碰杠）应判为地胡并加 4 分', () => {
+    const game = new Game();
+    game.setupPlayers(true);
+    game.reset(); // 轮庄后 bankerIndex = 1（南家坐庄）
+    const wall = TileManager.getInstance();
+    wall.reset();
+    const handler = new GameEventHandler(game, wall);
+    handler.startGame();
+
+    expect(game.bankerIndex).to.equal(1);
+    const players = game.getAllPlayers();
+    // 南(1)、西(2)、北(3) 各打出 1 张牌且无人吃碰杠，轮到东(0) 首摸自摸
+    players[1].discardedTiles.push(new Tile(TileType.FENG, FengValue.XI, 9401));
+    game.incrementDrawCount(); // 西首摸 (drawCount=2)
+    players[2].discardedTiles.push(new Tile(TileType.FENG, FengValue.BEI, 9402));
+    game.incrementDrawCount(); // 北首摸 (drawCount=3)
+    players[3].discardedTiles.push(new Tile(TileType.FENG, FengValue.NAN, 9403));
+    game.incrementDrawCount(); // 东首摸 (drawCount=4)
+
+    const east = players[0];
+    game.setCurrentPlayerIndex(0);
+    east.handTiles = makeSimpleWinningHand14(9410);
+
+    handler.handlePlayerHu(east, null);
+    handler.settleEndedRound();
+
+    expect(east.diHuFlag, '轮庄后闲家首轮首摸自摸应判地胡').to.equal(true);
+    expect(east.tianHuFlag).to.equal(false);
+    const fans = handler.getLastWinPresentation()?.fanLines || [];
+    expect(fans.some((f) => f.name === '地胡')).to.equal(true);
+    // 鸡胡 2 + 地胡 4 = 每家 6，三家合付 18
+    expect(east.lastRoundDelta).to.equal(18);
+  });
+
+  it('首轮发生碰牌打断后，后续闲家首次摸牌自摸不得判为地胡', () => {
+    const game = new Game();
+    game.setupPlayers(true);
+    const wall = TileManager.getInstance();
+    wall.reset();
+    const handler = new GameEventHandler(game, wall);
+    handler.startGame();
+
+    const players = game.getAllPlayers();
+    players[0].discardedTiles.push(new Tile(TileType.WAN, 9, 9501));
+    // 西家碰牌打断首轮，南家跳过
+    players[2].revealedSets.push({
+      type: 'PENG',
+      tiles: [
+        new Tile(TileType.WAN, 9, 9502),
+        new Tile(TileType.WAN, 9, 9503),
+        new Tile(TileType.WAN, 9, 9501),
+      ],
+    });
+    players[2].discardedTiles.push(new Tile(TileType.FENG, FengValue.XI, 9504));
+    game.incrementDrawCount(); // 北家首次摸牌
+
+    const north = players[3];
+    game.setCurrentPlayerIndex(3);
+    north.handTiles = makeSimpleWinningHand14(9510);
+
+    handler.handlePlayerHu(north, null);
+    handler.settleEndedRound();
+
+    expect(north.diHuFlag).to.equal(false);
+    expect(north.lastRoundDelta).to.equal(6);
+  });
+
+  it('新一局 game.reset() 与 handler.startGame() 必须清零天胡与地胡标记', () => {
+    const game = new Game();
+    game.setupPlayers(true);
+    const wall = TileManager.getInstance();
+    wall.reset();
+    const handler = new GameEventHandler(game, wall);
+
+    const p0 = game.getAllPlayers()[0];
+    const p1 = game.getAllPlayers()[1];
+    p0.tianHuFlag = true;
+    p1.diHuFlag = true;
+
+    game.reset();
+    expect(p0.tianHuFlag).to.equal(false);
+    expect(p1.diHuFlag).to.equal(false);
+
+    p0.tianHuFlag = true;
+    p1.diHuFlag = true;
+    handler.startGame();
+    expect(p0.tianHuFlag).to.equal(false);
+    expect(p1.diHuFlag).to.equal(false);
+  });
 });

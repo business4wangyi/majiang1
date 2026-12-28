@@ -290,6 +290,8 @@ export class Game {
       player.flowerTiles = [];
       player.state = PlayerState.WAITING;
       player.lastDrawnTile = null;
+      player.tianHuFlag = false;
+      player.diHuFlag = false;
     }
     
     // 设置庄家（可以轮换）
@@ -297,5 +299,53 @@ export class Game {
     this.currentPlayerIndex = this.bankerIndex;
     
     displayManager.printSuccess("游戏状态已重置，准备开始新一局");
+  }
+
+  /**
+   * 权威判定本次胡牌是否构成天胡或地胡（核心规则层单一事实源）。
+   * - 天胡：庄家开局首次摸牌（drawCount === 1）后直接自摸胡，全场无弃牌、无吃碰杠/暗杠。
+   * - 地胡：闲家第一轮首次摸牌（drawCount === 1 + offset）时直接自摸胡，
+   *   全场无吃碰杠/暗杠，且庄家至该闲家上家每人恰好打出 1 张、该闲家及后续玩家均未出牌。
+   */
+  public evaluateFirstRoundWinFlags(
+    winner: Player,
+    options: { isSelfDrawn: boolean; isAfterKong?: boolean; isRobbingKong?: boolean }
+  ): { isTianHu: boolean; isDiHu: boolean } {
+    if (
+      !options.isSelfDrawn ||
+      options.isAfterKong ||
+      options.isRobbingKong ||
+      winner.handTiles.length !== 14
+    ) {
+      return { isTianHu: false, isDiHu: false };
+    }
+
+    const totalPlayers = this.players.length;
+    const winnerIndex = this.players.indexOf(winner);
+    if (totalPlayers === 0 || winnerIndex < 0) {
+      return { isTianHu: false, isDiHu: false };
+    }
+
+    if (this.players.some((p) => p.revealedSets.length > 0)) {
+      return { isTianHu: false, isDiHu: false };
+    }
+
+    const bankerIdx = ((this.bankerIndex % totalPlayers) + totalPlayers) % totalPlayers;
+    const offset = (winnerIndex - bankerIdx + totalPlayers) % totalPlayers;
+
+    if (this.drawCount !== 1 + offset) {
+      return { isTianHu: false, isDiHu: false };
+    }
+
+    if (offset === 0) {
+      const noDiscards = this.players.every((p) => p.discardedTiles.length === 0);
+      return { isTianHu: noDiscards, isDiHu: false };
+    }
+
+    const isExactFirstRound = this.players.every((p, idx) => {
+      const step = (idx - bankerIdx + totalPlayers) % totalPlayers;
+      return step < offset ? p.discardedTiles.length === 1 : p.discardedTiles.length === 0;
+    });
+    return { isTianHu: false, isDiHu: isExactFirstRound };
   }
 } 

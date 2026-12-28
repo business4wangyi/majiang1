@@ -192,6 +192,7 @@ export class GameEventHandler {
     this.lastWinIsLastTile = false;
     this.afterKongDrawPlayerId = null;
     this.lastWinFanLines = [];
+    this.game.resetDrawCount();
     for (const player of this.game.getAllPlayers()) {
       player.state = PlayerState.WAITING;
       player.handTiles = [];
@@ -200,6 +201,8 @@ export class GameEventHandler {
       player.flowerTiles = [];
       player.lastDrawnTile = null;
       player.lastRoundDelta = 0;
+      player.tianHuFlag = false;
+      player.diHuFlag = false;
     }
     displayManager.print("开始游戏...");
     
@@ -1296,29 +1299,24 @@ export class GameEventHandler {
       }
       this.lastWinFanLines = fanLines;
       displayManager.printSuccess(`得分: ${scoreResult.score}`);
+      const { isTianHu, isDiHu } = this.game.evaluateFirstRoundWinFlags(player, {
+        isSelfDrawn: this.lastWinBySelfDrawn,
+        isAfterKong: Boolean(gameState.isAfterKong),
+        isRobbingKong: Boolean(gameState.isRobbingKong),
+      });
+      player.tianHuFlag = isTianHu;
+      player.diHuFlag = isDiHu;
+      if (isTianHu) {
+        displayManager.printTitle(`【天胡】${player.name} 发牌后直接胡牌！`);
+      } else if (isDiHu) {
+        displayManager.printTitle(`【地胡】${player.name} 第一轮自摸胡牌！`);
+      }
       player.state = PlayerState.WON;
       this.game.setState(GameState.ENDED);
     } else {
+      player.tianHuFlag = false;
+      player.diHuFlag = false;
       displayManager.printError(`${player.name} 不能胡牌`);
-    }
-    // 标记天胡、地胡
-    if (this.game.state === 1 /* DEALING */ || this.game.state === 2 /* PLAYING */ && this.currentRound === 0 && player.handTiles.length === 14) {
-      player.tianHuFlag = true;
-      displayManager.printTitle(`【天胡】${player.name} 发牌后直接胡牌！`);
-      player.diHuFlag = false;
-    } else if (
-      // 地胡：非庄家，第一轮内第一次摸牌自摸胡
-      this.currentRound === 0 &&
-      player.handTiles.length === 14 &&
-      player !== this.game.getAllPlayers()[0] && // 非庄家
-      this.lastWinBySelfDrawn === true // 自摸
-    ) {
-      player.tianHuFlag = false;
-      player.diHuFlag = true;
-      displayManager.printTitle(`【地胡】${player.name} 第一轮自摸胡牌！`);
-    } else {
-      player.tianHuFlag = false;
-      player.diHuFlag = false;
     }
   }
 
