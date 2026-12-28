@@ -1140,15 +1140,13 @@ export class GameSession {
 
   private async tryResolveAiHu(tile: Tile): Promise<boolean> {
     const discarder = this.game.getCurrentPlayer();
-    const ais = this.game
-      .getAllPlayers()
-      .filter(
-        (p) =>
-          p.id !== discarder.id &&
-          p.type === PlayerType.AI &&
-          RuleEngine.canHu(p, tile, {}, { ghost: this.game.ghostTile }) &&
-          !this.handler.aiDeclinesRon(p, tile)
-      );
+    const ais: Player[] = [];
+    for (const p of this.game.getAllPlayers()) {
+      if (p.id === discarder.id || p.type !== PlayerType.AI) continue;
+      if (!RuleEngine.canHu(p, tile, {}, { ghost: this.game.ghostTile })) continue;
+      if (await this.handler.aiDeclinesRon(p, tile)) continue;
+      ais.push(p);
+    }
     if (ais.length === 0) return false;
     this.handler.handlePlayerHu(ais[0], tile);
     this.appendReplay(

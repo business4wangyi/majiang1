@@ -1,6 +1,7 @@
 import { debugLog, errorLog } from '../../tools/logger';
 import { Player, PlayerType } from '../../core/player';
 import { Tile, TileType } from '../../core/tile';
+import { Game } from '../../core/game';
 import { GameEventHandler } from '../../ui/game-event-handler';
 import { AUTO_PLAY_MODE } from '../../config/runtime-state';
 import { WinConditions } from '../../core/win-conditions/win-conditions-main';
@@ -11,8 +12,16 @@ import { bestChiIndex, shouldGang, shouldPeng, shouldTakeRon } from '../heuristi
 import { RuleEngine } from '../../core/rule-engine';
 import { isDefenseMode } from '../heuristics/defense-mode';
 import { DEFAULT_P1_PARAMS, P1Params } from '../heuristics/p1-params';
+import {
+  listDiscardCandidates,
+  listResponseCandidates,
+  listSelfGangCandidates,
+  McAction,
+  tileKey,
+} from '../mc/p1-mc-candidates';
+import { searchMcAction } from '../mc/p1-mc-search';
 
-/** 弃牌策略：p1=新 AI（默认）；legacy=经典旧 AI；p1_mc=搜索档（Task 7 才接线出牌） */
+/** 弃牌策略：p1=新 AI（默认）；legacy=经典旧 AI；p1_mc=搜索档 */
 export type DiscardStrategy = 'p1' | 'legacy' | 'p1_mc';
 
 export function resolveDiscardStrategy(explicit?: DiscardStrategy): DiscardStrategy {
@@ -35,6 +44,8 @@ export class AIPlayer extends Player {
   private ghostTile: GhostIdentity | null = null;
   private tableInfo: { tilesLeft: number; opponentMeldCounts: number[] } | null = null;
   private p1Params: P1Params = DEFAULT_P1_PARAMS;
+  private mcGame: Game | null = null;
+  private mcHandler: GameEventHandler | null = null;
 
   public setVisibleDiscards(tiles: Tile[]): void {
     this.visibleDiscards = tiles.map(t => t.clone());
@@ -73,7 +84,13 @@ export class AIPlayer extends Player {
     return this.discardStrategy;
   }
 
-  /** 鸣牌意愿：P1 / 未接线的 p1_mc 按向听评估；legacy 一律做（吃返回 undefined 即沿用原选组）。锁上无论策略都走 p1。 */
+  /** 处理器在决策前注入当前局，供 p1_mc 搜索读取公开局面。 */
+  public setMcTable(game: Game, handler: GameEventHandler): void {
+    this.mcGame = game;
+    this.mcHandler = handler;
+  }
+
+  /** 鸣牌意愿：P1 按向听评估；legacy 一律做（吃返回 undefined 即沿用原选组）。锁上无论策略都走 p1。p1_mc 同步入口仍走上一代，搜索走 decideCallMc。 */
   public decideCall(action: 'peng' | 'gang', tile: Tile): boolean;
   public decideCall(action: 'chi', tile: Tile): number | undefined;
   public decideCall(action: 'peng' | 'gang' | 'chi', tile: Tile): boolean | number | undefined {
@@ -92,7 +109,7 @@ export class AIPlayer extends Player {
     return shouldGang(this.handTiles, sets, tile, this.ghostTile, visibleTiles, callOptions);
   }
 
-  /** 响应窗点炮胡意愿：P1 / 未接线的 p1_mc 按点炮 vs 过牌搏自摸评估；抢杠胡或未上锁的 legacy 一律胡。锁上走 p1。 */
+  /** 响应窗点炮胡意愿：P1 按点炮 vs 过牌搏自摸评估；抢杠胡或未上锁的 legacy 一律胡。锁上走 p1。p1_mc 同步入口仍走上一代，搜索走 decideRonMc。 */
   public decideRon(tile: Tile, isRobbingKong = false): boolean {
     if (isRobbingKong || (!AIPlayer.rolloutLock && this.discardStrategy === 'legacy')) return true;
     const visibleTiles = [...this.visibleDiscards, ...this.visibleMelds];
@@ -106,6 +123,158 @@ export class AIPlayer extends Player {
       opponentMeldCounts: this.tableInfo?.opponentMeldCounts ?? [],
       isRobbingKong,
     });
+  }
+
+  /** 上一代出牌作 fallback，再搜索；未注入桌面、锁上或失败时回退上一代。不把同步 getAIMove 改成忙等。 */
+  public async chooseDiscardIndexMc(): Promise<number> {
+    const fallbackIndex = this.getAIMove();
+    if (AIPlayer.rolloutLock || this.discardStrategy !== 'p1_mc') return fallbackIndex;
+    if (!this.mcGame || !this.mcHandler) return fallbackIndex;
+    try {
+      const candidates = listDiscardCandidates(this.handTiles);
+      if (candidates.length === 0) return fallbackIndex;
+      const fallback = this.discardActionFromIndex(fallbackIndex);
+      const selfIndex = this.mcSelfIndex();
+      if (selfIndex < 0) return fallbackIndex;
+      const chosen = await searchMcAction({
+        game: this.mcGame,
+        handler: this.mcHandler,
+        selfIndex,
+        candidates,
+        fallback,
+      });
+      if (this.sameDiscardAction(chosen, fallback)) return fallbackIndex;
+      return this.indexFromDiscardAction(chosen, fallbackIndex);
+    } catch {
+      return fallbackIndex;
+    }
+  }
+
+  public async decideCallMc(action: 'peng' | 'gang', tile: Tile): Promise<boolean>;
+  public async decideCallMc(action: 'chi', tile: Tile): Promise<number | undefined>;
+  public async decideCallMc(
+    action: 'peng' | 'gang' | 'chi',
+    tile: Tile
+  ): Promise<boolean | number | undefined> {
+    const fallback =
+      action === 'chi' ? this.decideCall('chi', tile) : this.decideCall(action, tile);
+    if (AIPlayer.rolloutLock || this.discardStrategy !== 'p1_mc') return fallback;
+    if (!this.mcGame || !this.mcHandler) return fallback;
+    try {
+      const selfIndex = this.mcSelfIndex();
+      if (selfIndex < 0) return fallback;
+      const candidates = this.callCandidates(action, selfIndex);
+      if (candidates.length === 0) return fallback;
+      const fallbackAction = this.callFallbackAction(action, fallback);
+      const chosen = await searchMcAction({
+        game: this.mcGame,
+        handler: this.mcHandler,
+        selfIndex,
+        candidates,
+        fallback: fallbackAction,
+      });
+      return this.mapCallChoice(action, chosen, fallback);
+    } catch {
+      return fallback;
+    }
+  }
+
+  public async decideRonMc(tile: Tile, isRobbingKong = false): Promise<boolean> {
+    if (isRobbingKong) return true;
+    const fallback = this.decideRon(tile, false);
+    if (AIPlayer.rolloutLock || this.discardStrategy !== 'p1_mc') return fallback;
+    if (!this.mcGame || !this.mcHandler) return fallback;
+    try {
+      const selfIndex = this.mcSelfIndex();
+      if (selfIndex < 0) return fallback;
+      const all = listResponseCandidates(this.mcGame, selfIndex, { isRobbingKong: false });
+      const candidates = all.filter((a) => a.type === 'ron' || a.type === 'pass');
+      if (!candidates.some((a) => a.type === 'ron')) return fallback;
+      const fallbackAction: McAction = fallback ? { type: 'ron' } : { type: 'pass' };
+      const chosen = await searchMcAction({
+        game: this.mcGame,
+        handler: this.mcHandler,
+        selfIndex,
+        candidates,
+        fallback: fallbackAction,
+      });
+      if (chosen.type === 'ron') return true;
+      if (chosen.type === 'pass') return false;
+      return fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  private mcSelfIndex(): number {
+    if (!this.mcGame) return -1;
+    return this.mcGame.getAllPlayers().findIndex((p) => p.id === this.id);
+  }
+
+  private discardActionFromIndex(index: number): McAction {
+    const tile = this.handTiles[index];
+    if (!tile) return { type: 'pass' };
+    const key = tileKey(tile);
+    const minIndex = this.handTiles.findIndex((t) => tileKey(t) === key);
+    return { type: 'discard', tileKey: key, handIndex: minIndex >= 0 ? minIndex : index };
+  }
+
+  private sameDiscardAction(chosen: McAction, fallback: McAction): boolean {
+    return (
+      chosen.type === 'discard' &&
+      fallback.type === 'discard' &&
+      chosen.tileKey === fallback.tileKey
+    );
+  }
+
+  private indexFromDiscardAction(chosen: McAction, fallbackIndex: number): number {
+    if (chosen.type !== 'discard') return fallbackIndex;
+    const at = this.handTiles[chosen.handIndex];
+    if (at && tileKey(at) === chosen.tileKey) return chosen.handIndex;
+    const found = this.handTiles.findIndex((t) => tileKey(t) === chosen.tileKey);
+    return found >= 0 ? found : fallbackIndex;
+  }
+
+  private callCandidates(action: 'peng' | 'gang' | 'chi', selfIndex: number): McAction[] {
+    if (!this.mcGame) return [];
+    if (action === 'gang' && this.isSelfTurnGangWindow(selfIndex)) {
+      return listSelfGangCandidates(this.mcGame, selfIndex);
+    }
+    const all = listResponseCandidates(this.mcGame, selfIndex, { isRobbingKong: false });
+    if (action === 'chi') return all.filter((a) => a.type === 'chi' || a.type === 'pass');
+    return all.filter((a) => a.type === action || a.type === 'pass');
+  }
+
+  private isSelfTurnGangWindow(selfIndex: number): boolean {
+    if (!this.mcGame) return false;
+    if (this.mcGame.pendingAction) return false;
+    return this.mcGame.currentPlayerIndex === selfIndex;
+  }
+
+  private callFallbackAction(
+    action: 'peng' | 'gang' | 'chi',
+    fallback: boolean | number | undefined
+  ): McAction {
+    if (action === 'chi') {
+      if (fallback === -1) return { type: 'pass' };
+      return { type: 'chi', comboIndex: typeof fallback === 'number' ? fallback : 0 };
+    }
+    return fallback ? { type: action } : { type: 'pass' };
+  }
+
+  private mapCallChoice(
+    action: 'peng' | 'gang' | 'chi',
+    chosen: McAction,
+    fallback: boolean | number | undefined
+  ): boolean | number | undefined {
+    if (action === 'chi') {
+      if (chosen.type === 'chi') return chosen.comboIndex;
+      if (chosen.type === 'pass') return -1;
+      return fallback;
+    }
+    if (chosen.type === action) return true;
+    if (chosen.type === 'pass') return false;
+    return fallback;
   }
 
   /**
@@ -158,6 +327,13 @@ export class AIPlayer extends Player {
   private static async pauseForThinking(isQuickDecision: boolean = false): Promise<void> {
     const delayTime = AIPlayer.calculateDelay(isQuickDecision);
     return new Promise(resolve => setTimeout(resolve, delayTime));
+  }
+
+  /** p1_mc 搜索已接近或超过思考延迟时不再加长停顿，避免总等待明显超过 2 秒。 */
+  private static async pauseAfterMcSearch(elapsedMs: number): Promise<void> {
+    const delayTime = AIPlayer.calculateDelay();
+    if (elapsedMs >= delayTime) return;
+    return new Promise(resolve => setTimeout(resolve, delayTime - elapsedMs));
   }
 
   public aiStrategy = {
@@ -230,7 +406,11 @@ export class AIPlayer extends Player {
     debugLog(`[AI日志] 玩家: ${this.name}，操作: 出牌前，手牌: ${this.handTiles.map(t=>t.toString()).join(' ')}，明牌: ${(this.revealedSets||[]).map(set=>set.tiles.map(t=>t.toString()).join(',')).join('|')}，总数: ${this.handTiles.length + (this.revealedSets||[]).reduce((sum,set)=>sum+set.tiles.length,0)}`);
     const canHuResult = WinConditions.canHu(this);
     debugLog(`[AI日志] canHu判定: ${canHuResult.canHu}, 描述: ${canHuResult.description}`);
-    await AIPlayer.pauseForThinking();
+    const useMcSearch = !AIPlayer.rolloutLock && this.discardStrategy === 'p1_mc';
+    const thinkStarted = Date.now();
+    if (!useMcSearch) {
+      await AIPlayer.pauseForThinking();
+    }
     this.setGhostTile(gameEventHandler.getGhostTile());
     this.setVisibleDiscards(gameEventHandler.collectVisibleDiscards());
     this.setVisibleMelds(gameEventHandler.collectOpponentMeldTiles(this));
@@ -238,9 +418,17 @@ export class AIPlayer extends Player {
     if (typeof (gameEventHandler as any).collectOpponentSnapshots === 'function') {
       this.setOpponentSnapshots(gameEventHandler.collectOpponentSnapshots(this));
     }
+    if (useMcSearch && typeof (gameEventHandler as any).getGame === 'function') {
+      this.setMcTable(gameEventHandler.getGame(), gameEventHandler);
+    }
     try {
-      // 埋点：AI出牌决策
-      const discardIndex = this.getAIMove();
+      // 埋点：AI出牌决策。p1_mc 走异步搜索；同步 getAIMove 保持上一代，不做忙等。
+      const discardIndex = useMcSearch
+        ? await this.chooseDiscardIndexMc()
+        : this.getAIMove();
+      if (useMcSearch) {
+        await AIPlayer.pauseAfterMcSearch(Date.now() - thinkStarted);
+      }
 
       // 验证索引是否有效
       if (discardIndex < 0 || discardIndex >= this.handTiles.length) {

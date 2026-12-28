@@ -1,0 +1,106 @@
+# Task 7 Report: 接入 AI 出牌、鸣牌、点炮胡
+
+## Status
+
+DONE_WITH_CONCERNS
+
+## What I implemented
+
+把 `p1_mc` 接到现场出牌、鸣牌和点炮胡。上一代 `p1` 仍是同步 fallback 和 rollout 陪练。自摸胡、抢杠胡仍立刻胡，不进搜索。未改 `DEFAULT_AI_PROFILE`（仍是 `p1_enhanced`），未改大厅 UI 与评测脚本，未改 core 胡/吃/碰/杠判定。
+
+锁定接口：
+
+- `AIPlayer.setMcTable(game, handler)`
+- `AIPlayer.chooseDiscardIndexMc(): Promise<number>`
+- `AIPlayer.decideCallMc(action, tile): Promise<boolean | number | undefined>`
+- `AIPlayer.decideRonMc(tile, isRobbingKong?): Promise<boolean>`
+
+接线：
+
+1. `handleDiscard`：`p1_mc` 且未上锁时，在 `setVisibleDiscards` 之后 `setMcTable`，再 `await chooseDiscardIndexMc()`。同步 `getAIMove` 仍只返回上一代，不做忙等。
+2. 处理器 `aiDeclinesCall` / `aiDeclinesRon` / 吃牌询问：`setVisibleDiscards` 之后若策略是 `p1_mc` 则 `setMcTable(this.game, this)`；对 `p1_mc` `await decideCallMc` / `await decideRonMc`。`p1` / `legacy` 仍走同步旧方法。
+3. 三个异步入口都先算上一代结果当 fallback，再搜索。未注入 `game/handler`、候选为空、搜索抛错时回退上一代。
+4. `rolloutLock` 为真时，`getAIMove` / `decideCall` / `decideRon` 以及三个 Mc 入口都走现在的 `p1` 分支，搜索调用放在锁判断之后。
+5. `decideRon(..., isRobbingKong=true)` 仍直接 `true`；`decideRonMc` 同样先短路。
+6. `checkSpecialActions` 自摸 `PlayerAction.HU` 仍立刻胡，不调用搜索。
+7. 候选：出牌用 `listDiscardCandidates`；响应窗用 `listResponseCandidates` 再按当前被问到的那一类过滤；自己回合暗杠/补杠用 `listSelfGangCandidates`。合法动作为空时走现有出牌/过牌保底。
+8. `p1_mc` 搜索耗时已接近或超过思考延迟时，跳过额外长 `pauseForThinking`；`p1` 仍保持原来的 0.8~2 秒停顿。
+
+额外改动（brief 文件清单未列，但是现场点炮必须走搜索）：`GameSession.tryResolveAiHu` 改为 `await handler.aiDeclinesRon`。网页会话 AI 点炮不走 `checkOtherPlayersResponse` 的同步过滤。
+
+`GameEventHandler.getGame()` 仅供 `handleDiscard` 注入当前局，不改规则。
+
+## Tests and results
+
+RED（Step 1–2）命令：
+
+```bash
+node -e "require('ts-node/register'); const M=require('mocha'); const m=new M(); m.timeout(60000); m.addFile(require('path').resolve('tests/majiang/p1-mc-search.test.ts')); m.run(f=>process.exitCode=f?1:0)"
+```
+
+实际 RED：不是构造函数拒绝 `'p1_mc'`（Task 6 已接受）。`ts-node` 编译失败：
+
+```
+TS2339: Property 'chooseDiscardIndexMc' does not exist on type 'AIPlayer'.
+TS2551: Property 'decideCallMc' does not exist on type 'AIPlayer'. Did you mean 'decideCall'?
+TS2551: Property 'decideRonMc' does not exist on type 'AIPlayer'. Did you mean 'decideRon'?
+TS2339: Property 'setMcTable' does not exist on type 'AIPlayer'.
+```
+
+exit 1。brief 两条锁测在实现前就会绿：锁上 `getAIMove` 已与 p1 相同，抢杠 `decideRon` 已直接 `true`。因此另补了会因缺方法失败的用例。
+
+GREEN：brief Step 4 命令
+
+```bash
+node -e "require('ts-node/register'); const M=require('mocha'); const m=new M(); ['tests/majiang/p1-mc-search.test.ts','tests/majiang/call-evaluator.test.ts','tests/majiang/ai-advisor.test.ts','tests/majiang/discard-ranker.test.ts'].forEach(f=>m.addFile(require('path').resolve(f))); m.run(f=>process.exitCode=f?1:0)"
+```
+
+结果：`53 passing (15s)`，exit 0。含 brief 两条、未注入回退、锁上 Mc 入口与 p1 相同、自摸 HU 不搜索。`p1` 默认出牌、过牌搏自摸口径不变。
+
+旁路：`tests/majiang/p1-call-flow.test.ts` → `4 passing (39ms)`。
+
+全量单元：
+
+```bash
+npm run test:unit
+```
+
+结果：`3581 passing (13s)`，exit 0。本任务在 `p1-mc-search.test.ts` 新增 6 条。Task 6 报告写的是 3572，差额大于 6，可能含其后套件变化；以本次实测 3581 为准。未碰到 Task 5 `lastDrawnTile empty` 偶发失败。
+
+`DEFAULT_AI_PROFILE` 仍为 `'p1_enhanced'`。
+
+## TDD Evidence
+
+### RED
+
+先落地 brief 两条，再追加 `chooseDiscardIndexMc` / `decideCallMc` / `decideRonMc` / 自摸不搜索。失败原因是 Mc 入口尚未实现，不是用例写错。
+
+### GREEN
+
+接线后 Step 4 全绿。自摸用例 monkeypatch `searchMcAction`；同一补丁在真实 `chooseDiscardIndexMc` 上能计到 `searches === 1`，因此自摸路径 `searches === 0` 有意义。
+
+## Files changed
+
+- `src/majiang/strategy/agents/ai-player.ts` — `setMcTable` 与三个异步 Mc 入口；`handleDiscard` 对 `p1_mc` await 搜索
+- `src/majiang/ui/game-event-handler.ts` — 决策前注入桌面；鸣牌/点炮/吃对 `p1_mc` 走异步入口
+- `src/majiang/session/game-session.ts` — 网页 AI 点炮 `await aiDeclinesRon`
+- `tests/majiang/p1-mc-search.test.ts` — brief 用例 + 回退/锁/自摸不搜索
+- `.superpowers/sdd/2026-12-28-majiang-p1-mc-search/task-7-report.md` — 本报告
+
+未改 core 胡/吃/碰/杠/胜负/结算。未改大厅默认档。
+
+## Self-review
+
+- 完整性：锁定方法名已落地；锁上走 p1；自摸/抢杠不搜索；失败回退上一代。
+- 规则复用：搜索只比较模拟净得分；吃碰杠胡仍问现有 handler / core。
+- 同步契约：`getAIMove` / `decideCall` / `decideRon` 保持同步，现有单测不用改。
+- YAGNI：未改评测脚本与大厅；未把搜索塞进同步 `getAIMove`。
+
+## Concerns
+
+1. **RED 形态**：brief 预期构造函数还不接受 `'p1_mc'`；实际是缺 `chooseDiscardIndexMc` 等的 TS2339/TS2551。brief 两条锁测在实现前已绿。
+2. **`game-session.ts` 不在 brief 文件清单**：网页 AI 点炮走 `tryResolveAiHu`，不改则现场 `p1_mc` 点炮仍用上一代。CLI / `checkOtherPlayersResponse` 已接线。
+3. **`getGame()` 暴露当前局**：搜索需要 `Game` 引用；未改规则判定。
+4. **单步搜索仍可能接近 1.5s**：超时闸在 Task 6；本任务只避免再叠加 0.8~2s 长停顿。
+5. **Task 5 rollout 偶发 `lastDrawnTile empty`**：本轮聚焦与 unit 未复现，未改 core。
+6. **未做网页人工试打**：自动化通过不等于人工验收。默认档仍是上一代，大厅尚未切 `p1_mc`（Task 8–10）。

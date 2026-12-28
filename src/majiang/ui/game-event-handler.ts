@@ -96,6 +96,11 @@ export class GameEventHandler {
     return out;
   }
 
+  /** 搜索档注入当前局；不改变规则判定。 */
+  public getGame(): Game {
+    return this.game;
+  }
+
   /** 本局鬼身份；无鬼局为 null。窄 API，不暴露整局 Game */
   public getGhostTile(): GhostIdentity | null {
     return this.game.ghostTile;
@@ -112,23 +117,38 @@ export class GameEventHandler {
     };
   }
 
+  /** p1_mc 在可见弃牌写入后注入当前局，供搜索读取公开局面。 */
+  private injectMcTableIfNeeded(player: Player): void {
+    if (player instanceof AIPlayer && player.getDiscardStrategy() === 'p1_mc') {
+      player.setMcTable(this.game, this);
+    }
+  }
+
   /** P1 评估后不碰 / 不杠时返回 true；人类与其他策略一律 false（照旧执行） */
-  private aiDeclinesCall(player: Player, action: 'peng' | 'gang', tile: Tile): boolean {
+  private async aiDeclinesCall(player: Player, action: 'peng' | 'gang', tile: Tile): Promise<boolean> {
     if (!(player instanceof AIPlayer)) return false;
     player.setGhostTile(this.game.ghostTile);
     player.setVisibleDiscards(this.collectVisibleDiscards());
     player.setVisibleMelds(this.collectOpponentMeldTiles(player));
     player.setTableInfo(this.collectTableInfo(player));
+    this.injectMcTableIfNeeded(player);
+    if (player.getDiscardStrategy() === 'p1_mc') {
+      return !(await player.decideCallMc(action, tile));
+    }
     return !player.decideCall(action, tile);
   }
 
   /** P1 评估后决定过牌搏自摸时返回 true；抢杠胡、人类与其他策略一律 false（照旧点炮胡） */
-  public aiDeclinesRon(player: Player, tile: Tile, isRobbingKong = false): boolean {
+  public async aiDeclinesRon(player: Player, tile: Tile, isRobbingKong = false): Promise<boolean> {
     if (isRobbingKong || !(player instanceof AIPlayer)) return false;
     player.setGhostTile(this.game.ghostTile);
     player.setVisibleDiscards(this.collectVisibleDiscards());
     player.setVisibleMelds(this.collectOpponentMeldTiles(player));
     player.setTableInfo(this.collectTableInfo(player));
+    this.injectMcTableIfNeeded(player);
+    if (player.getDiscardStrategy() === 'p1_mc') {
+      return !(await player.decideRonMc(tile, isRobbingKong));
+    }
     return !player.decideRon(tile, isRobbingKong);
   }
 
@@ -1203,7 +1223,7 @@ export class GameEventHandler {
         selectedAction = PlayerAction.HU;
       } else if (
         possibleActions.includes(PlayerAction.GANG) &&
-        !this.aiDeclinesCall(player, 'gang', selfGang.tiles![0])
+        !(await this.aiDeclinesCall(player, 'gang', selfGang.tiles![0]))
       ) {
         selectedAction = PlayerAction.GANG;
       } else {
@@ -1426,7 +1446,7 @@ export class GameEventHandler {
     for (const huPlayer of canHuPlayers) {
       debugLog(`检测玩家 ${huPlayer.name}（类型: ${huPlayer.type === PlayerType.AI ? 'AI' : '人类'}）是否胡牌`);
       if (huPlayer.type === PlayerType.AI) {
-        if (this.aiDeclinesRon(huPlayer, discardedTile)) {
+        if (await this.aiDeclinesRon(huPlayer, discardedTile)) {
           debugLog(`AI玩家 ${huPlayer.name} 评估后过牌搏自摸`);
           continue;
         }
@@ -1466,7 +1486,7 @@ export class GameEventHandler {
       const gangPlayer = canGangPlayers[0];
       
       if (gangPlayer.type === PlayerType.AI) {
-        if (this.aiDeclinesCall(gangPlayer, 'gang', discardedTile)) {
+        if (await this.aiDeclinesCall(gangPlayer, 'gang', discardedTile)) {
           debugLog(`AI玩家 ${gangPlayer.name} 评估后不杠`);
         } else {
           // AI玩家自动杠牌
@@ -1502,7 +1522,7 @@ export class GameEventHandler {
       const pengPlayer = canPengPlayers[0];
       
       if (pengPlayer.type === PlayerType.AI) {
-        if (this.aiDeclinesCall(pengPlayer, 'peng', discardedTile)) {
+        if (await this.aiDeclinesCall(pengPlayer, 'peng', discardedTile)) {
           debugLog(`AI玩家 ${pengPlayer.name} 评估后不碰`);
         } else {
           // AI玩家自动碰牌
@@ -1542,7 +1562,11 @@ export class GameEventHandler {
           nextPlayer.setVisibleDiscards(this.collectVisibleDiscards());
           nextPlayer.setVisibleMelds(this.collectOpponentMeldTiles(nextPlayer));
           nextPlayer.setTableInfo(this.collectTableInfo(nextPlayer));
-          chiIndex = nextPlayer.decideCall('chi', discardedTile);
+          this.injectMcTableIfNeeded(nextPlayer);
+          chiIndex =
+            nextPlayer.getDiscardStrategy() === 'p1_mc'
+              ? await nextPlayer.decideCallMc('chi', discardedTile)
+              : nextPlayer.decideCall('chi', discardedTile);
         }
         if (chiIndex === -1) {
           debugLog(`AI玩家 ${nextPlayer.name} 评估后不吃`);

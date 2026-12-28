@@ -1,5 +1,9 @@
 import { expect } from 'chai';
-import { Game } from '../../src/majiang/core/game';
+import { Game, GameState } from '../../src/majiang/core/game';
+import { TileManager } from '../../src/majiang/core/tile-manager';
+import { GameEventHandler } from '../../src/majiang/ui/game-event-handler';
+import { RuleEngine } from '../../src/majiang/core/rule-engine';
+import * as p1McSearch from '../../src/majiang/strategy/mc/p1-mc-search';
 import { PlayerType } from '../../src/majiang/core/player';
 import { GameSession, SessionFixtureId } from '../../src/majiang/session/game-session';
 import { buildMcPublicView } from '../../src/majiang/strategy/mc/p1-mc-public-view';
@@ -12,6 +16,7 @@ import { rolloutMcAction } from '../../src/majiang/strategy/mc/p1-mc-rollout';
 import type { McDeterminizedWorld } from '../../src/majiang/strategy/mc/p1-mc-determinize';
 import { AIPlayer } from '../../src/majiang/strategy/agents/ai-player';
 import { searchMcAction } from '../../src/majiang/strategy/mc/p1-mc-search';
+
 import { Tile, TileType } from '../../src/majiang/core/tile';
 
 function liveWorld(game: Game): McDeterminizedWorld {
@@ -365,4 +370,135 @@ describe('p1_mc 搜索', function () {
     expect(AIPlayer.rolloutLock).to.equal(false);
   });
 });
+
+describe('p1_mc 接入出牌鸣牌点炮', function () {
+  this.timeout(15000);
+
+  afterEach(() => {
+    AIPlayer.rolloutLock = false;
+  });
+
+  it('p1_mc 在 rolloutLock 时出牌与 p1 相同', () => {
+    const hand = [
+      new Tile(TileType.WAN, 1, 1), new Tile(TileType.WAN, 2, 2), new Tile(TileType.WAN, 3, 3),
+      new Tile(TileType.WAN, 4, 4), new Tile(TileType.WAN, 5, 5), new Tile(TileType.WAN, 6, 6),
+      new Tile(TileType.TIAO, 2, 7), new Tile(TileType.TIAO, 3, 8), new Tile(TileType.TIAO, 4, 9),
+      new Tile(TileType.TONG, 7, 10), new Tile(TileType.TONG, 8, 11), new Tile(TileType.TONG, 9, 12),
+      new Tile(TileType.FENG, 2, 13), new Tile(TileType.JIAN, 1, 14),
+    ];
+    const p1 = new AIPlayer('a', 'p1');
+    const mc = new AIPlayer('b', 'p1_mc');
+    p1.handTiles = hand.map((t) => t.clone());
+    mc.handTiles = hand.map((t) => t.clone());
+    p1.setVisibleDiscards([new Tile(TileType.JIAN, 1, 15)]);
+    mc.setVisibleDiscards([new Tile(TileType.JIAN, 1, 15)]);
+    AIPlayer.rolloutLock = true;
+    expect(mc.getAIMove()).to.equal(p1.getAIMove());
+    AIPlayer.rolloutLock = false;
+  });
+
+  it('抢杠时 p1_mc 仍直接胡', () => {
+    const mc = new AIPlayer('b', 'p1_mc');
+    expect(mc.decideRon(new Tile(TileType.WAN, 5, 20), true)).to.equal(true);
+  });
+
+  it('未注入桌面时 chooseDiscardIndexMc 回退上一代出牌', async () => {
+    const hand = [
+      new Tile(TileType.WAN, 1, 1), new Tile(TileType.WAN, 2, 2), new Tile(TileType.WAN, 3, 3),
+      new Tile(TileType.WAN, 4, 4), new Tile(TileType.WAN, 5, 5), new Tile(TileType.WAN, 6, 6),
+      new Tile(TileType.TIAO, 2, 7), new Tile(TileType.TIAO, 3, 8), new Tile(TileType.TIAO, 4, 9),
+      new Tile(TileType.TONG, 7, 10), new Tile(TileType.TONG, 8, 11), new Tile(TileType.TONG, 9, 12),
+      new Tile(TileType.FENG, 2, 13), new Tile(TileType.JIAN, 1, 14),
+    ];
+    const mc = new AIPlayer('mc席', 'p1_mc');
+    mc.handTiles = hand.map((t) => t.clone());
+    mc.setVisibleDiscards([new Tile(TileType.JIAN, 1, 15)]);
+    expect(await mc.chooseDiscardIndexMc()).to.equal(mc.getAIMove());
+  });
+
+  it('未注入桌面时 decideCallMc 与 decideRonMc 回退上一代', async () => {
+    const tenpai = [
+      new Tile(TileType.WAN, 1, 1), new Tile(TileType.WAN, 2, 2), new Tile(TileType.WAN, 3, 3),
+      new Tile(TileType.TIAO, 4, 4), new Tile(TileType.TIAO, 5, 5), new Tile(TileType.TIAO, 6, 6),
+      new Tile(TileType.TONG, 7, 7), new Tile(TileType.TONG, 8, 8), new Tile(TileType.TONG, 9, 9),
+      new Tile(TileType.FENG, 1, 10), new Tile(TileType.FENG, 1, 11),
+      new Tile(TileType.FENG, 2, 12), new Tile(TileType.FENG, 2, 13),
+    ];
+    const south = new Tile(TileType.FENG, 2, 14);
+    const p1 = new AIPlayer('p1席', 'p1');
+    const mc = new AIPlayer('mc席', 'p1_mc');
+    p1.handTiles = tenpai.map((t) => t.clone());
+    mc.handTiles = tenpai.map((t) => t.clone());
+    expect(await mc.decideCallMc('peng', south)).to.equal(p1.decideCall('peng', south));
+    expect(await mc.decideRonMc(south)).to.equal(p1.decideRon(south));
+    expect(await mc.decideRonMc(south, true)).to.equal(true);
+  });
+
+  it('rolloutLock 时 decideCallMc 与 decideRonMc 与 p1 相同且不搜索', async () => {
+    const tenpai = [
+      new Tile(TileType.WAN, 1, 1), new Tile(TileType.WAN, 2, 2), new Tile(TileType.WAN, 3, 3),
+      new Tile(TileType.TIAO, 4, 4), new Tile(TileType.TIAO, 5, 5), new Tile(TileType.TIAO, 6, 6),
+      new Tile(TileType.TONG, 7, 7), new Tile(TileType.TONG, 8, 8), new Tile(TileType.TONG, 9, 9),
+      new Tile(TileType.FENG, 1, 10), new Tile(TileType.FENG, 1, 11),
+      new Tile(TileType.FENG, 2, 12), new Tile(TileType.FENG, 2, 13),
+    ];
+    const south = new Tile(TileType.FENG, 2, 14);
+    const p1 = new AIPlayer('p1席', 'p1');
+    const mc = new AIPlayer('mc席', 'p1_mc');
+    p1.handTiles = tenpai.map((t) => t.clone());
+    mc.handTiles = tenpai.map((t) => t.clone());
+    AIPlayer.rolloutLock = true;
+    expect(await mc.decideCallMc('peng', south)).to.equal(p1.decideCall('peng', south));
+    expect(await mc.decideRonMc(south)).to.equal(p1.decideRon(south));
+    expect(mc.getAIMove()).to.equal(p1.getAIMove());
+    AIPlayer.rolloutLock = false;
+  });
+
+  it('自摸可胡时 p1_mc 直接胡且不调用搜索', async () => {
+    const winHand = [
+      new Tile(TileType.WAN, 1, 101), new Tile(TileType.WAN, 1, 102), new Tile(TileType.WAN, 1, 103),
+      new Tile(TileType.WAN, 2, 104), new Tile(TileType.WAN, 3, 105), new Tile(TileType.WAN, 4, 106),
+      new Tile(TileType.TIAO, 3, 107), new Tile(TileType.TIAO, 4, 108), new Tile(TileType.TIAO, 5, 109),
+      new Tile(TileType.TONG, 7, 110), new Tile(TileType.TONG, 8, 111), new Tile(TileType.TONG, 9, 112),
+      new Tile(TileType.FENG, 1, 113), new Tile(TileType.FENG, 1, 114),
+    ];
+    const junk = [
+      new Tile(TileType.TIAO, 1, 201), new Tile(TileType.TIAO, 2, 202), new Tile(TileType.TIAO, 8, 203),
+      new Tile(TileType.TONG, 1, 204), new Tile(TileType.TONG, 2, 205), new Tile(TileType.TONG, 3, 206),
+      new Tile(TileType.FENG, 3, 207), new Tile(TileType.FENG, 4, 208),
+      new Tile(TileType.JIAN, 1, 209), new Tile(TileType.JIAN, 2, 210), new Tile(TileType.JIAN, 3, 211),
+      new Tile(TileType.WAN, 8, 212), new Tile(TileType.WAN, 9, 213),
+    ];
+
+    const game = new Game();
+    const players = [0, 1, 2, 3].map((i) => new AIPlayer(`AI${i}`, i === 0 ? 'p1_mc' : 'p1'));
+    players.forEach((p, i) => {
+      p.handTiles = (i === 0 ? winHand : junk).map((t) => t.clone());
+      game.addPlayer(p);
+    });
+    game.setCurrentPlayerIndex(0);
+    players[0].lastDrawnTile = winHand[13];
+    expect(RuleEngine.canHu(players[0], null, {}, { ghost: game.ghostTile })).to.equal(true);
+
+    const handler = new GameEventHandler(game, TileManager.getInstance(), game.getAllPlayers());
+    players[0].setMcTable(game, handler);
+
+    let searches = 0;
+    const originalSearch = p1McSearch.searchMcAction;
+    (p1McSearch as { searchMcAction: typeof originalSearch }).searchMcAction = (async (opts) => {
+      searches += 1;
+      return originalSearch(opts);
+    }) as typeof originalSearch;
+
+    try {
+      const handled = await handler.checkSpecialActions(players[0]);
+      expect(handled).to.equal(true);
+      expect(searches).to.equal(0);
+      expect(game.state).to.equal(GameState.ENDED);
+    } finally {
+      (p1McSearch as { searchMcAction: typeof originalSearch }).searchMcAction = originalSearch;
+    }
+  });
+});
+
 
