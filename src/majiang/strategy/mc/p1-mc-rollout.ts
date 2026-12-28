@@ -41,8 +41,8 @@ export async function rolloutMcAction(opts: {
     liveHandler.sessionDrivesHuman = false;
     loadDeterminizedWorld(liveGame, world);
     installPreviousGenSeats(liveGame, originalPlayers);
-    await applyMcAction(liveGame, liveHandler, selfIndex, action);
-    await playUntilEnd(liveGame, liveHandler);
+    const skipFirstSpecial = await applyMcAction(liveGame, liveHandler, selfIndex, action);
+    await playUntilEnd(liveGame, liveHandler, skipFirstSpecial);
     if (liveGame.state !== GameState.ENDED) {
       liveGame.setState(GameState.ENDED);
     }
@@ -133,56 +133,96 @@ async function applyMcAction(
   handler: GameEventHandler,
   selfIndex: number,
   action: McAction
-): Promise<void> {
+): Promise<boolean> {
   const self = game.getPlayerByIndex(selfIndex);
-  const responseTile = game.pendingAction?.tile ?? game.lastDiscardedTile;
+  const pending = game.pendingAction;
+  const responseTile = pending?.tile ?? null;
 
   if (action.type === 'discard') {
     const index = resolveDiscardIndex(self.handTiles, action);
     self.state = PlayerState.ACTING;
     const discarded = handler.currentPlayerDiscard(index);
     await handler.checkOtherPlayersResponse(discarded);
-    return;
+    closeClaimWindow(game);
+    return false;
   }
 
   if (action.type === 'chi') {
-    if (!responseTile) return;
-    await handler.handleChi(self, responseTile, action.comboIndex);
-    return;
+    if (!responseTile) return false;
+    const ok = await handler.handleChi(self, responseTile, action.comboIndex);
+    if (ok) closeClaimWindow(game);
+    return false;
   }
   if (action.type === 'peng') {
-    if (!responseTile) return;
-    await handler.handlePeng(self, responseTile);
-    return;
+    if (!responseTile) return false;
+    const ok = await handler.handlePeng(self, responseTile);
+    if (ok) closeClaimWindow(game);
+    return false;
   }
   if (action.type === 'gang') {
-    await handler.handleGang(self, responseTile ?? null);
-    return;
+    // 有响应窗才传弃牌（明杠）；自己回合暗杠/补杠必须传 null
+    const gangTile = pending ? responseTile ?? game.lastDiscardedTile : null;
+    const ok = await handler.handleGang(self, gangTile);
+    if (ok) closeClaimWindow(game);
+    return false;
   }
   if (action.type === 'ron') {
-    if (!responseTile) return;
-    if (game.pendingAction?.isRobbingKong) {
-      await handler.handleQiangGang(self, [responseTile]);
-      return;
+    const huTile = responseTile ?? game.lastDiscardedTile;
+    if (!huTile) return false;
+    if (pending?.isRobbingKong) {
+      await handler.handleQiangGang(self, [huTile]);
+      return false;
     }
-    handler.handlePlayerHu(self, responseTile);
-    return;
+    handler.handlePlayerHu(self, huTile);
+    return false;
   }
 
-  // pass：保持现有响应窗结果；补杠窗过则落地补杠
-  if (game.pendingAction?.isRobbingKong) {
-    const declarer = game.getAllPlayers().find((p) => p.id === game.pendingAction!.fromPlayerId);
-    game.setPendingAction(null);
-    game.setState(GameState.PLAYING);
+  // pass：挑战者必须过；其余座位再按上一代响应
+  if (pending?.isRobbingKong) {
+    const declarer = game.getAllPlayers().find((p) => p.id === pending.fromPlayerId);
+    closeClaimWindow(game);
     if (declarer) {
-      await handler.handleBuGang(declarer, { commitDespiteRobbers: true });
+      await withChallengerForcedPass(self, () =>
+        handler.handleBuGang(declarer, { commitDespiteRobbers: true })
+      );
     }
-    return;
+    closeClaimWindow(game);
+    return false;
   }
-  if (game.pendingAction && responseTile) {
-    game.setPendingAction(null);
+  if (pending && responseTile) {
+    closeClaimWindow(game);
+    await withChallengerForcedPass(self, () => handler.checkOtherPlayersResponse(responseTile));
+    closeClaimWindow(game);
+    return false;
+  }
+  // 自己回合过：跳过这一手自动杠，避免循环再杠回去
+  return true;
+}
+
+/** 对齐大厅收窗：清 pending，未终局则回到进行中。 */
+function closeClaimWindow(game: Game): void {
+  if (game.state === GameState.ENDED) return;
+  game.setPendingAction(null);
+  if (game.state === GameState.WAITING_ACTION) {
     game.setState(GameState.PLAYING);
-    await handler.checkOtherPlayersResponse(responseTile);
+  }
+}
+
+/** 过牌时锁住挑战者的上一代鸣牌/点炮意愿，其余座位仍按 p1 响应。 */
+async function withChallengerForcedPass<T>(self: Player, fn: () => Promise<T>): Promise<T> {
+  if (!(self instanceof AIPlayer)) {
+    return fn();
+  }
+  const originalCall = self.decideCall.bind(self);
+  const originalRon = self.decideRon.bind(self);
+  self.decideCall = ((action: 'peng' | 'gang' | 'chi') =>
+    action === 'chi' ? -1 : false) as typeof self.decideCall;
+  self.decideRon = () => false;
+  try {
+    return await fn();
+  } finally {
+    self.decideCall = originalCall;
+    self.decideRon = originalRon;
   }
 }
 
@@ -202,15 +242,25 @@ function resolveDiscardIndex(
 }
 
 /** 与 harness playUntilEnd 同形：特殊动作 → 出牌 → 终局检查 → 下一手。不重新开局。 */
-async function playUntilEnd(game: Game, handler: GameEventHandler): Promise<void> {
+async function playUntilEnd(
+  game: Game,
+  handler: GameEventHandler,
+  skipFirstSpecial: boolean
+): Promise<void> {
   let guard = 0;
+  let skipSpecial = skipFirstSpecial;
   while (game.state === GameState.PLAYING) {
     guard += 1;
     if (guard > ROLL_GUARD) {
       throw new Error('p1_mc rollout exceeded turn guard');
     }
     const currentPlayer = game.getCurrentPlayer();
-    const specialAction = await handler.checkSpecialActions(currentPlayer);
+    let specialAction = false;
+    if (skipSpecial) {
+      skipSpecial = false;
+    } else {
+      specialAction = await handler.checkSpecialActions(currentPlayer);
+    }
     if (!specialAction) {
       await handler.handleCurrentPlayerDiscard();
     }

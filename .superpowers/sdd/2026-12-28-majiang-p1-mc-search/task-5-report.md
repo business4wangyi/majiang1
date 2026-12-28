@@ -98,3 +98,62 @@ exit 0。`session.start()` 后当前玩家已在出牌阶段，brief 测试正�
 6. **模拟日志很吵**：未在 mocha 里调 `silenceForBatch`，符合约束。
 7. **`rolloutLock` 尚未被 `getAIMove` 读取**：按任务说明留给 Task 6。
 8. **未做独立 typecheck**：以 ts-node/mocha 与 `npm run test:unit` 为准。
+
+## Review fix (2026-12-28)
+
+对照评审逐条核过代码后修复，未改 core 胡/吃/碰/杠/结算，未做 Task 6 搜索。
+
+### What changed
+
+1. **Critical：鸣牌后收窗并打到局终**  
+   `handleChi` / `handlePeng` / `handleGang` 成功后清 `pendingAction`，若仍是 `WAITING_ACTION` 则改回 `PLAYING`（已 `ENDED` 不重开）。`playUntilEnd` 才能继续循环。
+
+2. **Critical：过牌锁住挑战者**  
+   响应窗过牌时临时把挑战者 `decideRon` 固定为否、`decideCall` 固定为不碰/不杠/不吃（吃返回 -1），再跑 `checkOtherPlayersResponse`，其余座位仍按上一代响应。抢杠窗过牌仍 `commitDespiteRobbers` 落地补杠，并同样锁住挑战者，避免换成电脑后代抢。
+
+3. **Important：自己回合杠传 null**  
+   有响应窗才把弃牌传给 `handleGang`；自己回合暗杠/补杠传 `null`。自己回合选过时，第一手跳过 `checkSpecialActions`，避免循环再杠回去。
+
+4. **Important：补恢复与响应窗单测**  
+   原出牌用例加断言：东家仍是人类、四家手牌与模拟前一致、`roundSettled` 回到 false。夹具各锁碰/吃/明杠打完（`nextTurn` 次数 > 0）、过牌不得再吃碰同一张弃牌、自己回合暗杠第一参为 `null`、自己回合过牌后 `handleGang` 次数为 0。夹具抽牌后 AI 可能少张，测试里只补齐手牌张数，不复制造局牌面。
+
+### Covering tests
+
+文件：`tests/majiang/p1-mc-search.test.ts`
+
+命令：
+
+```bash
+node -e "require('ts-node/register'); const M=require('mocha'); const m=new M(); m.timeout(60000); m.addFile(require('path').resolve('tests/majiang/p1-mc-search.test.ts')); m.run(f=>process.exitCode=f?1:0)"
+```
+
+输出末尾：
+
+```
+  p1_mc 模拟
+    ✔ 模拟结束后现场牌山剩余张数与模拟前一致 (413ms)
+    ✔ peng-ready 碰后继续打完，不是中途强制结算 (668ms)
+    ✔ chi-ready 吃后继续打完，不是中途强制结算 (627ms)
+    ✔ gang-ready 明杠后继续打完，不是中途强制结算 (480ms)
+    ✔ peng-ready 过牌时挑战者不得再碰同一张弃牌 (832ms)
+    ✔ 自己回合暗杠传入 null，不被上一张弃牌带偏
+    ✔ 自己回合过牌后不得再自动暗杠
+
+  7 passing (3s)
+```
+
+exit 0。
+
+全量单元：
+
+```bash
+npm run test:unit
+```
+
+结果：`3568 passing (4s)`，exit 0。比修复前 3562 多 6 条，即本轮新增用例。
+
+### Remaining concerns
+
+- 过牌锁的是模拟里换成的上一代 `AIPlayer` 实例方法；finally 会换回原座位，不污染现场。
+- 夹具补张只发生在测试准备，不进入生产 rollout。
+- `rolloutLock` 仍留给 Task 6 读取。
