@@ -6,6 +6,7 @@
  * 用法示例：
  *   npx ts-node --transpile-only scripts/training/majiang/selfplay/eval-comprehensive.ts --from 1 --to 200 --opponent p1 --workers 8
  *   npx ts-node --transpile-only scripts/training/majiang/selfplay/eval-comprehensive.ts --from 1 --to 200 --opponent legacy --params '{"callQualityGate":1}'
+ *   npx ts-node --transpile-only scripts/training/majiang/selfplay/eval-comprehensive.ts --from 1 --to 2 --opponent p1 --challenger p1_mc --workers 1
  */
 import { DEFAULT_P1_PARAMS, P1Params } from '../../../../src/majiang/strategy/heuristics/p1-params';
 import { evaluate, seedRange } from './evaluate';
@@ -20,6 +21,10 @@ function parseArgs(argv: string[]) {
   const to = Number(get('--to', '200'));
   const workers = Number(get('--workers', '8'));
   const opponent = (get('--opponent', 'p1') as 'p1' | 'legacy');
+  const challenger = (get('--challenger', 'p1') as 'p1' | 'p1_mc');
+  if (challenger !== 'p1' && challenger !== 'p1_mc') {
+    throw new Error(`--challenger 须为 p1 或 p1_mc，收到: ${challenger}`);
+  }
   const enableGhost = argv.includes('--ghost');
   const label = get('--label', enableGhost ? 'ghost' : 'no-ghost')!;
   const paramsJson = get('--params');
@@ -27,7 +32,7 @@ function parseArgs(argv: string[]) {
     ? { ...DEFAULT_P1_PARAMS, ...JSON.parse(paramsJson) }
     : { ...DEFAULT_P1_PARAMS };
   const jsonOnly = argv.includes('--json');
-  return { from, to, workers, opponent, enableGhost, label, challengerParams, jsonOnly };
+  return { from, to, workers, opponent, challenger, enableGhost, label, challengerParams, jsonOnly };
 }
 
 const pct = (x: number) => `${(x * 100).toFixed(2)}%`;
@@ -60,7 +65,7 @@ if (require.main === module) {
     const outcomes = await evaluate(
       {
         seeds: seedRange(cfg.from, cfg.to),
-        challenger: { strategy: 'p1', params: cfg.challengerParams },
+        challenger: cfg.challenger === 'p1_mc' ? { strategy: 'p1_mc' } : { strategy: 'p1', params: cfg.challengerParams },
         opponent: cfg.opponent === 'legacy' ? { strategy: 'legacy' } : { strategy: 'p1', params: DEFAULT_P1_PARAMS },
         enableGhost: cfg.enableGhost,
       },

@@ -9,7 +9,10 @@ import { setLogLevel, LogLevel } from '../../../../src/majiang/tools/logger';
 import { mulberry32 } from './rng';
 import { DEFAULT_P1_PARAMS, P1Params } from '../../../../src/majiang/strategy/heuristics/p1-params';
 
-export type PlayerSpec = { strategy: 'legacy' } | { strategy: 'p1'; params?: P1Params };
+export type PlayerSpec =
+  | { strategy: 'legacy' }
+  | { strategy: 'p1'; params?: P1Params }
+  | { strategy: 'p1_mc' };
 
 export interface HarnessOptions {
   /** 是否开启鬼牌局（默认 false，与既有无鬼评测完全一致） */
@@ -71,6 +74,10 @@ async function playUntilEnd(this: any): Promise<void> {
 
 function applySpec(ai: AIPlayer, spec: PlayerSpec): void {
   ai.setDiscardStrategy(spec.strategy);
+  if (spec.strategy === 'p1_mc') {
+    ai.setP1Params(DEFAULT_P1_PARAMS);
+    return;
+  }
   ai.setP1Params(spec.strategy === 'p1' ? spec.params ?? DEFAULT_P1_PARAMS : DEFAULT_P1_PARAMS);
 }
 
