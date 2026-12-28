@@ -2,6 +2,12 @@ import { Tile, createFullTileSet, shuffleTiles } from '../core/tile';
 import { infoLog, warnLog } from '../tools/logger';
 import { displayManager } from '../ui/display-manager';
 
+export interface TileManagerSnapshot {
+  tiles: Tile[];
+  remainingTiles: number;
+  totalTiles: number;
+}
+
 /**
  * TileManager 单例类 - 管理麻将牌山
  * 
@@ -74,4 +80,24 @@ export class TileManager {
   public getRemainingTiles(): number {
     return this.remainingTiles;
   }
-} 
+
+  public capture(): TileManagerSnapshot {
+    return {
+      tiles: this.tiles.map((t) => t.clone()),
+      remainingTiles: this.remainingTiles,
+      totalTiles: this.totalTiles,
+    };
+  }
+
+  public restore(snap: TileManagerSnapshot): void {
+    this.tiles = snap.tiles.map((t) => t.clone());
+    this.remainingTiles = snap.remainingTiles;
+    this.totalTiles = snap.totalTiles;
+  }
+
+  public loadRemaining(tiles: Tile[]): void {
+    this.tiles = tiles.map((t) => t.clone());
+    this.remainingTiles = this.tiles.length;
+  }
+}
+ 

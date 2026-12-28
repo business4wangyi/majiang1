@@ -1,7 +1,7 @@
 import { Tile } from '../core/tile';
 import { Player, PlayerType, PlayerState } from '../core/player';
-import { PlayerAction } from '../core/rule-types';
-import { TileManager } from '../core/tile-manager';
+import { PlayerAction, TileSet } from '../core/rule-types';
+import { TileManager, TileManagerSnapshot } from '../core/tile-manager';
 import { RuleEngine } from '../core/rule-engine';
 import { displayManager } from '../ui/display-manager';
 import { AIPlayer } from '../strategy/agents/ai-player';
@@ -27,6 +27,99 @@ export interface PendingAction {
   timeoutId?: NodeJS.Timeout;
   /** 抢杠胡响应窗：UI 文案「抢杠胡」；会话层置位，UI 不自算 */
   isRobbingKong?: boolean;
+}
+
+export interface PlayerSnapshot {
+  handTiles: Tile[];
+  discardedTiles: Tile[];
+  revealedSets: TileSet[];
+  flowerTiles: Tile[];
+  state: PlayerState;
+  lastDrawnTile: Tile | null;
+  score: number;
+  lastRoundDelta: number;
+  winCount: number;
+  loseCount: number;
+  totalGames: number;
+  drawCount: number;
+  tianHuFlag: boolean;
+  diHuFlag: boolean;
+}
+
+export interface GameSnapshot {
+  state: GameState;
+  currentPlayerIndex: number;
+  lastDiscardedTile: Tile | null;
+  pendingAction: PendingAction | null;
+  bankerIndex: number;
+  windRound: number;
+  drawCount: number;
+  lastDrawCount: number;
+  enableGhost: boolean;
+  enableHonorAsFlower: boolean;
+  ghostIndicator: Tile | null;
+  ghostTile: GhostIdentity | null;
+  players: PlayerSnapshot[];
+  wall: TileManagerSnapshot;
+}
+
+function cloneTiles(tiles: Tile[]): Tile[] {
+  return tiles.map((t) => t.clone());
+}
+
+function clonePendingAction(action: PendingAction | null): PendingAction | null {
+  if (!action) return null;
+  return {
+    tile: action.tile.clone(),
+    fromPlayerId: action.fromPlayerId,
+    allowedActions: [...action.allowedActions],
+    waitingPlayers: [...action.waitingPlayers],
+    isRobbingKong: action.isRobbingKong,
+  };
+}
+
+function capturePlayer(player: Player): PlayerSnapshot {
+  return {
+    handTiles: cloneTiles(player.handTiles),
+    discardedTiles: cloneTiles(player.discardedTiles),
+    revealedSets: player.revealedSets.map((set) => ({
+      type: set.type,
+      tiles: cloneTiles(set.tiles),
+      source: set.source,
+    })),
+    flowerTiles: cloneTiles(player.flowerTiles),
+    state: player.state,
+    lastDrawnTile: player.lastDrawnTile ? player.lastDrawnTile.clone() : null,
+    score: player.score,
+    lastRoundDelta: player.lastRoundDelta,
+    winCount: player.winCount,
+    loseCount: player.loseCount,
+    totalGames: player.totalGames,
+    drawCount: player.drawCount,
+    tianHuFlag: player.tianHuFlag,
+    diHuFlag: player.diHuFlag,
+  };
+}
+
+function restorePlayer(player: Player, snap: PlayerSnapshot): void {
+  player.handTiles = cloneTiles(snap.handTiles);
+  player.discardedTiles = cloneTiles(snap.discardedTiles);
+  player.revealedSets = snap.revealedSets.map((set) => ({
+    type: set.type,
+    tiles: cloneTiles(set.tiles),
+    source: set.source,
+  }));
+  player.flowerTiles = cloneTiles(snap.flowerTiles);
+  player.state = snap.state;
+  player.lastDrawnTile = snap.lastDrawnTile ? snap.lastDrawnTile.clone() : null;
+  player.score = snap.score;
+  player.lastRoundDelta = snap.lastRoundDelta;
+  player.winCount = snap.winCount;
+  player.loseCount = snap.loseCount;
+  player.totalGames = snap.totalGames;
+  player.drawCount = snap.drawCount;
+  player.tianHuFlag = snap.tianHuFlag;
+  player.diHuFlag = snap.diHuFlag;
 }
 
 // 游戏类 - 只负责游戏状态管理和核心逻辑
@@ -348,4 +441,43 @@ export class Game {
     });
     return { isTianHu: false, isDiHu: isExactFirstRound };
   }
-} 
+
+  public capture(): GameSnapshot {
+    return {
+      state: this.state,
+      currentPlayerIndex: this.currentPlayerIndex,
+      lastDiscardedTile: this.lastDiscardedTile ? this.lastDiscardedTile.clone() : null,
+      pendingAction: clonePendingAction(this.pendingAction),
+      bankerIndex: this.bankerIndex,
+      windRound: this.windRound,
+      drawCount: this.drawCount,
+      lastDrawCount: this.lastDrawCount,
+      enableGhost: this.enableGhost,
+      enableHonorAsFlower: this.enableHonorAsFlower,
+      ghostIndicator: this.ghostIndicator ? this.ghostIndicator.clone() : null,
+      ghostTile: this.ghostTile ? { ...this.ghostTile } : null,
+      players: this.players.map(capturePlayer),
+      wall: this.tileManager.capture(),
+    };
+  }
+
+  public restore(snap: GameSnapshot): void {
+    this.state = snap.state;
+    this.currentPlayerIndex = snap.currentPlayerIndex;
+    this.lastDiscardedTile = snap.lastDiscardedTile ? snap.lastDiscardedTile.clone() : null;
+    this.pendingAction = clonePendingAction(snap.pendingAction);
+    this.bankerIndex = snap.bankerIndex;
+    this.windRound = snap.windRound;
+    this.drawCount = snap.drawCount;
+    this.lastDrawCount = snap.lastDrawCount;
+    this.enableGhost = snap.enableGhost;
+    this.enableHonorAsFlower = snap.enableHonorAsFlower;
+    this.ghostIndicator = snap.ghostIndicator ? snap.ghostIndicator.clone() : null;
+    this.ghostTile = snap.ghostTile ? { ...snap.ghostTile } : null;
+    this.tileManager.restore(snap.wall);
+    for (let i = 0; i < this.players.length && i < snap.players.length; i++) {
+      restorePlayer(this.players[i], snap.players[i]);
+    }
+  }
+}
+ 
