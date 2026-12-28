@@ -97,8 +97,9 @@
     profiles: {
       p1_enhanced: "新 AI",
       legacy: "经典旧 AI",
+      p1_mc: "搜索试打",
     },
-    profileHint: "同时作为你的军师与对手策略",
+    profileHint: "试打档只换对手算法；军师理由仍按新 AI",
     lobbyAssistToggle: "AI 辅助指引",
     lobbyNoTimeoutToggle: "不限时思考",
     stanceLabels: {

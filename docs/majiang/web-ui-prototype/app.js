@@ -650,7 +650,7 @@ function selectLobbyMode(enableGhost) {
   rerender();
 }
 
-const VALID_AI_PROFILES = ["p1_enhanced", "legacy"];
+const VALID_AI_PROFILES = ["p1_enhanced", "legacy", "p1_mc"];
 
 function selectLobbyAiProfile(profile) {
   if (!VALID_AI_PROFILES.includes(profile)) return;
