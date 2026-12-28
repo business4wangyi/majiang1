@@ -10,6 +10,8 @@ import {
 } from '../../src/majiang/strategy/mc/p1-mc-candidates';
 import { rolloutMcAction } from '../../src/majiang/strategy/mc/p1-mc-rollout';
 import type { McDeterminizedWorld } from '../../src/majiang/strategy/mc/p1-mc-determinize';
+import { AIPlayer } from '../../src/majiang/strategy/agents/ai-player';
+import { searchMcAction } from '../../src/majiang/strategy/mc/p1-mc-search';
 
 function liveWorld(game: Game): McDeterminizedWorld {
   const snap = game.capture();
@@ -205,3 +207,84 @@ describe('p1_mc 模拟', function () {
     expect(game.getRemainingTiles()).to.equal(0);
   });
 });
+
+describe('p1_mc 搜索', function () {
+  this.timeout(60000);
+
+  let dummyGame: Game;
+  let dummyHandler: any;
+
+  beforeEach(() => {
+    const session = GameSession.create({ mode: 'api', enableGhost: false });
+    session.start();
+    dummyGame = (session as any).game as Game;
+    dummyHandler = (session as any).handler;
+    AIPlayer.rolloutLock = false;
+  });
+
+  afterEach(() => {
+    AIPlayer.rolloutLock = false;
+  });
+
+  it('timeLimitMs 为 0 时立刻返回上一代动作', async () => {
+    const fallback = { type: 'pass' } as const;
+    const chosen = await searchMcAction({
+      game: dummyGame,
+      handler: dummyHandler,
+      selfIndex: 0,
+      candidates: [{ type: 'peng' }, { type: 'pass' }],
+      fallback,
+      config: { worlds: 8, timeLimitMs: 0, now: () => 1 },
+    });
+    expect(chosen).to.deep.equal(fallback);
+  });
+
+  it('候选为空时返回上一代动作', async () => {
+    const fallback = { type: 'pass' } as const;
+    const chosen = await searchMcAction({
+      game: dummyGame,
+      handler: dummyHandler,
+      selfIndex: 0,
+      candidates: [],
+      fallback,
+    });
+    expect(chosen).to.deep.equal(fallback);
+  });
+
+  it('rolloutLock 为真时 getAIMove 必须与 p1 当场选择相同', () => {
+    const hand = dummyGame.getPlayerByIndex(dummyGame.currentPlayerIndex).handTiles;
+    const p1 = new AIPlayer('p1席', 'p1');
+    const locked = new AIPlayer('lock席', 'p1');
+    p1.handTiles = hand.map((t) => t.clone());
+    locked.handTiles = hand.map((t) => t.clone());
+    const unlocked = p1.getAIMove();
+    AIPlayer.rolloutLock = true;
+    expect(locked.getAIMove()).to.equal(unlocked);
+    expect(p1.getAIMove()).to.equal(unlocked);
+  });
+
+  it('worlds 为 1 的真模拟返回候选或回退，且现场被恢复', async () => {
+    const remaining = dummyGame.getRemainingTiles();
+    const handsBefore = snapshotHands(dummyGame);
+    const typesBefore = dummyGame.getAllPlayers().map((p) => p.type);
+    const selfIndex = dummyGame.currentPlayerIndex;
+    const view = buildMcPublicView(dummyGame, selfIndex);
+    const candidates = listDiscardCandidates(view.selfHand);
+    const fallback = candidates[0];
+    const chosen = await searchMcAction({
+      game: dummyGame,
+      handler: dummyHandler,
+      selfIndex,
+      candidates,
+      fallback,
+      config: { worlds: 1, timeLimitMs: 30000, random: () => 0.2 },
+    });
+    const inCandidates = candidates.some((c) => JSON.stringify(c) === JSON.stringify(chosen));
+    expect(inCandidates || JSON.stringify(chosen) === JSON.stringify(fallback)).to.equal(true);
+    expect(dummyGame.getRemainingTiles()).to.equal(remaining);
+    expect(snapshotHands(dummyGame)).to.deep.equal(handsBefore);
+    expect(dummyGame.getAllPlayers().map((p) => p.type)).to.deep.equal(typesBefore);
+    expect(AIPlayer.rolloutLock).to.equal(false);
+  });
+});
+

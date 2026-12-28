@@ -340,6 +340,7 @@ export class AIPlayer extends Player {
       // 打印手牌详情用于调试
       debugLog(`AI玩家 ${this.name} 手牌详情: ${this.handTiles.map((t, idx) => `${idx}:${t.toString()}`).join(' ')}`);
 
+      // 模拟局内禁止再搜索；即使以后接入 p1_mc，锁上时也只走 p1
       const ctx = {
         handTiles: this.handTiles,
         revealedSets: this.revealedSets ?? [],
@@ -348,7 +349,7 @@ export class AIPlayer extends Player {
         ghost: this.ghostTile
       };
 
-      if (this.discardStrategy === 'legacy') {
+      if (this.discardStrategy === 'legacy' && !AIPlayer.rolloutLock) {
         const tileValues = this.getAllTileValues();
         if (tileValues.length > 0) {
           const idx = chooseDiscardIndexRespectingGhost(
