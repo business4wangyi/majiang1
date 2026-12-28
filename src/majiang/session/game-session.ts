@@ -633,7 +633,7 @@ export class GameSession {
     }
 
     const advice = buildAiAdvice({
-      profileId: this.aiProfile,
+      profileId: this.aiProfile === 'p1_mc' ? 'p1_enhanced' : this.aiProfile,
       phase: snapshot.phase,
       handTiles: human.handTiles,
       revealedSets: human.revealedSets ?? [],

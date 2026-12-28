@@ -175,6 +175,48 @@ describe('API AI 辅助指引集成测试', function () {
     expect(defaultSnap.aiAdvice).to.equal(null);
   });
 
+  it('GameSession.create 传入 aiProfile=p1_mc 时三家策略为 p1_mc，军师仍按 p1_enhanced 生成建议', async () => {
+    const session = GameSession.create({
+      mode: 'api',
+      gameId: 'sync-ai-profile-mc',
+      fixture: 'ting-discard-ready',
+      aiProfile: 'p1_mc',
+      enableAiAssist: true,
+    });
+    const aiPlayers = session.game
+      .getAllPlayers()
+      .filter((p): p is AIPlayer => p instanceof AIPlayer);
+    expect(aiPlayers).to.have.lengthOf(3);
+    for (const ai of aiPlayers) {
+      expect(ai.getDiscardStrategy()).to.equal('p1_mc');
+    }
+
+    session.start();
+    const snap = session.getTableSnapshot();
+    expect(snap.aiProfile).to.equal('p1_mc');
+    expect(snap.aiAssistEnabled).to.equal(true);
+    expect(snap.aiAdvice).to.be.an('object');
+    expect(snap.aiAdvice!.profileId).to.equal('p1_enhanced');
+    expect(snap.aiAdvice!.candidates.length).to.be.greaterThan(0);
+  });
+
+  it('POST /games 支持可选档 p1_mc 且辅助建议仍按新 AI 画像生成', async () => {
+    const res = await requestJson(server, 'POST', '/games', {
+      fixture: 'ting-discard-ready',
+      aiProfile: 'p1_mc',
+      enableAiAssist: true,
+      turnTimeoutMs: 0,
+    });
+    expect(res.status).to.equal(201);
+    const snap = res.json.snapshot;
+    expect(snap.aiProfile).to.equal('p1_mc');
+    expect(snap.aiAssistEnabled).to.equal(true);
+    expect(snap.aiAdvice).to.be.an('object');
+    expect(snap.aiAdvice.profileId).to.equal('p1_enhanced');
+    expect(snap.aiAdvice.recommendedAction).to.equal('discard');
+    expect(snap.aiAdvice.candidates.length).to.be.greaterThan(0);
+  });
+
   it('peng-ready 与 chi-multi-ready 响应窗快照返回合法的 response_window aiAdvice', async () => {
     for (const fixture of ['peng-ready', 'chi-multi-ready'] as const) {
       const res = await requestJson(server, 'POST', '/games', {

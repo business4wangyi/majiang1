@@ -1,13 +1,14 @@
 import type { DiscardStrategy } from '../agents/ai-player';
 import { DEFAULT_P1_PARAMS, P1Params } from './p1-params';
 
-export type AiProfileId = 'p1_enhanced' | 'legacy';
+export type AiProfileId = 'p1_enhanced' | 'legacy' | 'p1_mc';
 
 export const DEFAULT_AI_PROFILE: AiProfileId = 'p1_enhanced';
 
 export const AI_PROFILE_IDS: readonly AiProfileId[] = [
   'p1_enhanced',
   'legacy',
+  'p1_mc',
 ] as const;
 
 export interface AiProfileConfig {
@@ -33,6 +34,13 @@ const PROFILE_TABLE: Record<AiProfileId, AiProfileConfig> = {
     strategy: 'legacy',
     p1Params: DEFAULT_P1_PARAMS,
   },
+  p1_mc: {
+    id: 'p1_mc',
+    label: '搜索试打',
+    description: '测试档：对手走搜索试打；军师理由仍按新 AI',
+    strategy: 'p1_mc',
+    p1Params: DEFAULT_P1_PARAMS,
+  },
 };
 
 export function getAiProfileConfig(id: AiProfileId): AiProfileConfig {
@@ -52,5 +60,7 @@ export function parseAiProfile(raw: unknown): AiProfileId | undefined {
 }
 
 export function resolveAiProfileFromStrategy(strategy: DiscardStrategy): AiProfileId {
-  return strategy === 'legacy' ? 'legacy' : 'p1_enhanced';
+  if (strategy === 'legacy') return 'legacy';
+  if (strategy === 'p1_mc') return 'p1_mc';
+  return 'p1_enhanced';
 }
