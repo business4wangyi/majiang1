@@ -12,14 +12,14 @@ import { RuleEngine } from '../../core/rule-engine';
 import { isDefenseMode } from '../heuristics/defense-mode';
 import { DEFAULT_P1_PARAMS, P1Params } from '../heuristics/p1-params';
 
-/** 弃牌策略：p1=新 AI（默认，向听启发式+增强攻守）；legacy=经典旧 AI */
-export type DiscardStrategy = 'p1' | 'legacy';
+/** 弃牌策略：p1=新 AI（默认）；legacy=经典旧 AI；p1_mc=搜索档（Task 7 才接线出牌） */
+export type DiscardStrategy = 'p1' | 'legacy' | 'p1_mc';
 
 export function resolveDiscardStrategy(explicit?: DiscardStrategy): DiscardStrategy {
-  if (explicit === 'p1' || explicit === 'legacy') return explicit;
-  // 环境变量覆盖：MAJIANG_DISCARD_STRATEGY=p1|legacy
+  if (explicit === 'p1' || explicit === 'legacy' || explicit === 'p1_mc') return explicit;
+  // 环境变量覆盖：MAJIANG_DISCARD_STRATEGY=p1|legacy|p1_mc
   const env = process.env.MAJIANG_DISCARD_STRATEGY;
-  if (env === 'p1' || env === 'legacy') return env;
+  if (env === 'p1' || env === 'legacy' || env === 'p1_mc') return env;
   return 'p1';
 }
 
@@ -340,7 +340,7 @@ export class AIPlayer extends Player {
       // 打印手牌详情用于调试
       debugLog(`AI玩家 ${this.name} 手牌详情: ${this.handTiles.map((t, idx) => `${idx}:${t.toString()}`).join(' ')}`);
 
-      // 模拟局内禁止再搜索；即使以后接入 p1_mc，锁上时也只走 p1
+      // 锁上时无论策略都走 p1；Task 7 的搜索入口必须放在此判断之后
       const ctx = {
         handTiles: this.handTiles,
         revealedSets: this.revealedSets ?? [],
@@ -349,7 +349,7 @@ export class AIPlayer extends Player {
         ghost: this.ghostTile
       };
 
-      if (this.discardStrategy === 'legacy' && !AIPlayer.rolloutLock) {
+      if (!AIPlayer.rolloutLock && this.discardStrategy === 'legacy') {
         const tileValues = this.getAllTileValues();
         if (tileValues.length > 0) {
           const idx = chooseDiscardIndexRespectingGhost(

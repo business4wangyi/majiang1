@@ -104,3 +104,65 @@ exit 0。
 5. **rollout 会清锁**：搜索必须在每个候选后重新置锁。若以后改 `rolloutMcAction` 的 finally，搜索侧这行也要一起看。
 6. **未做独立 typecheck**：以 ts-node/mocha 与 `npm run test:unit` 为准。
 7. **Task 7 尚未接线**：大厅与对局出牌仍走现有档位，本任务的搜索函数暂时只被单测调用。
+
+## Review fix (2026-12-28)
+
+对照评审两条 Important 核过代码后修复。未改 core 胡/吃/碰/杠/结算，未接 `handleDiscard`，未改 `DEFAULT_P1_MC_CONFIG`。
+
+### What changed
+
+1. **Important：`rolloutLock` 必须禁止再搜索**  
+   - `DiscardStrategy` 增加 `'p1_mc'`，`resolveDiscardStrategy` 接受该字符串；`handleDiscard` 仍只调 `getAIMove`，没有 `chooseDiscardIndexMc`。  
+   - `getAIMove` 在锁上时无论策略都走 p1 启发式，不再只把 `legacy` 改道。  
+   - 现有搜索入口 `searchMcAction`：若锁已为真，立刻返回 `fallback`，不另开模拟，也不清外层的锁。  
+   - 锁测试改为：`legacy` / `p1_mc` / `p1` 在锁上出牌与 p1 相同；锁上调用 `searchMcAction` 必须在 1 秒内返回 `fallback`。  
+   - **Task 7 重测**：接入 `p1_mc` 出牌/鸣牌后，搜索调用必须放在锁判断之后，并用 `p1_mc` 座位再测「锁上不得再搜」。`decideCall` / `decideRon` 目前仍把非 `p1` 当旧策略，Task 7 须一并锁上走 p1。
+
+2. **Important：模拟结束后再查超时**  
+   每个候选 `rolloutMcAction` 返回（或抛错）之后，若已超过 `timeLimitMs`，立刻返回 `fallback`，不再用超预算样本选优。不中途打断一局模拟，不改规则层。
+
+### Covering tests
+
+文件：`tests/majiang/p1-mc-search.test.ts`
+
+命令：
+
+```bash
+node -e "require('ts-node/register'); const M=require('mocha'); const m=new M(); m.timeout(60000); m.addFile(require('path').resolve('tests/majiang/p1-mc-search.test.ts')); m.run(f=>process.exitCode=f?1:0)"
+```
+
+RED（补测试后、改实现前）：
+
+```
+TSError: ⨯ Unable to compile TypeScript:
+tests/majiang/p1-mc-search.test.ts(259,36): error TS2345: Argument of type '"p1_mc"' is not assignable to parameter of type 'DiscardStrategy | undefined'.
+```
+
+exit 1。
+
+GREEN 输出末尾：
+
+```
+    ✔ rolloutLock 为真时 getAIMove 无论策略都走 p1，且 searchMcAction 不得再搜
+    ✔ 单次模拟跑过时限后必须回退，不得按超预算样本选优 (964ms)
+    ✔ worlds 为 1 的真模拟返回候选或回退，且现场被恢复 (8574ms)
+
+  12 passing (13s)
+```
+
+exit 0。中间有一次 Task 5 首条模拟因 `lastDrawnTile` 为空抛错，重跑通过，判断为既有偶发，不是本次锁/超时改动引入。
+
+全量单元：
+
+```bash
+npm run test:unit
+```
+
+结果：`3573 passing (14s)`，exit 0。比修复前 3572 多 1 条（模拟结束后超时回退）。
+
+### Remaining concerns
+
+- 单次模拟仍可能超过默认 1500ms；接到对局后该步会在模拟结束后回退，不能把一局模拟砍到时限内。
+- `getAIMove` 尚未调用搜索；Task 7 必须把搜索入口放在 `rolloutLock` 判断之后并重测。
+- `p1_mc` 的鸣牌/点炮意愿仍走「非 p1」分支，本任务未接线。
+

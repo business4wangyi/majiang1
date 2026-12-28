@@ -23,6 +23,8 @@ export async function searchMcAction(opts: {
 }): Promise<McAction> {
   const { candidates, fallback } = opts;
   if (candidates.length === 0) return fallback;
+  // 模拟局内已上锁：直接回退，禁止再开一轮搜索，也不改外层的锁
+  if (AIPlayer.rolloutLock) return fallback;
 
   const config: P1McConfig = { ...DEFAULT_P1_MC_CONFIG, ...opts.config };
   const now = config.now ?? Date.now;
@@ -79,6 +81,8 @@ async function runWorldSearch(
         // rollout 结束会清锁；搜索未结束前必须保持禁止再搜索
         AIPlayer.rolloutLock = true;
       }
+      // 单次模拟不能中途打断；跑完后若已超时，立刻回退，不用超预算样本选优
+      if (now() - started >= limit) return fallback;
     }
   }
   return pickBestOrFallback(candidates, scores, fallback);

@@ -251,16 +251,65 @@ describe('p1_mc 搜索', function () {
     expect(chosen).to.deep.equal(fallback);
   });
 
-  it('rolloutLock 为真时 getAIMove 必须与 p1 当场选择相同', () => {
+  it('rolloutLock 为真时 getAIMove 无论策略都走 p1，且 searchMcAction 不得再搜', async () => {
     const hand = dummyGame.getPlayerByIndex(dummyGame.currentPlayerIndex).handTiles;
+    const cloneHand = () => hand.map((t) => t.clone());
     const p1 = new AIPlayer('p1席', 'p1');
-    const locked = new AIPlayer('lock席', 'p1');
-    p1.handTiles = hand.map((t) => t.clone());
-    locked.handTiles = hand.map((t) => t.clone());
-    const unlocked = p1.getAIMove();
+    const legacy = new AIPlayer('legacy席', 'legacy');
+    const mc = new AIPlayer('mc席', 'p1_mc');
+    p1.handTiles = cloneHand();
+    legacy.handTiles = cloneHand();
+    mc.handTiles = cloneHand();
+    const p1Move = p1.getAIMove();
     AIPlayer.rolloutLock = true;
-    expect(locked.getAIMove()).to.equal(unlocked);
-    expect(p1.getAIMove()).to.equal(unlocked);
+    expect(legacy.getAIMove()).to.equal(p1Move);
+    expect(mc.getAIMove()).to.equal(p1Move);
+    expect(p1.getAIMove()).to.equal(p1Move);
+
+    const selfIndex = dummyGame.currentPlayerIndex;
+    const view = buildMcPublicView(dummyGame, selfIndex);
+    const candidates = listDiscardCandidates(view.selfHand);
+    const fallback = { type: 'pass' } as const;
+    const started = Date.now();
+    const chosen = await searchMcAction({
+      game: dummyGame,
+      handler: dummyHandler,
+      selfIndex,
+      candidates,
+      fallback,
+      config: { worlds: 1, timeLimitMs: 30000, random: () => 0.2 },
+    });
+    expect(chosen).to.deep.equal(fallback);
+    expect(Date.now() - started).to.be.lessThan(1000);
+    expect(AIPlayer.rolloutLock).to.equal(true);
+  });
+
+  it('单次模拟跑过时限后必须回退，不得按超预算样本选优', async () => {
+    const selfIndex = dummyGame.currentPlayerIndex;
+    const view = buildMcPublicView(dummyGame, selfIndex);
+    const candidates = listDiscardCandidates(view.selfHand);
+    expect(candidates.length).to.be.greaterThan(0);
+    const fallback = { type: 'pass' } as const;
+    let calls = 0;
+    const chosen = await searchMcAction({
+      game: dummyGame,
+      handler: dummyHandler,
+      selfIndex,
+      candidates: [candidates[0]],
+      fallback,
+      config: {
+        worlds: 1,
+        timeLimitMs: 500,
+        random: () => 0.2,
+        now: () => {
+          calls += 1;
+          // 1=started，2=世界前，3=候选前；第 4 次是该次模拟结束后
+          return calls >= 4 ? 1000 : 0;
+        },
+      },
+    });
+    expect(chosen).to.deep.equal(fallback);
+    expect(AIPlayer.rolloutLock).to.equal(false);
   });
 
   it('worlds 为 1 的真模拟返回候选或回退，且现场被恢复', async () => {
