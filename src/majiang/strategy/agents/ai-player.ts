@@ -9,7 +9,7 @@ import { pickDiscardIndexByEv } from '../heuristics/ev-discard-evaluator';
 import { pickDiscardIndexByMathKernelEv } from '../heuristics/p1-math-kernel-ev';
 import type { OpponentSnapshot } from '../heuristics/opponent-defense';
 import { GhostIdentity } from '../../core/ghost';
-import { bestChiIndex, shouldGang, shouldPeng } from '../heuristics/call-evaluator';
+import { bestChiIndex, shouldGang, shouldPeng, shouldTakeRon } from '../heuristics/call-evaluator';
 import { RuleEngine } from '../../core/rule-engine';
 import { isDefenseMode } from '../heuristics/defense-mode';
 import { DEFAULT_P1_PARAMS, P1Params } from '../heuristics/p1-params';
@@ -88,6 +88,22 @@ export class AIPlayer extends Player {
     if (action === 'chi') return bestChiIndex(this.handTiles, sets, tile, this.ghostTile, visibleTiles, callOptions);
     if (action === 'peng') return shouldPeng(this.handTiles, sets, tile, this.ghostTile, visibleTiles, callOptions);
     return shouldGang(this.handTiles, sets, tile, this.ghostTile, visibleTiles, callOptions);
+  }
+
+  /** 响应窗点炮胡意愿：P1 按点炮 vs 过牌搏自摸期望评估；抢杠胡或其他策略一律胡 */
+  public decideRon(tile: Tile, isRobbingKong = false): boolean {
+    if (isRobbingKong || this.discardStrategy !== 'p1') return true;
+    const visibleTiles = [...this.visibleDiscards, ...this.visibleMelds];
+    return shouldTakeRon({
+      handTiles: this.handTiles,
+      revealedSets: this.revealedSets ?? [],
+      responseTile: tile,
+      visibleTiles,
+      ghost: this.ghostTile,
+      tilesLeft: this.tableInfo?.tilesLeft ?? 0,
+      opponentMeldCounts: this.tableInfo?.opponentMeldCounts ?? [],
+      isRobbingKong,
+    });
   }
 
   /**

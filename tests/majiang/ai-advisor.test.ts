@@ -2,6 +2,8 @@ import { expect } from 'chai';
 import { Tile, TileType } from '../../src/majiang/core/tile';
 import { TileSet } from '../../src/majiang/core/rule-types';
 import { buildAiAdvice, BuildAiAdviceInput } from '../../src/majiang/strategy/heuristics/ai-advisor';
+import { evaluateRonVsTsumo } from '../../src/majiang/strategy/heuristics/call-evaluator';
+import { AIPlayer } from '../../src/majiang/strategy/agents/ai-player';
 
 function t(type: TileType, value: number, id: number): Tile {
   return new Tile(type, value, id);
@@ -499,5 +501,169 @@ describe('ai-advisor 纯函数 AI 顾问', () => {
 
     const invalidAdvice = buildAiAdvice(null as unknown as BuildAiAdviceInput);
     expect(invalidAdvice).to.equal(null);
+  });
+
+  it('响应态：早盘 3 张鬼牌宽听时应推荐过牌搏自摸，残局/高威胁/抢杠/窄听仍推荐胡', () => {
+    // 复现真实对局手牌：三万 五万 六万 七万 七万 八万 六条 七条 四筒 五筒 九筒×3（本局鬼=九筒）
+    const threeGhostHand = [
+      t(TileType.WAN, 3, 1), t(TileType.WAN, 5, 2), t(TileType.WAN, 6, 3),
+      t(TileType.WAN, 7, 4), t(TileType.WAN, 7, 5), t(TileType.WAN, 8, 6),
+      t(TileType.TIAO, 6, 7), t(TileType.TIAO, 7, 8),
+      t(TileType.TONG, 4, 9), t(TileType.TONG, 5, 10),
+      t(TileType.TONG, 9, 11), t(TileType.TONG, 9, 12), t(TileType.TONG, 9, 13),
+    ];
+    const ghost = { type: TileType.TONG, value: 9 };
+    const responseTile = t(TileType.TIAO, 8, 99);
+
+    // 1) 早盘余牌 65、南家仅 1 副露 → 期望评估与辅助推荐均应过牌搏自摸
+    const evalEarly = evaluateRonVsTsumo({
+      handTiles: threeGhostHand,
+      revealedSets: [],
+      responseTile,
+      visibleTiles: [],
+      ghost,
+      tilesLeft: 65,
+      opponentMeldCounts: [1, 0, 0],
+      isRobbingKong: false,
+    });
+    expect(evalEarly.shouldTakeRon).to.equal(false);
+    expect(evalEarly.ghostCount).to.equal(3);
+    expect(evalEarly.waitKindCount).to.be.at.least(9);
+    expect(evalEarly.liveWaitCount).to.be.at.least(30);
+    expect(evalEarly.passExpectedScore).to.be.greaterThan(evalEarly.ronExpectedScore * 1.35);
+
+    const earlyAdvice = buildAiAdvice({
+      profileId: 'p1_enhanced',
+      phase: 'response_window',
+      handTiles: threeGhostHand,
+      revealedSets: [],
+      visibleDiscards: [],
+      visibleMelds: [],
+      opponents: [
+        { seatLabel: '南家', discards: [], meldCount: 1 },
+        { seatLabel: '西家', discards: [], meldCount: 0 },
+        { seatLabel: '北家', discards: [], meldCount: 0 },
+      ],
+      tilesLeft: 65,
+      ghost,
+      availableActionIds: ['hu', 'pass'],
+      responseTile,
+      isRobbingKong: false,
+    });
+    expect(earlyAdvice).to.not.equal(null);
+    expect(earlyAdvice!.recommendedAction).to.equal('pass');
+    expect(earlyAdvice!.summary).to.include('鬼牌');
+    expect(earlyAdvice!.summary).to.include('自摸');
+    expect(earlyAdvice!.candidates[0].kind).to.equal('pass');
+    expect(earlyAdvice!.candidates[0].isRecommended).to.equal(true);
+    expect(earlyAdvice!.candidates[1].kind).to.equal('hu');
+    expect(earlyAdvice!.candidates[1].isRecommended).to.equal(false);
+
+    // 2) 残局（余牌 18）即使手握 3 鬼也应直接点炮胡落袋为安
+    const lateAdvice = buildAiAdvice({
+      profileId: 'p1_enhanced',
+      phase: 'response_window',
+      handTiles: threeGhostHand,
+      revealedSets: [],
+      visibleDiscards: [],
+      visibleMelds: [],
+      opponents: [],
+      tilesLeft: 18,
+      ghost,
+      availableActionIds: ['hu', 'pass'],
+      responseTile,
+      isRobbingKong: false,
+    });
+    expect(lateAdvice!.recommendedAction).to.equal('hu');
+
+    // 3) 对手高威胁（中盘余牌 40 且对手 2 副露）应直接点炮胡防被截胡
+    const threatAdvice = buildAiAdvice({
+      profileId: 'p1_enhanced',
+      phase: 'response_window',
+      handTiles: threeGhostHand,
+      revealedSets: [],
+      visibleDiscards: [],
+      visibleMelds: [],
+      opponents: [{ seatLabel: '下家', discards: [], meldCount: 2 }],
+      tilesLeft: 40,
+      ghost,
+      availableActionIds: ['hu', 'pass'],
+      responseTile,
+      isRobbingKong: false,
+    });
+    expect(threatAdvice!.recommendedAction).to.equal('hu');
+
+    // 4) 抢杠胡即使 3 鬼早盘也必须胡
+    const robKongAdvice = buildAiAdvice({
+      profileId: 'p1_enhanced',
+      phase: 'response_window',
+      handTiles: threeGhostHand,
+      revealedSets: [],
+      visibleDiscards: [],
+      visibleMelds: [],
+      opponents: [],
+      tilesLeft: 65,
+      ghost,
+      availableActionIds: ['hu', 'pass'],
+      responseTile,
+      isRobbingKong: true,
+    });
+    expect(robKongAdvice!.recommendedAction).to.equal('hu');
+
+    // 5) 常规无鬼窄听（单钓东风）应直接点炮胡
+    const narrowHand = [
+      t(TileType.WAN, 1, 201), t(TileType.WAN, 2, 202), t(TileType.WAN, 3, 203),
+      t(TileType.TIAO, 2, 204), t(TileType.TIAO, 3, 205), t(TileType.TIAO, 4, 206),
+      t(TileType.TONG, 5, 207), t(TileType.TONG, 6, 208), t(TileType.TONG, 7, 209),
+      t(TileType.WAN, 5, 210), t(TileType.WAN, 6, 211), t(TileType.WAN, 7, 212),
+      t(TileType.FENG, 1, 213),
+    ];
+    const narrowAdvice = buildAiAdvice({
+      profileId: 'p1_enhanced',
+      phase: 'response_window',
+      handTiles: narrowHand,
+      revealedSets: [],
+      visibleDiscards: [],
+      visibleMelds: [],
+      opponents: [],
+      tilesLeft: 60,
+      ghost: null,
+      availableActionIds: ['hu', 'pass'],
+      responseTile: t(TileType.FENG, 1, 299),
+      isRobbingKong: false,
+    });
+    expect(narrowAdvice!.recommendedAction).to.equal('hu');
+
+    // 6) legacy 档位保持原基线行为（直接点炮胡）
+    const legacyAdvice = buildAiAdvice({
+      profileId: 'legacy',
+      phase: 'response_window',
+      handTiles: threeGhostHand,
+      revealedSets: [],
+      visibleDiscards: [],
+      visibleMelds: [],
+      opponents: [],
+      tilesLeft: 65,
+      ghost,
+      availableActionIds: ['hu', 'pass'],
+      responseTile,
+      isRobbingKong: false,
+    });
+    expect(legacyAdvice!.recommendedAction).to.equal('hu');
+
+    // 7) AIPlayer.decideRon 与策略保持一致：P1 早盘 3 鬼过牌搏自摸，残局或 legacy 照旧胡
+    const p1Ai = new AIPlayer('测试AI');
+    p1Ai.setDiscardStrategy('p1');
+    p1Ai.handTiles = [...threeGhostHand];
+    p1Ai.setGhostTile(ghost);
+    p1Ai.setTableInfo({ tilesLeft: 65, opponentMeldCounts: [1, 0, 0] });
+    expect(p1Ai.decideRon(responseTile)).to.equal(false);
+
+    p1Ai.setTableInfo({ tilesLeft: 18, opponentMeldCounts: [1, 0, 0] });
+    expect(p1Ai.decideRon(responseTile)).to.equal(true);
+
+    p1Ai.setDiscardStrategy('legacy');
+    p1Ai.setTableInfo({ tilesLeft: 65, opponentMeldCounts: [1, 0, 0] });
+    expect(p1Ai.decideRon(responseTile)).to.equal(true);
   });
 });

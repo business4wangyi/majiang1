@@ -47,3 +47,10 @@ export {
   AiAdviceStance,
   AiRiskLevel,
 } from './ai-advisor';
+
+export {
+  evaluateRonVsTsumo,
+  shouldTakeRon,
+  RonEvalInput,
+  RonVsTsumoEvaluation,
+} from './call-evaluator';

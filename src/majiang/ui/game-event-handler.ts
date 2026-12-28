@@ -122,6 +122,16 @@ export class GameEventHandler {
     return !player.decideCall(action, tile);
   }
 
+  /** P1 评估后决定过牌搏自摸时返回 true；抢杠胡、人类与其他策略一律 false（照旧点炮胡） */
+  public aiDeclinesRon(player: Player, tile: Tile, isRobbingKong = false): boolean {
+    if (isRobbingKong || !(player instanceof AIPlayer)) return false;
+    player.setGhostTile(this.game.ghostTile);
+    player.setVisibleDiscards(this.collectVisibleDiscards());
+    player.setVisibleMelds(this.collectOpponentMeldTiles(player));
+    player.setTableInfo(this.collectTableInfo(player));
+    return !player.decideRon(tile, isRobbingKong);
+  }
+
   /**
    * 启动游戏
    */
@@ -1416,6 +1426,10 @@ export class GameEventHandler {
     for (const huPlayer of canHuPlayers) {
       debugLog(`检测玩家 ${huPlayer.name}（类型: ${huPlayer.type === PlayerType.AI ? 'AI' : '人类'}）是否胡牌`);
       if (huPlayer.type === PlayerType.AI) {
+        if (this.aiDeclinesRon(huPlayer, discardedTile)) {
+          debugLog(`AI玩家 ${huPlayer.name} 评估后过牌搏自摸`);
+          continue;
+        }
         debugLog(`AI玩家 ${huPlayer.name} 自动胡牌`);
         this.handlePlayerHu(huPlayer, discardedTile);
         hasHu = true;

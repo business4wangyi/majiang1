@@ -1,7 +1,9 @@
 import { Tile, TileType } from '../../core/tile';
+import { Player, PlayerType } from '../../core/player';
 import { TileSet } from '../../core/rule-types';
 import { RuleEngine } from '../../core/rule-engine';
-import { GhostIdentity } from '../../core/ghost';
+import { GhostIdentity, isGhostTile } from '../../core/ghost';
+import { WinConditions } from '../../core/win-conditions/win-conditions-main';
 import { calculateShanten, sevenPairsShanten } from '../../core/shanten';
 import {
   countUkeireForHand,
@@ -375,4 +377,150 @@ export function shouldGang(
     if (afterUkeire * 2 < before.ukeire) return false;
   }
   return true;
+}
+
+export interface RonEvalInput {
+  handTiles: Tile[];
+  revealedSets: TileSet[];
+  responseTile: Tile;
+  visibleTiles?: Tile[];
+  ghost: Ghost;
+  tilesLeft: number;
+  opponentMeldCounts?: number[];
+  isRobbingKong?: boolean;
+}
+
+export interface RonVsTsumoEvaluation {
+  /** true = 建议/执行直接点炮胡；false = 建议/执行过牌搏自摸 */
+  shouldTakeRon: boolean;
+  /** 手牌中鬼牌数量 */
+  ghostCount: number;
+  /** 权威听口种类数（剩余张数 > 0） */
+  waitKindCount: number;
+  /** 牌墙与暗手中剩余可自摸总张数 */
+  liveWaitCount: number;
+  /** 当前直接点炮胡得分（放炮 1 家支付） */
+  ronScore: number;
+  /** 按听口剩余张数加权的平均自摸总得分（3 家各付 = ×3） */
+  avgTsumoTotalScore: number;
+  /** 估算剩余轮次内成功自摸概率（0~1） */
+  tsumoProbability: number;
+  /** 过牌搏自摸的期望净收益 */
+  passExpectedScore: number;
+  /** 直接点炮胡的确定收益 */
+  ronExpectedScore: number;
+}
+
+const RON_PASS_MIN_TILES_LEFT = 24;
+const RON_PASS_MIN_LIVE_WAITS = 8;
+const RON_PASS_EV_MARGIN = 1.35;
+const AVG_OPP_WIN_LOSS = 2.5;
+
+/**
+ * 响应窗「点炮胡 vs 过牌搏自摸」统一策略评估：
+ * - 只读复用权威 RuleEngine.getWaitingTiles 与 WinConditions.calculateScore；
+ * - 抢杠胡、残局（余牌 < 24）、窄听（有效张 < 8）或对手高危听牌威胁时一律直接点炮胡；
+ * - 其余情形按剩余摸牌轮次、对手抢胡风险与「自摸 3 家各付 vs 点炮 1 家付」分差比较期望收益，
+ *   过牌期望净收益须至少高出点炮收益 35% 才建议过牌搏自摸。
+ */
+export function evaluateRonVsTsumo(input: RonEvalInput): RonVsTsumoEvaluation {
+  const {
+    handTiles,
+    revealedSets,
+    responseTile,
+    visibleTiles,
+    ghost,
+    tilesLeft,
+    opponentMeldCounts,
+    isRobbingKong = false,
+  } = input;
+
+  const ghostCount = ghost ? handTiles.filter((t) => isGhostTile(t, ghost)).length : 0;
+  const seen = buildSeenDedup(handTiles, revealedSets, responseTile, visibleTiles);
+  let seenCount = 0;
+  for (const c of seen.values()) seenCount += c;
+
+  const probe = new Player(0, 'ron-tsumo-ev', PlayerType.AI);
+  probe.revealedSets = revealedSets;
+  probe.handTiles = [...handTiles, responseTile];
+  const ronScore = Math.max(
+    2,
+    WinConditions.calculateScore(probe, { isDrawn: false }, { ghost }).score
+  );
+
+  probe.handTiles = [...handTiles];
+  const waits = RuleEngine.getWaitingTiles(probe, ghost);
+  let waitKindCount = 0;
+  let liveWaitCount = 0;
+  let tsumoWeightedSum = 0;
+  for (const w of waits) {
+    const left = Math.max(0, 4 - (seen.get(tileKey(w)) ?? 0));
+    if (left <= 0) continue;
+    waitKindCount += 1;
+    liveWaitCount += left;
+    probe.handTiles = [...handTiles, w];
+    const unitScore = Math.max(
+      2,
+      WinConditions.calculateScore(probe, { isDrawn: true }, { ghost }).score
+    );
+    tsumoWeightedSum += left * unitScore * 3;
+  }
+  const avgTsumoTotalScore =
+    liveWaitCount > 0 ? tsumoWeightedSum / liveWaitCount : ronScore * 3;
+
+  const oppMelds = opponentMeldCounts && opponentMeldCounts.length > 0 ? opponentMeldCounts : [0, 0, 0];
+  const maxOppMelds = Math.max(0, ...oppMelds);
+
+  const unseenTotal = Math.max(tilesLeft, 136 - seenCount, liveWaitCount + 1);
+  const myDraws = Math.max(0, Math.floor(tilesLeft / 4));
+  let cycleOppHazard = 0;
+  for (const m of oppMelds) {
+    if (m <= 0) cycleOppHazard += tilesLeft > 48 ? 0.015 : 0.025;
+    else if (m === 1) cycleOppHazard += 0.03;
+    else if (m === 2) cycleOppHazard += 0.075;
+    else cycleOppHazard += 0.14;
+  }
+  cycleOppHazard = Math.min(0.45, cycleOppHazard);
+
+  // ponytail: 按独立轮次生存模型近似自摸率与对手截胡风险；升级路径为引入逐家听牌概率与点炮兜底分支。
+  let survival = 1;
+  let pTsumo = 0;
+  let pOppWin = 0;
+  for (let k = 0; k < myDraws; k++) {
+    const remUnseen = Math.max(liveWaitCount + 1, unseenTotal - k * 4);
+    const pDraw = Math.min(0.95, liveWaitCount / remUnseen);
+    pOppWin += survival * cycleOppHazard;
+    survival *= 1 - cycleOppHazard;
+    pTsumo += survival * pDraw;
+    survival *= 1 - pDraw;
+  }
+
+  const passExpectedScore = pTsumo * avgTsumoTotalScore - pOppWin * AVG_OPP_WIN_LOSS;
+  const ronExpectedScore = ronScore;
+
+  const hardTakeRon =
+    isRobbingKong ||
+    tilesLeft < RON_PASS_MIN_TILES_LEFT ||
+    liveWaitCount < RON_PASS_MIN_LIVE_WAITS ||
+    maxOppMelds >= 3 ||
+    (maxOppMelds >= 2 && tilesLeft <= 44);
+
+  const shouldTakeRonResult =
+    hardTakeRon || passExpectedScore < ronExpectedScore * RON_PASS_EV_MARGIN;
+
+  return {
+    shouldTakeRon: shouldTakeRonResult,
+    ghostCount,
+    waitKindCount,
+    liveWaitCount,
+    ronScore,
+    avgTsumoTotalScore,
+    tsumoProbability: pTsumo,
+    passExpectedScore,
+    ronExpectedScore,
+  };
+}
+
+export function shouldTakeRon(input: RonEvalInput): boolean {
+  return evaluateRonVsTsumo(input).shouldTakeRon;
 }

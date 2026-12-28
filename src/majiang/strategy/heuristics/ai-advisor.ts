@@ -15,7 +15,7 @@ import {
   MathKernelEvScore,
   scoreMathKernelEvCandidates,
 } from './p1-math-kernel-ev';
-import { bestChiIndex, CallEvalOptions, shouldGang, shouldPeng } from './call-evaluator';
+import { bestChiIndex, CallEvalOptions, evaluateRonVsTsumo, shouldGang, shouldPeng } from './call-evaluator';
 import { isDefenseMode } from './defense-mode';
 import {
   assessOpponentThreat,
@@ -1125,9 +1125,72 @@ function buildResponseWindowAdvice(
     topThreatOpp,
   });
 
-  // 1. 最高优先级：可胡 / 可抢杠胡
+  // 1. 最高优先级：可胡 / 可抢杠胡（非抢杠且可过时，P1 档位评估点炮胡 vs 过牌搏自摸）
   if (available.has('hu')) {
     const targetLabel = responseTile ? formatTileLabel(responseTile) : undefined;
+    const ronEval =
+      !input.isRobbingKong &&
+      available.has('pass') &&
+      responseTile &&
+      profile.id !== 'legacy'
+        ? evaluateRonVsTsumo({
+            handTiles,
+            revealedSets,
+            responseTile,
+            visibleTiles: [...visibleDiscards, ...visibleMelds],
+            ghost,
+            tilesLeft,
+            opponentMeldCounts,
+            isRobbingKong: input.isRobbingKong,
+          })
+        : null;
+
+    if (ronEval && !ronEval.shouldTakeRon) {
+      const tsumoPct = Math.round(ronEval.tsumoProbability * 100);
+      const avgTsumoText = Number.isInteger(ronEval.avgTsumoTotalScore)
+        ? String(ronEval.avgTsumoTotalScore)
+        : ronEval.avgTsumoTotalScore.toFixed(1);
+      const passEvText = ronEval.passExpectedScore.toFixed(1);
+      const summary =
+        ronEval.ghostCount > 0
+          ? `建议过牌 · 手握 ${ronEval.ghostCount} 张鬼牌且听 ${ronEval.waitKindCount} 口（${ronEval.liveWaitCount} 张），优先搏自摸（3倍分）`
+          : `建议过牌 · 听 ${ronEval.waitKindCount} 口（${ronEval.liveWaitCount} 张）且余牌充足，优先搏自摸（3倍分）`;
+      const candidates: TableAiAdviceCandidate[] = [
+        {
+          kind: 'pass',
+          label: '过',
+          isRecommended: true,
+          shantenAfter: 0,
+          ukeire: ronEval.liveWaitCount,
+          tags: [ronEval.ghostCount > 0 ? '留鬼搏自摸' : '宽听搏自摸', '自摸3倍'],
+          reason: `余牌 ${tilesLeft} 张、有效听张 ${ronEval.liveWaitCount} 张，估算自摸率约 ${tsumoPct}%（自摸三家付均约 +${avgTsumoText} 分，期望 +${passEvText} 分高于点炮 +${ronEval.ronScore} 分）`,
+        },
+        {
+          kind: 'hu',
+          label: '胡',
+          ...(targetLabel ? { tileLabel: targetLabel } : {}),
+          isRecommended: false,
+          shantenAfter: -1,
+          tags: ['保底得分'],
+          reason: `直接点炮仅 1 家支付（+${ronEval.ronScore} 分），当前宽听搏自摸期望更高`,
+        },
+      ];
+      return {
+        profileId: profile.id,
+        profileLabel: profile.label,
+        decisionPhase: 'response_window',
+        recommendedAction: 'pass',
+        recommendedTileIndex: null,
+        recommendedChiIndex: null,
+        currentShanten,
+        stance,
+        stanceReason,
+        summary,
+        extraNote: null,
+        candidates,
+      };
+    }
+
     const summary = input.isRobbingKong
       ? '建议抢杠胡 · 直接截胡得分'
       : '建议胡牌 · 直接点炮胡得分';

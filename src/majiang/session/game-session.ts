@@ -16,6 +16,7 @@ import {
   getAiProfileConfig,
   pickDiscardIndex,
   resolveAiProfileFromStrategy,
+  shouldTakeRon,
 } from '../strategy/heuristics';
 import { AutoTrainPlayerStat, AutoTrainResult } from './auto-train-result';
 import {
@@ -976,7 +977,27 @@ export class GameSession {
 
     if (this.game.state === GameState.WAITING_ACTION) {
       if (has('hu')) {
-        await this.applyHumanResponse({ id: 'hu' });
+        const pending = this.game.pendingAction;
+        const human = this.getHumanPlayer();
+        const passForTsumo =
+          has('pass') &&
+          !pending?.isRobbingKong &&
+          Boolean(pending?.tile) &&
+          this.aiProfile !== 'legacy' &&
+          !shouldTakeRon({
+            handTiles: human.handTiles,
+            revealedSets: human.revealedSets ?? [],
+            responseTile: pending!.tile!,
+            visibleTiles: [
+              ...this.handler.collectVisibleDiscards(),
+              ...this.handler.collectOpponentMeldTiles(human),
+            ],
+            ghost: this.game.ghostTile,
+            tilesLeft: this.game.getRemainingTiles(),
+            opponentMeldCounts: this.handler.collectTableInfo(human).opponentMeldCounts,
+            isRobbingKong: Boolean(pending?.isRobbingKong),
+          });
+        await this.applyHumanResponse({ id: passForTsumo ? 'pass' : 'hu' });
         return true;
       }
       if (has('pass')) {
@@ -1121,7 +1142,13 @@ export class GameSession {
     const discarder = this.game.getCurrentPlayer();
     const ais = this.game
       .getAllPlayers()
-      .filter((p) => p.id !== discarder.id && p.type === PlayerType.AI && RuleEngine.canHu(p, tile, {}, { ghost: this.game.ghostTile }));
+      .filter(
+        (p) =>
+          p.id !== discarder.id &&
+          p.type === PlayerType.AI &&
+          RuleEngine.canHu(p, tile, {}, { ghost: this.game.ghostTile }) &&
+          !this.handler.aiDeclinesRon(p, tile)
+      );
     if (ais.length === 0) return false;
     this.handler.handlePlayerHu(ais[0], tile);
     this.appendReplay(
