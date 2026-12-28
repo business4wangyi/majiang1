@@ -25,6 +25,8 @@ export function resolveDiscardStrategy(explicit?: DiscardStrategy): DiscardStrat
 
 export class AIPlayer extends Player {
   private static idCounter = 1;
+  /** 模拟局内禁止再走搜索；Task 6 的 getAIMove 会读这个开关。 */
+  public static rolloutLock = false;
 
   private visibleDiscards: Tile[] = [];
   private visibleMelds: Tile[] = [];

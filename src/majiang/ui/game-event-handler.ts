@@ -1873,6 +1873,48 @@ export class GameEventHandler {
     reopen();
     if (declarer) await this.handleBuGang(declarer, { commitDespiteRobbers: true });
   }
+
+  /** 模拟局用：只拷贝终局标记，不改现场流程。 */
+  public captureRoundFlags(): GameEventHandlerRoundFlags {
+    return {
+      afterKongDrawPlayerId: this.afterKongDrawPlayerId,
+      roundSettled: this.roundSettled,
+      lastWinBySelfDrawn: this.lastWinBySelfDrawn,
+      lastLoserIndex: this.lastLoserIndex,
+      lastWinScore: this.lastWinScore,
+      lastWinningTileLabel: this.lastWinningTileLabel,
+      lastWinIsRobbingKong: this.lastWinIsRobbingKong,
+      lastWinIsAfterKong: this.lastWinIsAfterKong,
+      lastWinIsLastTile: this.lastWinIsLastTile,
+      lastWinFanLines: this.lastWinFanLines.map((line) => ({ ...line })),
+    };
+  }
+
+  public restoreRoundFlags(flags: GameEventHandlerRoundFlags): void {
+    this.afterKongDrawPlayerId = flags.afterKongDrawPlayerId;
+    this.roundSettled = flags.roundSettled;
+    this.lastWinBySelfDrawn = flags.lastWinBySelfDrawn;
+    this.lastLoserIndex = flags.lastLoserIndex;
+    this.lastWinScore = flags.lastWinScore;
+    this.lastWinningTileLabel = flags.lastWinningTileLabel;
+    this.lastWinIsRobbingKong = flags.lastWinIsRobbingKong;
+    this.lastWinIsAfterKong = flags.lastWinIsAfterKong;
+    this.lastWinIsLastTile = flags.lastWinIsLastTile;
+    this.lastWinFanLines = flags.lastWinFanLines.map((line) => ({ ...line }));
+  }
+}
+
+export interface GameEventHandlerRoundFlags {
+  afterKongDrawPlayerId: number | null;
+  roundSettled: boolean;
+  lastWinBySelfDrawn: boolean;
+  lastLoserIndex: number;
+  lastWinScore: number;
+  lastWinningTileLabel: string | null;
+  lastWinIsRobbingKong: boolean;
+  lastWinIsAfterKong: boolean;
+  lastWinIsLastTile: boolean;
+  lastWinFanLines: Array<{ name: string; mul: string }>;
 }
 
 export enum GameEndResult {
