@@ -12,6 +12,7 @@ import { rolloutMcAction } from '../../src/majiang/strategy/mc/p1-mc-rollout';
 import type { McDeterminizedWorld } from '../../src/majiang/strategy/mc/p1-mc-determinize';
 import { AIPlayer } from '../../src/majiang/strategy/agents/ai-player';
 import { searchMcAction } from '../../src/majiang/strategy/mc/p1-mc-search';
+import { Tile, TileType } from '../../src/majiang/core/tile';
 
 function liveWorld(game: Game): McDeterminizedWorld {
   const snap = game.capture();
@@ -282,6 +283,34 @@ describe('p1_mc 搜索', function () {
     expect(chosen).to.deep.equal(fallback);
     expect(Date.now() - started).to.be.lessThan(1000);
     expect(AIPlayer.rolloutLock).to.equal(true);
+  });
+
+  it('p1_mc 未接线时鸣牌点炮与 p1 相同，锁上 legacy 也走 p1', () => {
+    // 已听对倒：p1 不碰南；legacy 一律碰
+    const tenpai = [
+      new Tile(TileType.WAN, 1, 1), new Tile(TileType.WAN, 2, 2), new Tile(TileType.WAN, 3, 3),
+      new Tile(TileType.TIAO, 4, 4), new Tile(TileType.TIAO, 5, 5), new Tile(TileType.TIAO, 6, 6),
+      new Tile(TileType.TONG, 7, 7), new Tile(TileType.TONG, 8, 8), new Tile(TileType.TONG, 9, 9),
+      new Tile(TileType.FENG, 1, 10), new Tile(TileType.FENG, 1, 11),
+      new Tile(TileType.FENG, 2, 12), new Tile(TileType.FENG, 2, 13),
+    ];
+    const south = new Tile(TileType.FENG, 2, 14);
+    const p1 = new AIPlayer('p1席', 'p1');
+    const mc = new AIPlayer('mc席', 'p1_mc');
+    const legacy = new AIPlayer('legacy席', 'legacy');
+    p1.handTiles = tenpai.map((t) => t.clone());
+    mc.handTiles = tenpai.map((t) => t.clone());
+    legacy.handTiles = tenpai.map((t) => t.clone());
+    expect(p1.decideCall('peng', south)).to.equal(false);
+    expect(mc.decideCall('peng', south)).to.equal(false);
+    expect(legacy.decideCall('peng', south)).to.equal(true);
+    expect(mc.decideRon(south)).to.equal(p1.decideRon(south));
+
+    AIPlayer.rolloutLock = true;
+    expect(legacy.decideCall('peng', south)).to.equal(false);
+    expect(mc.decideCall('peng', south)).to.equal(false);
+    expect(legacy.decideRon(south)).to.equal(p1.decideRon(south));
+    AIPlayer.rolloutLock = false;
   });
 
   it('单次模拟跑过时限后必须回退，不得按超预算样本选优', async () => {

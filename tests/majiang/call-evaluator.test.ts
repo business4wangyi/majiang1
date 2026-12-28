@@ -128,6 +128,12 @@ describe('AIPlayer.decideCall', () => {
     expect(ai.decideCall('chi', tile(W, 4))).to.equal(undefined);
   });
 
+  it('p1_mc 未接线时碰意愿与 P1 相同', () => {
+    const ai = new AIPlayer('mc', 'p1_mc');
+    ai.handTiles = tenpaiShanpon();
+    expect(ai.decideCall('peng', tile(F, 2))).to.equal(false);
+  });
+
   it('P1：吃返回最优组合下标', () => {
     const ai = new AIPlayer('P1', 'p1');
     ai.handTiles = hand([

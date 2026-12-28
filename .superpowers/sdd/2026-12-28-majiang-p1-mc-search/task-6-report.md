@@ -166,3 +166,63 @@ npm run test:unit
 - `getAIMove` 尚未调用搜索；Task 7 必须把搜索入口放在 `rolloutLock` 判断之后并重测。
 - `p1_mc` 的鸣牌/点炮意愿仍走「非 p1」分支，本任务未接线。
 
+## Review fix 2 (2026-12-28)
+
+复审确认前两条已处理；本轮修提前加入 `'p1_mc'` 后鸣牌/点炮误走旧策略。未接 `chooseDiscardIndexMc` / `handleDiscard` 搜索。
+
+### What changed
+
+`decideCall` / `decideRon` 不再用 `discardStrategy !== 'p1'` 当旧策略开关。未上锁时只有 `legacy` 走一律做/一律胡；`p1` 与未接线的 `p1_mc` 走同一套向听/点炮评估。`rolloutLock` 为真时无论策略都走 p1 分支。抢杠胡仍直接胡。
+
+### Covering tests
+
+文件：`tests/majiang/p1-mc-search.test.ts`、`tests/majiang/call-evaluator.test.ts`
+
+命令：
+
+```bash
+node -e "require('ts-node/register'); const M=require('mocha'); const m=new M(); m.timeout(60000); m.addFile(require('path').resolve('tests/majiang/p1-mc-search.test.ts')); m.addFile(require('path').resolve('tests/majiang/call-evaluator.test.ts')); m.run(f=>process.exitCode=f?1:0)"
+```
+
+RED（补测试后、改实现前）：
+
+```
+  1) p1_mc 搜索
+       p1_mc 未接线时鸣牌点炮与 p1 相同，锁上 legacy 也走 p1:
+      AssertionError: expected true to equal false
+  2) AIPlayer.decideCall
+       p1_mc 未接线时碰意愿与 P1 相同:
+      AssertionError: expected true to equal false
+
+  24 passing (13s)
+  2 failing
+```
+
+exit 1。已听对倒时 p1 不碰南，旧实现下 `p1_mc` 却一律碰，符合预期失败。
+
+GREEN 输出末尾：
+
+```
+    ✔ p1_mc 未接线时鸣牌点炮与 p1 相同，锁上 legacy 也走 p1
+    ✔ p1_mc 未接线时碰意愿与 P1 相同
+
+  26 passing (8s)
+```
+
+exit 0。中间有一次 Task 5 首条模拟再次因 `lastDrawnTile` 为空抛错，重跑通过。
+
+全量单元：
+
+```bash
+npm run test:unit
+```
+
+结果：`3575 passing (8s)`，exit 0。比上一轮 3573 多 2 条。
+
+### Remaining concerns
+
+- 单次模拟仍可能超过默认 1500ms；接到对局后该步会在模拟结束后回退。
+- `getAIMove` 尚未调用搜索；Task 7 必须把搜索入口放在 `rolloutLock` 判断之后并重测。
+- Task 5 出牌模拟偶发 `lastDrawnTile` 为空，本轮未改 rollout。
+
+

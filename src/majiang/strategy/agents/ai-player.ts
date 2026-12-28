@@ -73,11 +73,13 @@ export class AIPlayer extends Player {
     return this.discardStrategy;
   }
 
-  /** 鸣牌意愿：P1 按向听评估；其他策略一律做（吃返回 undefined 即沿用原选组） */
+  /** 鸣牌意愿：P1 / 未接线的 p1_mc 按向听评估；legacy 一律做（吃返回 undefined 即沿用原选组）。锁上无论策略都走 p1。 */
   public decideCall(action: 'peng' | 'gang', tile: Tile): boolean;
   public decideCall(action: 'chi', tile: Tile): number | undefined;
   public decideCall(action: 'peng' | 'gang' | 'chi', tile: Tile): boolean | number | undefined {
-    if (this.discardStrategy !== 'p1') return action === 'chi' ? undefined : true;
+    if (!AIPlayer.rolloutLock && this.discardStrategy === 'legacy') {
+      return action === 'chi' ? undefined : true;
+    }
     const sets = this.revealedSets ?? [];
     const visibleTiles = [...this.visibleDiscards, ...this.visibleMelds];
     const callOptions = {
@@ -90,9 +92,9 @@ export class AIPlayer extends Player {
     return shouldGang(this.handTiles, sets, tile, this.ghostTile, visibleTiles, callOptions);
   }
 
-  /** 响应窗点炮胡意愿：P1 按点炮 vs 过牌搏自摸期望评估；抢杠胡或其他策略一律胡 */
+  /** 响应窗点炮胡意愿：P1 / 未接线的 p1_mc 按点炮 vs 过牌搏自摸评估；抢杠胡或未上锁的 legacy 一律胡。锁上走 p1。 */
   public decideRon(tile: Tile, isRobbingKong = false): boolean {
-    if (isRobbingKong || this.discardStrategy !== 'p1') return true;
+    if (isRobbingKong || (!AIPlayer.rolloutLock && this.discardStrategy === 'legacy')) return true;
     const visibleTiles = [...this.visibleDiscards, ...this.visibleMelds];
     return shouldTakeRon({
       handTiles: this.handTiles,
