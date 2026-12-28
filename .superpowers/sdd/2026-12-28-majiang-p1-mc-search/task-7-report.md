@@ -148,3 +148,54 @@ npm run test:unit
 ```
 
 输出末尾：`3586 passing (13s)`，exit 0。未复现 Task 5 `lastDrawnTile empty`。`DEFAULT_AI_PROFILE` 仍为 `'p1_enhanced'`。
+
+## Review fix 2 (2026-12-28)
+
+对照二次评审：现场点炮缓存会被模拟局改写、p1/legacy 误走缓存、网页「只搜一次」在 stub 下假绿。未改 core 胡/吃/碰/杠/结算，未改 `DEFAULT_AI_PROFILE`。
+
+### What changed
+
+1. **模拟局不上现场点炮缓存**  
+   `AIPlayer.rolloutLock` 为真时，`aiDeclinesRon` 不读不写缓存。搜索结束后才写入本次现场结论，并回写弃牌 `tile.id`，避免模拟弃牌改掉缓存键。
+
+2. **p1/legacy 每次按当前手牌重算**  
+   缓存只给未上锁的现场 `p1_mc`。切回 p1 后同一弃牌按当前评估，不复用搜索档过牌结论。
+
+3. **新一局清空缓存**  
+   `startGame()` 清掉点炮缓存。牌号每局从 0 重编，避免沿用上局结论。
+
+4. **覆盖测试**  
+   网页路径对 `searchMcAction` 计数但走真搜索；先 `tryResolveAiHu` 再 `checkOtherPlayersResponse`，同一弃牌点炮搜索次数为 1。另测：stub 搜索仍跑 `rolloutMcAction` 后，现场同一弃牌不再搜第二次且结论不被模拟改写；新局清空；p1 按当前手牌重算。
+
+### Covering tests
+
+文件：`tests/majiang/p1-mc-search.test.ts`，并复跑 Task 7 Step 4。
+
+命令：
+
+```bash
+node -e "require('ts-node/register'); const M=require('mocha'); const m=new M(); ['tests/majiang/p1-mc-search.test.ts','tests/majiang/call-evaluator.test.ts','tests/majiang/ai-advisor.test.ts','tests/majiang/discard-ranker.test.ts'].forEach(f=>m.addFile(require('path').resolve(f))); m.run(f=>process.exitCode=f?1:0)"
+```
+
+输出末尾：
+
+```
+    ✔ 网页同一弃牌点炮只搜索一次
+    ✔ 模拟局改写处理器后，现场同一弃牌仍沿用第一次点炮结论且不再搜索 (451ms)
+    ✔ p1 点炮每次按当前手牌重算
+    ✔ p1 不复用上一档 p1_mc 的点炮缓存
+    ✔ 新一局开始后点炮缓存清空
+
+  62 passing (13s)
+```
+
+exit 0。`p1-mc-search.test.ts` 单文件先跑：`28 passing (14s)`，exit 0。
+
+全量单元：
+
+```bash
+npm run test:unit
+```
+
+输出末尾：`3590 passing (8s)`，exit 0。`DEFAULT_AI_PROFILE` 仍为 `'p1_enhanced'`。
+
