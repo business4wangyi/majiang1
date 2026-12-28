@@ -199,3 +199,35 @@ npm run test:unit
 
 输出末尾：`3590 passing (8s)`，exit 0。`DEFAULT_AI_PROFILE` 仍为 `'p1_enhanced'`。
 
+## Review fix 3 (2026-12-28)
+
+对照三次评审：网页「只搜一次」在真搜索选胡后，第二次 `checkOtherPlayersResponse` 不再问点炮，缓存失效时仍假绿。生产行为未改。
+
+### What changed
+
+1. **网页用例改走搜索过牌**  
+   搜索 stub 对点炮候选返回 `pass`。`tryResolveAiHu` 后手牌仍 13 张且仍可胡；再调用 `checkOtherPlayersResponse`，`aiDeclinesRon` 问两次，点炮搜索仍为 1。去掉缓存后该用例会变成搜索 2 次而失败。
+
+### Covering tests
+
+文件：`tests/majiang/p1-mc-search.test.ts`。仅改测试，未改生产文件，故未再跑全量 unit。
+
+命令：
+
+```bash
+node -e "require('ts-node/register'); const M=require('mocha'); const m=new M(); m.addFile(require('path').resolve('tests/majiang/p1-mc-search.test.ts')); m.run(f=>process.exitCode=f?1:0)"
+```
+
+输出末尾：
+
+```
+    ✔ 网页同一弃牌点炮只搜索一次
+    ✔ 模拟局改写处理器后，现场同一弃牌仍沿用第一次点炮结论且不再搜索
+    ✔ 新一局开始后点炮缓存清空
+
+  28 passing (9s)
+```
+
+exit 0。临时关掉现场缓存后，同一网页用例失败：`expected 2 to equal 1`（第二次现场询问再次搜索）。
+
+

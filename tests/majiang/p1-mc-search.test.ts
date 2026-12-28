@@ -683,22 +683,37 @@ describe('p1_mc 接入出牌鸣牌点炮', function () {
     expect(RuleEngine.canHu(ai, threeWan, {}, { ghost: game.ghostTile })).to.equal(true);
 
     const handler = (session as any).handler as GameEventHandler;
-    const originalSearch = p1McSearch.searchMcAction;
-    let ronSearches = 0;
-    (p1McSearch as { searchMcAction: typeof originalSearch }).searchMcAction = (async (opts) => {
-      const ronOnly =
-        opts.candidates.some((c) => c.type === 'ron') &&
-        opts.candidates.every((c) => c.type === 'ron' || c.type === 'pass');
-      if (ronOnly) ronSearches += 1;
-      return originalSearch(opts);
-    }) as typeof originalSearch;
+    const originalAsk = handler.aiDeclinesRon.bind(handler);
+    let liveRonAsks = 0;
+    handler.aiDeclinesRon = async (player, tile, isRobbingKong = false) => {
+      liveRonAsks += 1;
+      return originalAsk(player, tile, isRobbingKong);
+    };
+
     try {
-      await (session as any).tryResolveAiHu(threeWan);
-      expect(ronSearches).to.equal(1);
-      await handler.checkOtherPlayersResponse(threeWan);
-      expect(ronSearches).to.equal(1);
+      await withSearchSpy(
+        (opts) => {
+          const ronOnly =
+            opts.candidates.some((c) => c.type === 'ron') &&
+            opts.candidates.every((c) => c.type === 'ron' || c.type === 'pass');
+          return ronOnly ? { type: 'pass' } : opts.fallback;
+        },
+        async (counter) => {
+          const huTaken = await (session as any).tryResolveAiHu(threeWan);
+          expect(huTaken).to.equal(false);
+          expect(ai.handTiles).to.have.length(13);
+          expect(RuleEngine.canHu(ai, threeWan, {}, { ghost: game.ghostTile })).to.equal(true);
+          expect(liveRonAsks).to.equal(1);
+          expect(counter.ronSearches).to.equal(1);
+
+          await handler.checkOtherPlayersResponse(threeWan);
+          expect(liveRonAsks).to.equal(2);
+          expect(counter.ronSearches).to.equal(1);
+          expect(ai.handTiles).to.have.length(13);
+        }
+      );
     } finally {
-      (p1McSearch as { searchMcAction: typeof originalSearch }).searchMcAction = originalSearch;
+      handler.aiDeclinesRon = originalAsk;
     }
   });
 
