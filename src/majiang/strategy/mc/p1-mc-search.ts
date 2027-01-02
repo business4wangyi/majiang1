@@ -58,12 +58,14 @@ async function runWorldSearch(
   const view = buildMcPublicView(game, selfIndex);
   const scores: ScoreSlot[] = candidates.map(() => ({ sum: 0, n: 0, failed: false }));
   const random = config.random ?? Math.random;
+  const earlyStopGap = config.earlyStopGap ?? DEFAULT_P1_MC_CONFIG.earlyStopGap;
+  let alive = candidates.map((_, i) => i);
 
   for (let w = 0; w < config.worlds; w++) {
     if (now() - started >= limit) return fallback;
     const world = determinizeMcWorld(view, random);
     if (!world) continue;
-    for (let i = 0; i < candidates.length; i++) {
+    for (const i of alive) {
       if (now() - started >= limit) return fallback;
       try {
         const delta = await rolloutMcAction({
@@ -84,8 +86,24 @@ async function runWorldSearch(
       // 单次模拟不能中途打断；跑完后若已超时，立刻回退，不用超预算样本选优
       if (now() - started >= limit) return fallback;
     }
+    if (w + 1 < config.worlds) {
+      alive = survivingAfterWorld(scores, alive, earlyStopGap);
+      if (alive.length === 0) return fallback;
+      // 只剩 1 张时后面几遍改变不了比较结果
+      if (alive.length === 1) break;
+    }
   }
   return pickBestOrFallback(candidates, scores, fallback);
+}
+
+function survivingAfterWorld(scores: ScoreSlot[], alive: number[], earlyStopGap: number): number[] {
+  const valid = alive.filter((i) => !scores[i].failed && scores[i].n > 0);
+  if (valid.length <= 1) return valid;
+  let bestAvg = -Infinity;
+  for (const i of valid) {
+    bestAvg = Math.max(bestAvg, scores[i].sum / scores[i].n);
+  }
+  return valid.filter((i) => bestAvg - scores[i].sum / scores[i].n < earlyStopGap);
 }
 
 /** 有效候选里取平均分最高者；并列或全无有效样本则回退。 */

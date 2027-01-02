@@ -370,6 +370,81 @@ describe('p1_mc 搜索', function () {
     expect(dummyGame.getAllPlayers().map((p) => p.type)).to.deep.equal(typesBefore);
     expect(AIPlayer.rolloutLock).to.equal(false);
   });
+
+  it('第一遍落后最好分达到 4 分的候选，第二遍不得再模拟', async () => {
+    const selfIndex = dummyGame.currentPlayerIndex;
+    const view = buildMcPublicView(dummyGame, selfIndex);
+    const all = listDiscardCandidates(view.selfHand);
+    expect(all.length).to.be.at.least(3);
+    const candidates = all.slice(0, 3);
+    const fallback = candidates[0];
+    const firstScores = [10, 7, 1];
+    const calls: string[] = [];
+    const rolloutMod = require('../../src/majiang/strategy/mc/p1-mc-rollout') as {
+      rolloutMcAction: typeof rolloutMcAction;
+    };
+    const original = rolloutMod.rolloutMcAction;
+    rolloutMod.rolloutMcAction = async (opts) => {
+      const key = opts.action.type === 'discard' ? opts.action.tileKey : opts.action.type;
+      calls.push(key);
+      const idx = candidates.findIndex(
+        (c) => c.type === 'discard' && opts.action.type === 'discard' && c.tileKey === opts.action.tileKey
+      );
+      return firstScores[idx] ?? 0;
+    };
+    try {
+      await searchMcAction({
+        game: dummyGame,
+        handler: dummyHandler,
+        selfIndex,
+        candidates,
+        fallback,
+        config: { worlds: 2, timeLimitMs: 30000, random: () => 0.2, earlyStopGap: 4 },
+      });
+    } finally {
+      rolloutMod.rolloutMcAction = original;
+    }
+    const keys = candidates.map((c) => (c.type === 'discard' ? c.tileKey : ''));
+    expect(calls.filter((k) => k === keys[0])).to.have.length(2);
+    expect(calls.filter((k) => k === keys[1])).to.have.length(2);
+    expect(calls.filter((k) => k === keys[2])).to.have.length(1);
+  });
+
+  it('第一遍只剩一张明显领先时，应该跳过第二遍模拟', async () => {
+    const selfIndex = dummyGame.currentPlayerIndex;
+    const view = buildMcPublicView(dummyGame, selfIndex);
+    const all = listDiscardCandidates(view.selfHand);
+    expect(all.length).to.be.at.least(3);
+    const candidates = all.slice(0, 3);
+    const fallback = candidates[0];
+    const firstScores = [10, 6, 1];
+    let calls = 0;
+    const rolloutMod = require('../../src/majiang/strategy/mc/p1-mc-rollout') as {
+      rolloutMcAction: typeof rolloutMcAction;
+    };
+    const original = rolloutMod.rolloutMcAction;
+    rolloutMod.rolloutMcAction = async (opts) => {
+      calls += 1;
+      const idx = candidates.findIndex(
+        (c) => c.type === 'discard' && opts.action.type === 'discard' && c.tileKey === opts.action.tileKey
+      );
+      return firstScores[idx] ?? 0;
+    };
+    try {
+      const chosen = await searchMcAction({
+        game: dummyGame,
+        handler: dummyHandler,
+        selfIndex,
+        candidates,
+        fallback,
+        config: { worlds: 2, timeLimitMs: 30000, random: () => 0.2, earlyStopGap: 4 },
+      });
+      expect(chosen).to.deep.equal(candidates[0]);
+    } finally {
+      rolloutMod.rolloutMcAction = original;
+    }
+    expect(calls).to.equal(3);
+  });
 });
 
 describe('p1_mc 接入出牌鸣牌点炮', function () {
@@ -893,6 +968,105 @@ describe('p1_mc 接入出牌鸣牌点炮', function () {
         expect(counter.ronSearches).to.equal(2);
       }
     );
+  });
+
+  it('出牌搜索只接收接近的候选，且不超过前 3 名加上上一代那张', async () => {
+    const game = new Game();
+    const hand = [
+      new Tile(TileType.WAN, 1, 1), new Tile(TileType.WAN, 3, 2), new Tile(TileType.WAN, 5, 3),
+      new Tile(TileType.WAN, 7, 4), new Tile(TileType.WAN, 9, 5), new Tile(TileType.TIAO, 1, 6),
+      new Tile(TileType.TIAO, 3, 7), new Tile(TileType.TIAO, 5, 8), new Tile(TileType.TIAO, 7, 9),
+      new Tile(TileType.TIAO, 9, 10), new Tile(TileType.TONG, 1, 11), new Tile(TileType.TONG, 4, 12),
+      new Tile(TileType.FENG, 1, 13), new Tile(TileType.FENG, 2, 14),
+    ];
+    const players = [0, 1, 2, 3].map((i) => new AIPlayer(`AI${i}`, i === 0 ? 'p1_mc' : 'p1'));
+    players.forEach((p) => {
+      p.handTiles = hand.map((t) => t.clone());
+      game.addPlayer(p);
+    });
+    const handler = new GameEventHandler(game, TileManager.getInstance(), game.getAllPlayers());
+    players[0].setMcTable(game, handler);
+    const uniqueKinds = new Set(hand.map((t) => `${t.type}:${t.value}`)).size;
+    expect(uniqueKinds).to.be.greaterThan(4);
+
+    let seen: McAction[] | null = null;
+    await withSearchSpy(
+      (opts) => {
+        seen = opts.candidates;
+        return opts.fallback;
+      },
+      async () => {
+        await players[0].chooseDiscardIndexMc();
+      }
+    );
+    expect(seen).to.not.equal(null);
+    expect(seen!.every((a) => a.type === 'discard')).to.equal(true);
+    expect(seen!.length).to.be.at.most(4);
+    expect(seen!.length).to.be.lessThan(uniqueKinds);
+  });
+
+  it('其余出牌向听都更差时，整手不搜并跟上一代', async () => {
+    const game = new Game();
+    const hand = [
+      new Tile(TileType.WAN, 1, 1), new Tile(TileType.WAN, 2, 2), new Tile(TileType.WAN, 3, 3),
+      new Tile(TileType.TIAO, 1, 4), new Tile(TileType.TIAO, 2, 5), new Tile(TileType.TIAO, 3, 6),
+      new Tile(TileType.TONG, 1, 7), new Tile(TileType.TONG, 2, 8), new Tile(TileType.TONG, 3, 9),
+      new Tile(TileType.WAN, 9, 10), new Tile(TileType.WAN, 9, 11),
+      new Tile(TileType.TIAO, 4, 12), new Tile(TileType.TIAO, 5, 13),
+      new Tile(TileType.FENG, 1, 14),
+    ];
+    const players = [0, 1, 2, 3].map((i) => new AIPlayer(`AI${i}`, i === 0 ? 'p1_mc' : 'p1'));
+    players.forEach((p) => {
+      p.handTiles = hand.map((t) => t.clone());
+      game.addPlayer(p);
+    });
+    const handler = new GameEventHandler(game, TileManager.getInstance(), game.getAllPlayers());
+    players[0].setMcTable(game, handler);
+    const fallbackIndex = players[0].getAIMove();
+
+    await withSearchSpy(
+      (opts) => opts.fallback,
+      async (counter) => {
+        const chosen = await players[0].chooseDiscardIndexMc();
+        expect(chosen).to.equal(fallbackIndex);
+        expect(counter.searches).to.equal(0);
+      }
+    );
+  });
+
+  it('鸣牌搜索候选不被出牌前 3 名裁剪', async () => {
+    const game = new Game();
+    const pengHand = [
+      new Tile(TileType.WAN, 1, 11), new Tile(TileType.WAN, 2, 12), new Tile(TileType.WAN, 3, 13),
+      new Tile(TileType.TIAO, 4, 14), new Tile(TileType.TIAO, 5, 15), new Tile(TileType.TIAO, 6, 16),
+      new Tile(TileType.TONG, 7, 17), new Tile(TileType.TONG, 9, 18),
+      new Tile(TileType.FENG, 1, 19), new Tile(TileType.FENG, 1, 20),
+      new Tile(TileType.FENG, 2, 21), new Tile(TileType.FENG, 2, 22),
+      new Tile(TileType.FENG, 3, 23),
+    ];
+    const south = new Tile(TileType.FENG, 2, 99);
+    const players = [0, 1, 2, 3].map((i) => new AIPlayer(`AI${i}`, i === 2 ? 'p1_mc' : 'p1'));
+    players.forEach((p, i) => {
+      p.handTiles = (i === 2 ? pengHand : junk13(400 + i * 20)).map((t) => t.clone());
+      game.addPlayer(p);
+    });
+    game.setCurrentPlayerIndex(0);
+    game.setLastDiscardedTile(south);
+    const handler = new GameEventHandler(game, TileManager.getInstance(), game.getAllPlayers());
+    players[2].setMcTable(game, handler);
+    let seen: McAction[] | null = null;
+    await withSearchSpy(
+      (opts) => {
+        seen = opts.candidates;
+        return opts.fallback;
+      },
+      async () => {
+        await players[2].decideCallMc('peng', south);
+      }
+    );
+    expect(seen).to.not.equal(null);
+    expect(seen!.some((a) => a.type === 'peng')).to.equal(true);
+    expect(seen!.some((a) => a.type === 'pass')).to.equal(true);
   });
 });
 

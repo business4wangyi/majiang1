@@ -5,7 +5,8 @@ import { Game } from '../../core/game';
 import { GameEventHandler } from '../../ui/game-event-handler';
 import { AUTO_PLAY_MODE } from '../../config/runtime-state';
 import { WinConditions } from '../../core/win-conditions/win-conditions-main';
-import { chooseDiscardIndexRespectingGhost, pickDiscardIndex } from '../heuristics/discard-ranker';
+import { chooseDiscardIndexRespectingGhost, pickDiscardIndex, scoreDiscardCandidates } from '../heuristics/discard-ranker';
+import type { DiscardRankContext } from '../heuristics/discard-ranker';
 import type { OpponentSnapshot } from '../heuristics/opponent-defense';
 import { GhostIdentity } from '../../core/ghost';
 import { bestChiIndex, shouldGang, shouldPeng, shouldTakeRon } from '../heuristics/call-evaluator';
@@ -20,6 +21,8 @@ import {
   tileKey,
 } from '../mc/p1-mc-candidates';
 import { searchMcAction } from '../mc/p1-mc-search';
+import { DEFAULT_P1_MC_CONFIG } from '../mc/p1-mc-config';
+import { pruneDiscardCandidates, shouldSkipDiscardSearch } from '../mc/p1-mc-prune';
 
 /** 弃牌策略：p1=新 AI（默认）；legacy=经典旧 AI；p1_mc=搜索档 */
 export type DiscardStrategy = 'p1' | 'legacy' | 'p1_mc';
@@ -136,11 +139,30 @@ export class AIPlayer extends Player {
       const fallback = this.discardActionFromIndex(fallbackIndex);
       const selfIndex = this.mcSelfIndex();
       if (selfIndex < 0) return fallbackIndex;
+      const ranked = scoreDiscardCandidates(
+        this.p1DiscardRankContext(),
+        (i, tile) => this.evaluateTileValue(tile, i)
+      );
+      if (shouldSkipDiscardSearch({
+        candidates,
+        fallback,
+        ranked,
+        skipShantenGap: DEFAULT_P1_MC_CONFIG.skipShantenGap,
+      })) {
+        return fallbackIndex;
+      }
+      const pruned = pruneDiscardCandidates({
+        candidates,
+        fallback,
+        ranked,
+        keepTop: DEFAULT_P1_MC_CONFIG.keepTop,
+      });
+      if (pruned.length < 2) return fallbackIndex;
       const chosen = await searchMcAction({
         game: this.mcGame,
         handler: this.mcHandler,
         selfIndex,
-        candidates,
+        candidates: pruned,
         fallback,
       });
       if (this.sameDiscardAction(chosen, fallback)) return fallbackIndex;
@@ -204,6 +226,24 @@ export class AIPlayer extends Player {
     } catch {
       return fallback;
     }
+  }
+
+  private p1DiscardRankContext(): DiscardRankContext {
+    const defense = this.tableInfo !== null && isDefenseMode({
+      ...this.tableInfo,
+      ownShanten: RuleEngine.calculateShanten(this, this.ghostTile),
+    }, this.p1Params);
+    return {
+      handTiles: this.handTiles,
+      revealedSets: this.revealedSets ?? [],
+      visibleDiscards: this.visibleDiscards,
+      visibleMelds: this.visibleMelds,
+      ghost: this.ghostTile,
+      defense,
+      params: this.p1Params,
+      opponentSnapshots: this.opponentSnapshots,
+      tilesLeft: this.tableInfo?.tilesLeft,
+    };
   }
 
   private mcSelfIndex(): number {
@@ -554,18 +594,8 @@ export class AIPlayer extends Player {
         return this.pickFallbackDiscardIndex();
       }
 
-      const defense = this.tableInfo !== null && isDefenseMode({
-        ...this.tableInfo,
-        ownShanten: RuleEngine.calculateShanten(this, this.ghostTile),
-      }, this.p1Params);
       const index = pickDiscardIndex(
-        {
-          ...ctx,
-          defense,
-          params: this.p1Params,
-          opponentSnapshots: this.opponentSnapshots,
-          tilesLeft: this.tableInfo?.tilesLeft,
-        },
+        this.p1DiscardRankContext(),
         (i, tile) => this.evaluateTileValue(tile, i)
       );
       if (index >= 0 && index < this.handTiles.length) {
