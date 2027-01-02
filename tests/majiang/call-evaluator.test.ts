@@ -7,6 +7,7 @@ import {
   shouldPeng,
 } from '../../src/majiang/strategy/heuristics/call-evaluator';
 import { AIPlayer } from '../../src/majiang/strategy/agents/ai-player';
+import { DEFAULT_P1_PARAMS } from '../../src/majiang/strategy/heuristics/p1-params';
 
 const W = TileType.WAN;
 const S = TileType.TIAO;
@@ -136,4 +137,30 @@ describe('AIPlayer.decideCall', () => {
     ]);
     expect(ai.decideCall('chi', tile(W, 3))).to.equal(1);
   });
+
+  it('P1：打开吃牌听期望开关后 decideCall 选出听期望不低于另一合法吃法的组合', () => {
+    // 与 p1-params「多种吃法同降向听」同一手；无绝张时旧口径两种吃法听期望相同、先出现者胜
+    const tiles = hand([
+      [S, 2], [S, 3], [S, 4],
+      [P, 2], [P, 3], [P, 4],
+      [F, 1], [F, 1],
+      [W, 2], [W, 3], [W, 5], [W, 6], [TileType.JIAN, 1],
+    ]);
+    const target = tile(W, 4);
+    const ai = new AIPlayer('P1', 'p1');
+    ai.handTiles = tiles;
+    ai.setVisibleDiscards([]);
+    ai.setP1Params({ ...DEFAULT_P1_PARAMS, chiTenpaiWaitEase: 1 });
+    const viaAi = ai.decideCall('chi', target);
+    const viaEval = bestChiIndex(tiles, [], target, null, [], {
+      callQualityGate: DEFAULT_P1_PARAMS.callQualityGate,
+      waitEaseWeight: DEFAULT_P1_PARAMS.waitEaseWeight,
+      chiTenpaiWaitEase: 1,
+      visibleDiscards: [],
+    });
+    expect(viaAi).to.equal(viaEval);
+    // 无绝张时吃 [4,5,6] 留 23 万听 1/4 万，听期望高于吃 [2,3,4] 留 56 万听 4/7 万
+    expect(viaAi).to.equal(2);
+  });
 });
+

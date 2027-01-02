@@ -1,0 +1,513 @@
+# Review package: task 5 working-tree (no commits)
+
+## Commits
+(none)
+
+## Diff vs Task 4 snapshot
+### call-evaluator.ts
+--- .superpowers/sdd/2026-01-02-majiang-p1-tenpai-ev-switches/snap-t5-before/call-evaluator.ts	2027-01-02 23:47:09
++++ src/majiang/strategy/heuristics/call-evaluator.ts	2027-01-02 23:50:53
+@@ -1,32 +1,39 @@
+ import { Tile, TileType } from '../../core/tile';
+ import { Player, PlayerType } from '../../core/player';
+ import { TileSet } from '../../core/rule-types';
+ import { RuleEngine } from '../../core/rule-engine';
+ import { GhostIdentity, isGhostTile } from '../../core/ghost';
+ import { WinConditions } from '../../core/win-conditions/win-conditions-main';
+ import { calculateShanten, sevenPairsShanten } from '../../core/shanten';
+ import {
+   countUkeireForHand,
++  countWaitEaseForHand,
+   evaluateTenpaiAuthoritativeEV,
+   scoreHandShapeQuality,
+ } from './discard-ranker';
+ 
+ type Ghost = GhostIdentity | null;
+ 
+ export interface CallEvalOptions {
+   /** 0 = 旧逻辑（唯降向听论）；1 = 标准鸣牌质量与杠风险控制；2 = 严格模式 */
+   callQualityGate?: number;
+   /** 分家防守档位（>=2 时处于高危中盘弃和态会抑制非听牌盲目吃碰） */
+   opponentDefenseModel?: number;
+   /** 桌面信息（用于早/中/残局判断与补杠抢杠风险控制） */
+   tableInfo?: { tilesLeft: number; opponentMeldCounts: number[] } | null;
++  /** 吃进听牌时改用与出牌同一套听期望：0 关闭，1 开启 */
++  chiTenpaiWaitEase?: number;
++  /** 听牌易胡度加权，与出牌 waitEaseWeight 同口径 */
++  waitEaseWeight?: number;
++  /** 牌河弃牌（仅用于听期望 discardSeen；副露仍走 visibleTiles） */
++  visibleDiscards?: Tile[];
+ }
+ 
+ function isInDefenseFoldZone(
+   defenseLevel: number,
+   baseShanten: number,
+   tableInfo?: { tilesLeft: number; opponentMeldCounts: number[] } | null
+ ): boolean {
+   if (defenseLevel < 2 || baseShanten < 2 || !tableInfo) return false;
+   const maxOppMelds = Math.max(0, ...tableInfo.opponentMeldCounts);
+   if (maxOppMelds >= 3 && tableInfo.tilesLeft <= 60) return true;
+@@ -70,38 +77,75 @@
+     ...(visibleTiles ?? []),
+   ];
+   for (const t of all) {
+     if (ids.has(t.id)) continue;
+     ids.add(t.id);
+     seen.set(tileKey(t), (seen.get(tileKey(t)) ?? 0) + 1);
+   }
+   return seen;
+ }
+ 
+-/** 鸣牌后还要打一张：返回打出后的最小向听、该最小向听下的最大有效牌数与最优残手 */
++function countDiscardSeen(visibleDiscards?: Tile[]): Map<string, number> {
++  const m = new Map<string, number>();
++  for (const t of visibleDiscards ?? []) {
++    const k = tileKey(t);
++    m.set(k, (m.get(k) ?? 0) + 1);
++  }
++  return m;
++}
++
++type ChiTenpaiWaitCtx = {
++  revealedSets: TileSet[];
++  discardSeen: Map<string, number>;
++  waitEaseWeight: number;
++};
++
++/** 鸣牌后还要打一张：返回打出后的最小向听、该最小向听下的最大有效牌数与最优残手；吃进听牌且第四刀打开时按未折算听期望选残手 */
+ function bestAfterDiscard(
+   hand: Tile[],
+   meldCount: number,
+   ghost: Ghost,
+-  seen: Map<string, number>
++  seen: Map<string, number>,
++  chiWait?: ChiTenpaiWaitCtx
+ ): { shanten: number; ukeire: number; bestRest: Tile[] } {
+   let bestShanten = Infinity;
+   let bestUkeire = 0;
++  let bestWaitEase = -Infinity;
+   let bestRest: Tile[] = hand;
+   for (let i = 0; i < hand.length; i++) {
+     const rest = hand.filter((_, j) => j !== i);
+     const sh = calculateShanten(rest, meldCount, ghost);
+     if (sh > bestShanten) continue;
+     const uk = countUkeireForHand(rest, meldCount, sh, seen, ghost);
++    if (chiWait && sh === 0) {
++      const we = countWaitEaseForHand(
++        rest,
++        chiWait.revealedSets,
++        meldCount,
++        0,
++        seen,
++        chiWait.discardSeen,
++        ghost,
++        chiWait.waitEaseWeight
++      );
++      if (sh < bestShanten || we > bestWaitEase || (we === bestWaitEase && uk > bestUkeire)) {
++        bestShanten = sh;
++        bestUkeire = uk;
++        bestWaitEase = we;
++        bestRest = rest;
++      }
++      continue;
++    }
+     if (sh < bestShanten || uk > bestUkeire) {
+       bestShanten = sh;
+       bestUkeire = uk;
++      bestWaitEase = -Infinity;
+       bestRest = rest;
+     }
+   }
+   return { shanten: bestShanten, ukeire: bestUkeire, bestRest };
+ }
+ 
+ /**
+  * 吃/碰质量门槛（callQualityGate >= 1 启用）：
+  * 避免为了形式上降 1 向听而把好形拆成绝张听牌、早盘破门清换来残废低有效牌手牌、或非听牌时强鸣第 3 门破坏缺一门（×4）。
+  */
+@@ -238,32 +282,41 @@
+   const baseShanten = calculateShanten(hand, sets.length, ghost);
+   const seen = gateLevel > 0
+     ? buildSeenDedup(hand, sets, tile, visibleTiles)
+     : buildSeen(hand, sets, tile, visibleTiles);
+   const beforeUkeire =
+     gateLevel > 0 ? countUkeireForHand(hand, sets.length, baseShanten, seen, ghost) : 0;
+   const tilesLeft = options?.tableInfo?.tilesLeft ?? 50;
+   const inFoldZone = isInDefenseFoldZone(defenseLevel, baseShanten, options?.tableInfo);
+   const protectSevenPairs =
+     gateLevel > 0 && sets.length === 0 && !ghost && tilesLeft > 24 && sevenPairsShanten(hand) <= 1;
++  const useChiWaitEase = (options?.chiTenpaiWaitEase ?? 0) > 0;
++  const waitEaseWeight = options?.waitEaseWeight ?? 0;
++  const discardSeen = countDiscardSeen(options?.visibleDiscards);
+ 
+   let bestShanten = baseShanten;
+   let bestScore = -Infinity;
+   let bestShape = -Infinity;
+   let bestIndex = -1;
+   RuleEngine.findChiCombinations(hand, tile).forEach((combo, index) => {
+     const rest = hand.filter((t) => !combo.includes(t));
+-    const after = bestAfterDiscard(rest, sets.length + 1, ghost, seen);
++    const postSets: TileSet[] = [...sets, { type: 'CHI', tiles: [...combo, tile] }];
++    const after = bestAfterDiscard(
++      rest,
++      sets.length + 1,
++      ghost,
++      seen,
++      useChiWaitEase ? { revealedSets: postSets, discardSeen, waitEaseWeight } : undefined
++    );
+     if (after.shanten >= baseShanten || after.ukeire <= 0) return;
+     if (after.shanten >= 1 && inFoldZone) return;
+ 
+-    const postSets: TileSet[] = [...sets, { type: 'CHI', tiles: [...combo, tile] }];
+     const tenpaiEv =
+       gateLevel > 0 && after.shanten === 0
+         ? evaluateTenpaiAuthoritativeEV(after.bestRest, postSets, postSets.length, seen, ghost)
+         : null;
+ 
+     if (protectSevenPairs && (after.shanten >= 1 || (tenpaiEv !== null && tenpaiEv.maxScore <= 2))) {
+       return;
+     }
+ 
+     if (gateLevel > 0 && !(tenpaiEv !== null && tenpaiEv.maxScore >= 8)) {
+@@ -278,21 +331,35 @@
+           afterUkeire: after.ukeire,
+           isOpen: sets.length > 0,
+           tilesLeft,
+           gateLevel,
+           breaksVoidSuit,
+         })
+       ) {
+         return;
+       }
+     }
+-    const candidateScore = tenpaiEv !== null ? tenpaiEv.evScore : after.ukeire;
++    const candidateScore =
++      useChiWaitEase && after.shanten === 0
++        ? countWaitEaseForHand(
++            after.bestRest,
++            postSets,
++            postSets.length,
++            0,
++            seen,
++            discardSeen,
++            ghost,
++            waitEaseWeight
++          )
++        : tenpaiEv !== null
++          ? tenpaiEv.evScore
++          : after.ukeire;
+     const shape =
+       gateLevel > 0
+         ? scoreHandShapeQuality(after.bestRest, postSets, seen)
+         : 0;
+     if (
+       after.shanten < bestShanten ||
+       (after.shanten === bestShanten && candidateScore > bestScore) ||
+       (gateLevel > 0 && after.shanten === bestShanten && candidateScore === bestScore && shape > bestShape)
+     ) {
+       bestShanten = after.shanten;
+
+### ai-advisor.ts
+--- .superpowers/sdd/2026-01-02-majiang-p1-tenpai-ev-switches/snap-t5-before/ai-advisor.ts	2027-01-02 23:47:09
++++ src/majiang/strategy/heuristics/ai-advisor.ts	2027-01-02 23:50:56
+@@ -809,20 +809,23 @@
+   // 5. 检查可暗杠 / 补杠
+   let extraNote: string | null = null;
+   if (available.has('gang')) {
+     const gangCandidates = findPlayerTurnGangCandidates(handTiles, revealedSets, ghost);
+     if (gangCandidates.length > 0) {
+       const visibleTiles = [...visibleDiscards, ...visibleMelds];
+       const callOptions: CallEvalOptions = {
+         callQualityGate: profile.p1Params.callQualityGate,
+         opponentDefenseModel: profile.p1Params.opponentDefenseModel,
+         tableInfo: { tilesLeft, opponentMeldCounts },
++        chiTenpaiWaitEase: profile.p1Params.chiTenpaiWaitEase,
++        waitEaseWeight: profile.p1Params.waitEaseWeight,
++        visibleDiscards,
+       };
+ 
+       const passedGang = gangCandidates.find((cand) =>
+         profile.id === 'legacy'
+           ? true
+           : shouldGang(handTiles, revealedSets, cand.tile, ghost, visibleTiles, callOptions)
+       );
+ 
+       if (passedGang) {
+         const gangTileLabel = formatTileLabel(passedGang.tile);
+@@ -1202,20 +1205,23 @@
+         },
+       ],
+     };
+   }
+ 
+   const visibleTiles = [...visibleDiscards, ...visibleMelds];
+   const callOptions: CallEvalOptions = {
+     callQualityGate: profile.p1Params.callQualityGate,
+     opponentDefenseModel: profile.p1Params.opponentDefenseModel,
+     tableInfo: { tilesLeft, opponentMeldCounts },
++    chiTenpaiWaitEase: profile.p1Params.chiTenpaiWaitEase,
++    waitEaseWeight: profile.p1Params.waitEaseWeight,
++    visibleDiscards,
+   };
+   const targetLabel = formatTileLabel(responseTile);
+ 
+   interface EvaluatedCall {
+     kind: 'gang' | 'peng' | 'chi';
+     passed: boolean;
+     candidate: TableAiAdviceCandidate;
+     chiIndex: number | null;
+     chiComboCount: number;
+     rejectReason: string;
+
+### ai-player.ts
+--- .superpowers/sdd/2026-01-02-majiang-p1-tenpai-ev-switches/snap-t5-before/ai-player.ts	2027-01-02 23:47:09
++++ src/majiang/strategy/agents/ai-player.ts	2027-01-02 23:50:52
+@@ -75,20 +75,23 @@
+   public decideCall(action: 'peng' | 'gang', tile: Tile): boolean;
+   public decideCall(action: 'chi', tile: Tile): number | undefined;
+   public decideCall(action: 'peng' | 'gang' | 'chi', tile: Tile): boolean | number | undefined {
+     if (this.discardStrategy !== 'p1') return action === 'chi' ? undefined : true;
+     const sets = this.revealedSets ?? [];
+     const visibleTiles = [...this.visibleDiscards, ...this.visibleMelds];
+     const callOptions = {
+       callQualityGate: this.p1Params.callQualityGate,
+       opponentDefenseModel: this.p1Params.opponentDefenseModel,
+       tableInfo: this.tableInfo,
++      chiTenpaiWaitEase: this.p1Params.chiTenpaiWaitEase,
++      waitEaseWeight: this.p1Params.waitEaseWeight,
++      visibleDiscards: this.visibleDiscards,
+     };
+     if (action === 'chi') return bestChiIndex(this.handTiles, sets, tile, this.ghostTile, visibleTiles, callOptions);
+     if (action === 'peng') return shouldPeng(this.handTiles, sets, tile, this.ghostTile, visibleTiles, callOptions);
+     return shouldGang(this.handTiles, sets, tile, this.ghostTile, visibleTiles, callOptions);
+   }
+ 
+   /** 响应窗点炮胡意愿：P1 按点炮 vs 过牌搏自摸期望评估；抢杠胡或其他策略一律胡 */
+   public decideRon(tile: Tile, isRobbingKong = false): boolean {
+     if (isRobbingKong || this.discardStrategy !== 'p1') return true;
+     const visibleTiles = [...this.visibleDiscards, ...this.visibleMelds];
+
+### call-evaluator.test.ts
+--- .superpowers/sdd/2026-01-02-majiang-p1-tenpai-ev-switches/snap-t5-before/call-evaluator.test.ts	2027-01-02 23:47:09
++++ tests/majiang/call-evaluator.test.ts	2027-01-02 23:50:17
+@@ -1,19 +1,20 @@
+ import { expect } from 'chai';
+ import { Tile, TileType } from '../../src/majiang/core/tile';
+ import { TileSet } from '../../src/majiang/core/rule-types';
+ import {
+   bestChiIndex,
+   shouldGang,
+   shouldPeng,
+ } from '../../src/majiang/strategy/heuristics/call-evaluator';
+ import { AIPlayer } from '../../src/majiang/strategy/agents/ai-player';
++import { DEFAULT_P1_PARAMS } from '../../src/majiang/strategy/heuristics/p1-params';
+ 
+ const W = TileType.WAN;
+ const S = TileType.TIAO;
+ const P = TileType.TONG;
+ const F = TileType.FENG;
+ 
+ let nextId = 1;
+ function hand(spec: Array<[TileType, number]>): Tile[] {
+   return spec.map(([type, value]) => new Tile(type, value, nextId++));
+ }
+@@ -129,11 +130,37 @@
+   });
+ 
+   it('P1：吃返回最优组合下标', () => {
+     const ai = new AIPlayer('P1', 'p1');
+     ai.handTiles = hand([
+       [W, 1], [W, 1], [W, 2], [W, 4], [S, 7], [S, 8], [S, 9],
+       [P, 1], [P, 2], [P, 3], [F, 1], [F, 1], [F, 4],
+     ]);
+     expect(ai.decideCall('chi', tile(W, 3))).to.equal(1);
+   });
++
++  it('P1：打开吃牌听期望开关后 decideCall 选出听期望不低于另一合法吃法的组合', () => {
++    // 与 p1-params「多种吃法同降向听」同一手；无绝张时旧口径两种吃法听期望相同、先出现者胜
++    const tiles = hand([
++      [S, 2], [S, 3], [S, 4],
++      [P, 2], [P, 3], [P, 4],
++      [F, 1], [F, 1],
++      [W, 2], [W, 3], [W, 5], [W, 6], [TileType.JIAN, 1],
++    ]);
++    const target = tile(W, 4);
++    const ai = new AIPlayer('P1', 'p1');
++    ai.handTiles = tiles;
++    ai.setVisibleDiscards([]);
++    ai.setP1Params({ ...DEFAULT_P1_PARAMS, chiTenpaiWaitEase: 1 });
++    const viaAi = ai.decideCall('chi', target);
++    const viaEval = bestChiIndex(tiles, [], target, null, [], {
++      callQualityGate: DEFAULT_P1_PARAMS.callQualityGate,
++      waitEaseWeight: DEFAULT_P1_PARAMS.waitEaseWeight,
++      chiTenpaiWaitEase: 1,
++      visibleDiscards: [],
++    });
++    expect(viaAi).to.equal(viaEval);
++    // 无绝张时吃 [4,5,6] 留 23 万听 1/4 万，听期望高于吃 [2,3,4] 留 56 万听 4/7 万
++    expect(viaAi).to.equal(2);
++  });
+ });
++
+
+### p1-tenpai-ev-switches.test.ts
+--- .superpowers/sdd/2026-01-02-majiang-p1-tenpai-ev-switches/snap-t5-before/p1-tenpai-ev-switches.test.ts	2027-01-02 23:47:09
++++ tests/majiang/p1-tenpai-ev-switches.test.ts	2027-01-02 23:50:05
+@@ -1,14 +1,19 @@
+ import { expect } from 'chai';
+ import { Tile, TileType } from '../../src/majiang/core/tile';
++import { TileSet } from '../../src/majiang/core/rule-types';
++import { RuleEngine } from '../../src/majiang/core/rule-engine';
++import { calculateShanten } from '../../src/majiang/core/shanten';
++import { bestChiIndex } from '../../src/majiang/strategy/heuristics/call-evaluator';
+ import {
+   compareDiscardCandidates,
++  countWaitEaseForHand,
+   DiscardCandidateScore,
+   scoreDiscardCandidates,
+ } from '../../src/majiang/strategy/heuristics/discard-ranker';
+ import { DEFAULT_P1_PARAMS } from '../../src/majiang/strategy/heuristics/p1-params';
+ 
+ let nextId = 1;
+ const dummyTile = () => new Tile(TileType.WAN, 5, nextId++);
+ 
+ const cand = (
+   index: number,
+@@ -273,13 +278,126 @@
+   it('第一刀接近仍比未折算听期望，即使第三刀同时打开', () => {
+     const a = cand(0, 8.2, 2, { waitTurnScore: 0.01 });
+     const b = cand(1, 8.0, 0, { waitTurnScore: 9 });
+     expect(
+       compareDiscardCandidates(a, b, false, {
+         ...DEFAULT_P1_PARAMS,
+         tenpaiNearSafe: 1,
+         waitTurnsScale: 1,
+       })
+     ).to.be.above(0);
++  });
++});
++
++const F = TileType.FENG;
++const J = TileType.JIAN;
++const chiHand = (spec: Array<[TileType, number]>) => spec.map(([t, v]) => new Tile(t, v, nextId++));
++const chiKey = (t: Tile) => `${t.type}-${t.value}`;
++
++/** 与 p1-params「多种吃法同降向听」同一手：吃 4万 后可打孤张听牌 */
++const multiChiFixture = () => {
++  const tiles = chiHand([
++    [S, 2], [S, 3], [S, 4],
++    [P, 2], [P, 3], [P, 4],
++    [F, 1], [F, 1],
++    [W, 2], [W, 3], [W, 5], [W, 6], [J, 1],
++  ]);
++  const target = new Tile(W, 4, nextId++);
++  const noSeven = chiHand([[W, 7], [W, 7], [W, 7], [W, 7]]);
++  return { tiles, target, noSeven };
++};
++
++function chiSeen(hand: Tile[], tile: Tile, visible: Tile[]): Map<string, number> {
++  const seen = new Map<string, number>();
++  const ids = new Set<number>();
++  for (const t of [...hand, tile, ...visible]) {
++    if (ids.has(t.id)) continue;
++    ids.add(t.id);
++    seen.set(chiKey(t), (seen.get(chiKey(t)) ?? 0) + 1);
++  }
++  return seen;
++}
++
++function chiDiscardSeen(discards: Tile[]): Map<string, number> {
++  const m = new Map<string, number>();
++  for (const t of discards) m.set(chiKey(t), (m.get(chiKey(t)) ?? 0) + 1);
++  return m;
++}
++
++/** 该吃法吃进后，所有能听牌的打法里最高的未折算听期望；不能听则 -Infinity */
++function chiComboWaitEase(
++  hand: Tile[],
++  tile: Tile,
++  visible: Tile[],
++  discards: Tile[],
++  chiIndex: number
++): number {
++  const combos = RuleEngine.findChiCombinations(hand, tile);
++  const combo = combos[chiIndex];
++  if (!combo) return Number.NEGATIVE_INFINITY;
++  const rest11 = hand.filter((t) => !combo.includes(t));
++  const postSets: TileSet[] = [{ type: 'CHI', tiles: [...combo, tile] }];
++  const seen = chiSeen(hand, tile, visible);
++  const dSeen = chiDiscardSeen(discards);
++  let best = Number.NEGATIVE_INFINITY;
++  for (let i = 0; i < rest11.length; i++) {
++    const rest = rest11.filter((_, j) => j !== i);
++    if (calculateShanten(rest, 1, null) !== 0) continue;
++    const we = countWaitEaseForHand(rest, postSets, 1, 0, seen, dSeen, null, 1, 0);
++    if (we > best) best = we;
++  }
++  return best;
++}
++
++function legalChiIndexes(hand: Tile[], tile: Tile, visible: Tile[], discards: Tile[]): number[] {
++  return RuleEngine.findChiCombinations(hand, tile)
++    .map((_, i) => i)
++    .filter((i) => Number.isFinite(chiComboWaitEase(hand, tile, visible, discards, i)));
++}
++
++describe('p1-tenpai-ev-switches · 第四刀 吃进听牌与出牌同一套听期望', () => {
++  const onOpts = (discards: Tile[]) => ({
++    callQualityGate: 1,
++    waitEaseWeight: 1,
++    chiTenpaiWaitEase: 1,
++    visibleDiscards: discards,
+   });
++
++  it('开关关时7万绝张多种吃法下标与当前择优相同', () => {
++    const { tiles, target, noSeven } = multiChiFixture();
++    const current = bestChiIndex(tiles, [], target, null, noSeven);
++    const off = bestChiIndex(tiles, [], target, null, noSeven, {
++      callQualityGate: 1,
++      waitEaseWeight: 1,
++      chiTenpaiWaitEase: 0,
++      visibleDiscards: noSeven,
++    });
++    expect(DEFAULT_P1_PARAMS.chiTenpaiWaitEase).to.equal(0);
++    expect(off).to.equal(current);
++  });
++
++  it('开关开且7万绝张时选出组合打出后听期望不低于另一合法吃法', () => {
++    const { tiles, target, noSeven } = multiChiFixture();
++    const chosen = bestChiIndex(tiles, [], target, null, noSeven, onOpts(noSeven));
++    const legal = legalChiIndexes(tiles, target, noSeven, noSeven);
++    expect(legal.length).to.be.at.least(2);
++    expect(legal).to.include(chosen);
++    const chosenEase = chiComboWaitEase(tiles, target, noSeven, noSeven, chosen);
++    for (const other of legal.filter((i) => i !== chosen)) {
++      expect(chosenEase).to.be.at.least(chiComboWaitEase(tiles, target, noSeven, noSeven, other));
++    }
++  });
++
++  it('开关开且同手无绝张时选出组合打出后听期望不低于另一合法吃法', () => {
++    const { tiles, target } = multiChiFixture();
++    const chosen = bestChiIndex(tiles, [], target, null, [], onOpts([]));
++    const legal = legalChiIndexes(tiles, target, [], []);
++    expect(legal.length).to.be.at.least(2);
++    expect(legal).to.include(chosen);
++    const chosenEase = chiComboWaitEase(tiles, target, [], [], chosen);
++    for (const other of legal.filter((i) => i !== chosen)) {
++      expect(chosenEase).to.be.at.least(chiComboWaitEase(tiles, target, [], [], other));
++    }
++  });
+ });
+ 
++
+
+## All src/test status
+ M src/majiang/strategy/agents/ai-player.ts
+ M src/majiang/strategy/heuristics/ai-advisor.ts
+ M src/majiang/strategy/heuristics/call-evaluator.ts
+ M src/majiang/strategy/heuristics/discard-ranker.ts
+ M src/majiang/strategy/heuristics/p1-default-params.ts
+ M src/majiang/strategy/heuristics/p1-params.ts
+ M tests/majiang/call-evaluator.test.ts
+ M tests/majiang/p1-params.test.ts
+?? tests/majiang/p1-tenpai-ev-switches.test.ts

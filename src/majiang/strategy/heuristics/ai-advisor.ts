@@ -816,6 +816,9 @@ function buildPlayerTurnAdvice(
         callQualityGate: profile.p1Params.callQualityGate,
         opponentDefenseModel: profile.p1Params.opponentDefenseModel,
         tableInfo: { tilesLeft, opponentMeldCounts },
+        chiTenpaiWaitEase: profile.p1Params.chiTenpaiWaitEase,
+        waitEaseWeight: profile.p1Params.waitEaseWeight,
+        visibleDiscards,
       };
 
       const passedGang = gangCandidates.find((cand) =>
@@ -1209,6 +1212,9 @@ function buildResponseWindowAdvice(
     callQualityGate: profile.p1Params.callQualityGate,
     opponentDefenseModel: profile.p1Params.opponentDefenseModel,
     tableInfo: { tilesLeft, opponentMeldCounts },
+    chiTenpaiWaitEase: profile.p1Params.chiTenpaiWaitEase,
+    waitEaseWeight: profile.p1Params.waitEaseWeight,
+    visibleDiscards,
   };
   const targetLabel = formatTileLabel(responseTile);
 

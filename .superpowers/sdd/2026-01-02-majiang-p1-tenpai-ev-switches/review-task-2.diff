@@ -1,0 +1,168 @@
+# Review package: task 2 working-tree (no commits)
+
+## Commits
+(none)
+
+## Files changed
+ src/majiang/strategy/heuristics/discard-ranker.ts | 23 ++++++++++++++++++++++-
+ 1 file changed, 22 insertions(+), 1 deletion(-)
+tests/majiang/p1-tenpai-ev-switches.test.ts (new)
+      79 tests/majiang/p1-tenpai-ev-switches.test.ts
+
+## Unexpected extra src/test diffs vs Task 1 end
+src/majiang/strategy/heuristics/discard-ranker.ts
+src/majiang/strategy/heuristics/p1-default-params.ts
+src/majiang/strategy/heuristics/p1-params.ts
+tests/majiang/p1-params.test.ts
+
+## Diff
+### discard-ranker.ts
+--- .superpowers/sdd/2026-01-02-majiang-p1-tenpai-ev-switches/snap-t2-before/discard-ranker.ts	2027-01-02 23:25:22
++++ src/majiang/strategy/heuristics/discard-ranker.ts	2027-01-02 23:27:36
+@@ -337,40 +337,61 @@
+   return score;
+ }
+ 
+ /** 非防守时的排序用有效牌：有易胡度分用易胡度分，有好形分则为 有效牌 + 权重 × 平均听牌张数，否则就是有效牌 */
+ function attackUkeire(c: DiscardCandidateScore, params: P1Params): number {
+   const base = c.waitEaseScore !== undefined ? c.waitEaseScore : c.ukeire;
+   if (c.shapeScore === undefined || c.ukeire === 0) return base;
+   return base + params.shapeLookahead * (c.shapeScore / c.ukeire);
+ }
+ 
++/** 听期望接近：绝对差 ≤ 1 或相对差 ≤ 0.1；双方为 0 视为接近。始终用未折算听期望。 */
++function waitEaseClose(a: number, b: number): boolean {
++  const delta = Math.abs(a - b);
++  if (delta <= 1) return true;
++  const scale = Math.max(Math.abs(a), Math.abs(b));
++  return scale === 0 || delta / scale <= 0.1;
++}
++
+ /**
+  * 候选排序：硬防守（defenseDangerWeight=0）时危险度第一；软防守（>0）时先保向听，同向听按 ukeire - danger*w 折算；
+- * 否则向听 → 综合进攻分（有效牌 / 易胡度 + 好形权重折算）→ 差距在容差内则危险度（earlyShapeTiebreak=2 在 2~3 向听时先比联络）→ 综合进攻分 → 联络/旧权重 → 下标。
++ * 否则向听 →（tenpaiNearSafe 且双方听牌、听期望接近则先比危险度）→ 综合进攻分（有效牌 / 易胡度 + 好形权重折算）→ 差距在容差内则危险度（earlyShapeTiebreak=2 在 2~3 向听时先比联络）→ 综合进攻分 → 联络/旧权重 → 下标。
+  * ponytail: 容差比较不满足传递性，排序结果依赖输入顺序但仍确定；需要严格全序时改为按有效牌分桶。
+  */
+ export function compareDiscardCandidates(
+   a: DiscardCandidateScore,
+   b: DiscardCandidateScore,
+   defense: boolean,
+   params: P1Params,
+   midGameFold = false
+ ): number {
+   if (midGameFold && a.oppDanger !== undefined && b.oppDanger !== undefined) {
+     if (Math.abs(a.oppDanger - b.oppDanger) > 1e-9) return a.oppDanger - b.oppDanger;
+     if (a.shantenAfter !== b.shantenAfter) return a.shantenAfter - b.shantenAfter;
+     if (a.ukeire !== b.ukeire) return b.ukeire - a.ukeire;
+     return a.index - b.index;
+   }
+   if (defense && params.defenseDangerWeight === 0 && a.danger !== b.danger) return a.danger - b.danger;
+   if (a.shantenAfter !== b.shantenAfter) return a.shantenAfter - b.shantenAfter;
++  if (
++    !defense &&
++    !midGameFold &&
++    params.tenpaiNearSafe &&
++    a.shantenAfter === 0 &&
++    b.shantenAfter === 0 &&
++    a.waitEaseScore !== undefined &&
++    b.waitEaseScore !== undefined &&
++    waitEaseClose(a.waitEaseScore, b.waitEaseScore) &&
++    a.danger !== b.danger
++  ) {
++    return a.danger - b.danger;
++  }
+   const ua = defense ? a.ukeire : attackUkeire(a, params);
+   const ub = defense ? b.ukeire : attackUkeire(b, params);
+   if (defense && params.defenseDangerWeight > 0) {
+     const scoreA = a.ukeire - a.danger * params.defenseDangerWeight;
+     const scoreB = b.ukeire - b.danger * params.defenseDangerWeight;
+     if (scoreA !== scoreB) return scoreB - scoreA;
+   } else if (Math.abs(ua - ub) > params.ukeireTolerance) {
+     return ub - ua;
+   }
+   if (!defense && params.earlyShapeTiebreak >= 2 && a.shantenAfter >= 2) {
+
+### p1-tenpai-ev-switches.test.ts (new file)
+--- /dev/null	2027-01-02 23:28:33
++++ tests/majiang/p1-tenpai-ev-switches.test.ts	2027-01-02 23:27:11
+@@ -0,0 +1,79 @@
++import { expect } from 'chai';
++import { Tile, TileType } from '../../src/majiang/core/tile';
++import {
++  compareDiscardCandidates,
++  DiscardCandidateScore,
++} from '../../src/majiang/strategy/heuristics/discard-ranker';
++import { DEFAULT_P1_PARAMS } from '../../src/majiang/strategy/heuristics/p1-params';
++
++let nextId = 1;
++const dummyTile = () => new Tile(TileType.WAN, 5, nextId++);
++
++const cand = (
++  index: number,
++  waitEaseScore: number,
++  danger: number,
++  extra: Partial<DiscardCandidateScore> = {}
++): DiscardCandidateScore => ({
++  index,
++  tile: dummyTile(),
++  shantenAfter: 0,
++  ukeire: 4,
++  danger,
++  legacyValue: 0,
++  waitEaseScore,
++  ...extra,
++});
++
++describe('p1-tenpai-ev-switches · 第一刀听牌近分先避炮', () => {
++  it('开关关时双方听牌近分仍由更高听期望胜出', () => {
++    const a = cand(0, 8.2, 2);
++    const b = cand(1, 8.0, 0);
++    expect(compareDiscardCandidates(a, b, false, { ...DEFAULT_P1_PARAMS, tenpaiNearSafe: 0 })).to.be.below(0);
++  });
++
++  it('开关开时双方听牌近分改打更安全的张', () => {
++    const a = cand(0, 8.2, 2);
++    const b = cand(1, 8.0, 0);
++    expect(compareDiscardCandidates(a, b, false, { ...DEFAULT_P1_PARAMS, tenpaiNearSafe: 1 })).to.be.above(0);
++  });
++
++  it('开关开但听期望差得远时仍由更高听期望胜出', () => {
++    const a = cand(0, 12, 2);
++    const b = cand(1, 6, 0);
++    expect(compareDiscardCandidates(a, b, false, { ...DEFAULT_P1_PARAMS, tenpaiNearSafe: 1 })).to.be.below(0);
++  });
++
++  it('开关开时相对差不超过一成也视为接近并改打更安全的张', () => {
++    // |20-18.5|=1.5>1，相对差 1.5/20=0.075≤0.1
++    const a = cand(0, 20, 2);
++    const b = cand(1, 18.5, 0);
++    expect(compareDiscardCandidates(a, b, false, { ...DEFAULT_P1_PARAMS, tenpaiNearSafe: 1 })).to.be.above(0);
++  });
++
++  it('开关开时近分但危险度相同仍由更高听期望胜出', () => {
++    const a = cand(0, 8.2, 1);
++    const b = cand(1, 8.0, 1);
++    expect(compareDiscardCandidates(a, b, false, { ...DEFAULT_P1_PARAMS, tenpaiNearSafe: 1 })).to.be.below(0);
++  });
++
++  it('防守排序即使听期望接近也不插入第一刀', () => {
++    const a = cand(0, 8.2, 2, { ukeire: 20 });
++    const b = cand(1, 8.0, 0, { ukeire: 10 });
++    expect(
++      compareDiscardCandidates(a, b, true, {
++        ...DEFAULT_P1_PARAMS,
++        tenpaiNearSafe: 1,
++        defenseDangerWeight: 1,
++      })
++    ).to.be.below(0);
++  });
++
++  it('中盘弃和排序即使听期望接近也不插入第一刀', () => {
++    const a = cand(0, 8.2, 2);
++    const b = cand(1, 8.0, 0);
++    expect(
++      compareDiscardCandidates(a, b, false, { ...DEFAULT_P1_PARAMS, tenpaiNearSafe: 1 }, true)
++    ).to.be.below(0);
++  });
++});

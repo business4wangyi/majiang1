@@ -7,6 +7,7 @@ import { WinConditions } from '../../core/win-conditions/win-conditions-main';
 import { calculateShanten, sevenPairsShanten } from '../../core/shanten';
 import {
   countUkeireForHand,
+  countWaitEaseForHand,
   evaluateTenpaiAuthoritativeEV,
   scoreHandShapeQuality,
 } from './discard-ranker';
@@ -20,6 +21,12 @@ export interface CallEvalOptions {
   opponentDefenseModel?: number;
   /** 桌面信息（用于早/中/残局判断与补杠抢杠风险控制） */
   tableInfo?: { tilesLeft: number; opponentMeldCounts: number[] } | null;
+  /** 吃进听牌时改用与出牌同一套听期望：0 关闭，1 开启 */
+  chiTenpaiWaitEase?: number;
+  /** 听牌易胡度加权，与出牌 waitEaseWeight 同口径 */
+  waitEaseWeight?: number;
+  /** 牌河弃牌（仅用于听期望 discardSeen；副露仍走 visibleTiles） */
+  visibleDiscards?: Tile[];
 }
 
 function isInDefenseFoldZone(
@@ -77,24 +84,61 @@ function buildSeenDedup(hand: Tile[], sets: TileSet[], tile: Tile, visibleTiles?
   return seen;
 }
 
-/** 鸣牌后还要打一张：返回打出后的最小向听、该最小向听下的最大有效牌数与最优残手 */
+function countDiscardSeen(visibleDiscards?: Tile[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const t of visibleDiscards ?? []) {
+    const k = tileKey(t);
+    m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  return m;
+}
+
+type ChiTenpaiWaitCtx = {
+  revealedSets: TileSet[];
+  discardSeen: Map<string, number>;
+  waitEaseWeight: number;
+};
+
+/** 鸣牌后还要打一张：返回打出后的最小向听、该最小向听下的最大有效牌数与最优残手；吃进听牌且第四刀打开时按未折算听期望选残手 */
 function bestAfterDiscard(
   hand: Tile[],
   meldCount: number,
   ghost: Ghost,
-  seen: Map<string, number>
+  seen: Map<string, number>,
+  chiWait?: ChiTenpaiWaitCtx
 ): { shanten: number; ukeire: number; bestRest: Tile[] } {
   let bestShanten = Infinity;
   let bestUkeire = 0;
+  let bestWaitEase = -Infinity;
   let bestRest: Tile[] = hand;
   for (let i = 0; i < hand.length; i++) {
     const rest = hand.filter((_, j) => j !== i);
     const sh = calculateShanten(rest, meldCount, ghost);
     if (sh > bestShanten) continue;
     const uk = countUkeireForHand(rest, meldCount, sh, seen, ghost);
+    if (chiWait && sh === 0) {
+      const we = countWaitEaseForHand(
+        rest,
+        chiWait.revealedSets,
+        meldCount,
+        0,
+        seen,
+        chiWait.discardSeen,
+        ghost,
+        chiWait.waitEaseWeight
+      );
+      if (sh < bestShanten || we > bestWaitEase || (we === bestWaitEase && uk > bestUkeire)) {
+        bestShanten = sh;
+        bestUkeire = uk;
+        bestWaitEase = we;
+        bestRest = rest;
+      }
+      continue;
+    }
     if (sh < bestShanten || uk > bestUkeire) {
       bestShanten = sh;
       bestUkeire = uk;
+      bestWaitEase = -Infinity;
       bestRest = rest;
     }
   }
@@ -245,6 +289,9 @@ export function bestChiIndex(
   const inFoldZone = isInDefenseFoldZone(defenseLevel, baseShanten, options?.tableInfo);
   const protectSevenPairs =
     gateLevel > 0 && sets.length === 0 && !ghost && tilesLeft > 24 && sevenPairsShanten(hand) <= 1;
+  const useChiWaitEase = (options?.chiTenpaiWaitEase ?? 0) > 0;
+  const waitEaseWeight = options?.waitEaseWeight ?? 0;
+  const discardSeen = countDiscardSeen(options?.visibleDiscards);
 
   let bestShanten = baseShanten;
   let bestScore = -Infinity;
@@ -252,11 +299,17 @@ export function bestChiIndex(
   let bestIndex = -1;
   RuleEngine.findChiCombinations(hand, tile).forEach((combo, index) => {
     const rest = hand.filter((t) => !combo.includes(t));
-    const after = bestAfterDiscard(rest, sets.length + 1, ghost, seen);
+    const postSets: TileSet[] = [...sets, { type: 'CHI', tiles: [...combo, tile] }];
+    const after = bestAfterDiscard(
+      rest,
+      sets.length + 1,
+      ghost,
+      seen,
+      useChiWaitEase ? { revealedSets: postSets, discardSeen, waitEaseWeight } : undefined
+    );
     if (after.shanten >= baseShanten || after.ukeire <= 0) return;
     if (after.shanten >= 1 && inFoldZone) return;
 
-    const postSets: TileSet[] = [...sets, { type: 'CHI', tiles: [...combo, tile] }];
     const tenpaiEv =
       gateLevel > 0 && after.shanten === 0
         ? evaluateTenpaiAuthoritativeEV(after.bestRest, postSets, postSets.length, seen, ghost)
@@ -285,7 +338,21 @@ export function bestChiIndex(
         return;
       }
     }
-    const candidateScore = tenpaiEv !== null ? tenpaiEv.evScore : after.ukeire;
+    const candidateScore =
+      useChiWaitEase && after.shanten === 0
+        ? countWaitEaseForHand(
+            after.bestRest,
+            postSets,
+            postSets.length,
+            0,
+            seen,
+            discardSeen,
+            ghost,
+            waitEaseWeight
+          )
+        : tenpaiEv !== null
+          ? tenpaiEv.evScore
+          : after.ukeire;
     const shape =
       gateLevel > 0
         ? scoreHandShapeQuality(after.bestRest, postSets, seen)

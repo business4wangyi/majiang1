@@ -43,6 +43,10 @@ export interface DiscardCandidateScore {
   shapeScore?: number;
   /** 仅 waitEaseWeight > 0 且打出后听牌（或 1 向听全量模式）时有值：按本仓真实被打出概率加权的待牌分 */
   waitEaseScore?: number;
+  /** 仅 waitTurnsScale > 0 且打出后听牌时有值：听期望按剩余巡数折成的命中期望 */
+  waitTurnScore?: number;
+  /** 仅 oneShantenWaitLookahead > 0 且打出后 1 向听时有值：有效牌摸进后最佳听口听期望按剩余张数加权 */
+  waitLookaheadScore?: number;
   /** 仅 earlyShapeTiebreak > 0 时有值：手牌活邻张联络、搭子质量与缺一门潜质（越高越好） */
   shapeQuality?: number;
   /** 仅 opponentDefenseModel > 0 时有值：按分家现物+副露威胁算出的放铳危险度（越低越安全） */
@@ -125,6 +129,51 @@ function shapeScoreForHand(
       const tenpai = trial.filter((_, i) => i !== j);
       if (calculateShanten(tenpai, meldCount, ghost) !== 0) continue;
       best = Math.max(best, countUkeireForHand(tenpai, meldCount, 0, seenAfter, ghost));
+    }
+    total += left * best;
+  }
+  return total;
+}
+
+/** 1 向听残手：对每种有效牌，摸进后取听期望最高的听牌打法，按剩余张数加权。听口质量用 countWaitEaseForHand，不是听牌张数。 */
+function waitLookaheadScoreForHand(
+  rest: Tile[],
+  revealedSets: TileSet[],
+  meldCount: number,
+  seen: Map<string, number>,
+  discardSeen: Map<string, number>,
+  ghost: GhostIdentity | null,
+  waitEaseWeight: number
+): number {
+  let total = 0;
+  const trial = [...rest, ALL_KINDS[0]];
+  for (const drawn of ALL_KINDS) {
+    trial[rest.length] = drawn;
+    const key = tileKey(drawn);
+    const left = Math.max(0, 4 - (seen.get(key) ?? 0));
+    if (left === 0 || calculateShanten(trial, meldCount, ghost) >= 1) continue;
+    const seenAfter = new Map(seen).set(key, (seen.get(key) ?? 0) + 1);
+    let best = 0;
+    const tried = new Set<string>();
+    for (let j = 0; j < trial.length; j++) {
+      const dropKey = tileKey(trial[j]);
+      if (tried.has(dropKey)) continue;
+      tried.add(dropKey);
+      const tenpai = trial.filter((_, i) => i !== j);
+      if (calculateShanten(tenpai, meldCount, ghost) !== 0) continue;
+      best = Math.max(
+        best,
+        countWaitEaseForHand(
+          tenpai,
+          revealedSets,
+          meldCount,
+          0,
+          seenAfter,
+          discardSeen,
+          ghost,
+          waitEaseWeight
+        )
+      );
     }
     total += left * best;
   }
@@ -337,16 +386,40 @@ export function scoreHandShapeQuality(
   return score;
 }
 
-/** 非防守时的排序用有效牌：有易胡度分用易胡度分，有好形分则为 有效牌 + 权重 × 平均听牌张数，否则就是有效牌 */
+/** 未见牌数：全部牌种 Σ max(0, 4 − 已见)，至少为 1 */
+function countUnseenTiles(seen: Map<string, number>): number {
+  let total = 0;
+  for (const t of ALL_KINDS) total += Math.max(0, 4 - (seen.get(tileKey(t)) ?? 0));
+  return Math.max(1, total);
+}
+
+/** 听期望按剩余巡数折成命中期望；有效听张为 0 时为 0 */
+function scaleWaitByTurns(waitEase: number, liveWait: number, tilesLeft: number, unseen: number): number {
+  if (liveWait <= 0) return 0;
+  const turns = Math.max(1, Math.floor(tilesLeft / 4));
+  const hit = 1 - Math.pow(1 - Math.min(liveWait, unseen) / unseen, turns);
+  return hit * (waitEase / liveWait);
+}
+
+/** 非防守时的排序用有效牌：有折算分用折算分，否则有易胡度分用易胡度分；有好形分则再加权重 × 平均听牌张数 */
 function attackUkeire(c: DiscardCandidateScore, params: P1Params): number {
-  const base = c.waitEaseScore !== undefined ? c.waitEaseScore : c.ukeire;
+  const base =
+    c.waitTurnScore !== undefined ? c.waitTurnScore : c.waitEaseScore !== undefined ? c.waitEaseScore : c.ukeire;
   if (c.shapeScore === undefined || c.ukeire === 0) return base;
   return base + params.shapeLookahead * (c.shapeScore / c.ukeire);
 }
 
+/** 听期望接近：绝对差 ≤ 1 或相对差 ≤ 0.1；双方为 0 视为接近。始终用未折算听期望。 */
+function waitEaseClose(a: number, b: number): boolean {
+  const delta = Math.abs(a - b);
+  if (delta <= 1) return true;
+  const scale = Math.max(Math.abs(a), Math.abs(b));
+  return scale === 0 || delta / scale <= 0.1;
+}
+
 /**
  * 候选排序：硬防守（defenseDangerWeight=0）时危险度第一；软防守（>0）时先保向听，同向听按 ukeire - danger*w 折算；
- * 否则向听 → 综合进攻分（有效牌 / 易胡度 + 好形权重折算）→ 差距在容差内则危险度（earlyShapeTiebreak=2 在 2~3 向听时先比联络）→ 综合进攻分 → 联络/旧权重 → 下标。
+ * 否则向听 →（tenpaiNearSafe 且双方听牌、听期望接近则先比危险度）→（oneShantenWaitLookahead 且双方 1 向听、有效牌差 ≤ 1 则先比前瞻听口）→ 综合进攻分（有效牌 / 易胡度 + 好形权重折算）→ 差距在容差内则危险度（earlyShapeTiebreak=2 在 2~3 向听时先比联络）→ 综合进攻分 → 联络/旧权重 → 下标。
  * ponytail: 容差比较不满足传递性，排序结果依赖输入顺序但仍确定；需要严格全序时改为按有效牌分桶。
  */
 export function compareDiscardCandidates(
@@ -364,6 +437,31 @@ export function compareDiscardCandidates(
   }
   if (defense && params.defenseDangerWeight === 0 && a.danger !== b.danger) return a.danger - b.danger;
   if (a.shantenAfter !== b.shantenAfter) return a.shantenAfter - b.shantenAfter;
+  if (
+    !defense &&
+    !midGameFold &&
+    params.tenpaiNearSafe &&
+    a.shantenAfter === 0 &&
+    b.shantenAfter === 0 &&
+    a.waitEaseScore !== undefined &&
+    b.waitEaseScore !== undefined &&
+    waitEaseClose(a.waitEaseScore, b.waitEaseScore) &&
+    a.danger !== b.danger
+  ) {
+    return a.danger - b.danger;
+  }
+  if (
+    !defense &&
+    params.oneShantenWaitLookahead &&
+    a.shantenAfter === 1 &&
+    b.shantenAfter === 1 &&
+    Math.abs(a.ukeire - b.ukeire) <= 1 &&
+    a.waitLookaheadScore !== undefined &&
+    b.waitLookaheadScore !== undefined &&
+    a.waitLookaheadScore !== b.waitLookaheadScore
+  ) {
+    return b.waitLookaheadScore - a.waitLookaheadScore;
+  }
   const ua = defense ? a.ukeire : attackUkeire(a, params);
   const ub = defense ? b.ukeire : attackUkeire(b, params);
   if (defense && params.defenseDangerWeight > 0) {
@@ -397,12 +495,16 @@ export function scoreDiscardCandidates(
   const { handTiles, revealedSets } = ctx;
   const ghost = ctx.ghost ?? null;
   const seen = countSeen(ctx);
-  const discardSeen = params.waitEaseWeight > 0 ? countDiscardSeen(ctx.visibleDiscards) : null;
+  const discardSeen =
+    params.waitEaseWeight > 0 || params.oneShantenWaitLookahead > 0
+      ? countDiscardSeen(ctx.visibleDiscards)
+      : null;
   const useOppModel =
     params.opponentDefenseModel > 0 &&
     Array.isArray(ctx.opponentSnapshots) &&
     ctx.opponentSnapshots.length > 0;
   const tilesLeft = ctx.tilesLeft ?? 50;
+  const unseen = countUnseenTiles(seen);
   const oppThreat = useOppModel
     ? assessOpponentThreat(ctx.opponentSnapshots!, tilesLeft)
     : undefined;
@@ -415,6 +517,8 @@ export function scoreDiscardCandidates(
       danger: number;
       shapeScore?: number;
       waitEaseScore?: number;
+      waitTurnScore?: number;
+      waitLookaheadScore?: number;
       shapeQuality?: number;
       oppDanger?: number;
     }
@@ -461,6 +565,22 @@ export function scoreDiscardCandidates(
             ? shapeScoreForHand(rest, meldCount, seen, ghost)
             : undefined,
         waitEaseScore,
+        waitTurnScore:
+          params.waitTurnsScale > 0 && shantenAfter === 0 && waitEaseScore !== undefined
+            ? scaleWaitByTurns(waitEaseScore, ukeire, tilesLeft, unseen)
+            : undefined,
+        waitLookaheadScore:
+          params.oneShantenWaitLookahead > 0 && shantenAfter === 1 && discardSeen !== null
+            ? waitLookaheadScoreForHand(
+                rest,
+                revealedSets,
+                meldCount,
+                seen,
+                discardSeen,
+                ghost,
+                params.waitEaseWeight
+              )
+            : undefined,
         shapeQuality:
           params.earlyShapeTiebreak > 0 ? scoreHandShapeQuality(rest, revealedSets, seen) : undefined,
         oppDanger: useOppModel
@@ -469,7 +589,17 @@ export function scoreDiscardCandidates(
       };
       byKind.set(tileKey(tile), cached);
     }
-    const { shantenAfter, ukeire, danger, shapeScore, waitEaseScore, shapeQuality, oppDanger } = cached;
+    const {
+      shantenAfter,
+      ukeire,
+      danger,
+      shapeScore,
+      waitEaseScore,
+      waitTurnScore,
+      waitLookaheadScore,
+      shapeQuality,
+      oppDanger,
+    } = cached;
     return {
       index,
       tile,
@@ -479,6 +609,8 @@ export function scoreDiscardCandidates(
       legacyValue: legacyValueAt(index, tile),
       shapeScore,
       waitEaseScore,
+      waitTurnScore,
+      waitLookaheadScore,
       shapeQuality,
       oppDanger,
     };

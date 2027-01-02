@@ -31,6 +31,10 @@ describe('p1-params · 默认值与搜索范围', () => {
       waitEaseWeight: 1,
       earlyShapeTiebreak: 1,
       opponentDefenseModel: 2,
+      tenpaiNearSafe: 0,
+      oneShantenWaitLookahead: 0,
+      waitTurnsScale: 0,
+      chiTenpaiWaitEase: 0,
     });
   });
 
@@ -49,6 +53,10 @@ describe('p1-params · 默认值与搜索范围', () => {
       waitEaseWeight: { min: 0, max: 2, step: 1 },
       earlyShapeTiebreak: { min: 0, max: 2, step: 1 },
       opponentDefenseModel: { min: 0, max: 3, step: 1 },
+      tenpaiNearSafe: { min: 0, max: 1, step: 1 },
+      oneShantenWaitLookahead: { min: 0, max: 1, step: 1 },
+      waitTurnsScale: { min: 0, max: 1, step: 1 },
+      chiTenpaiWaitEase: { min: 0, max: 1, step: 1 },
     });
     for (const k of Object.keys(P1_PARAM_SPACE) as Array<keyof P1Params>) {
       const { min, max, step } = P1_PARAM_SPACE[k];

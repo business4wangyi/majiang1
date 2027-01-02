@@ -82,6 +82,9 @@ export class AIPlayer extends Player {
       callQualityGate: this.p1Params.callQualityGate,
       opponentDefenseModel: this.p1Params.opponentDefenseModel,
       tableInfo: this.tableInfo,
+      chiTenpaiWaitEase: this.p1Params.chiTenpaiWaitEase,
+      waitEaseWeight: this.p1Params.waitEaseWeight,
+      visibleDiscards: this.visibleDiscards,
     };
     if (action === 'chi') return bestChiIndex(this.handTiles, sets, tile, this.ghostTile, visibleTiles, callOptions);
     if (action === 'peng') return shouldPeng(this.handTiles, sets, tile, this.ghostTile, visibleTiles, callOptions);

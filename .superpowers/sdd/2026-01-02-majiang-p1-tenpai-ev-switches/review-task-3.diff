@@ -1,0 +1,403 @@
+# Review package: task 3 working-tree (no commits)
+
+## Commits
+(none)
+
+## Files changed
+ src/majiang/strategy/heuristics/discard-ranker.ts | 104 +++++++++++++++++++++-
+ 1 file changed, 101 insertions(+), 3 deletions(-)
+
+## All src/test diffs vs HEAD (includes Task 1-2)
+src/majiang/strategy/heuristics/discard-ranker.ts
+src/majiang/strategy/heuristics/p1-default-params.ts
+src/majiang/strategy/heuristics/p1-params.ts
+tests/majiang/p1-params.test.ts
+ M src/majiang/strategy/heuristics/discard-ranker.ts
+ M src/majiang/strategy/heuristics/p1-default-params.ts
+ M src/majiang/strategy/heuristics/p1-params.ts
+ M tests/majiang/p1-params.test.ts
+?? tests/majiang/p1-tenpai-ev-switches.test.ts
+
+## Diff vs Task 2 snapshot
+### discard-ranker.ts
+--- .superpowers/sdd/2026-01-02-majiang-p1-tenpai-ev-switches/snap-t3-before/discard-ranker.ts	2027-01-02 23:31:29
++++ src/majiang/strategy/heuristics/discard-ranker.ts	2027-01-02 23:33:40
+@@ -36,20 +36,22 @@
+   index: number;
+   tile: Tile;
+   shantenAfter: number;
+   ukeire: number;
+   danger: number;
+   legacyValue: number;
+   /** 仅好形权重大于 0 且打出后 1 向听时有值：Σ 有效牌剩余张数 × 摸进后最佳听牌的可胡张数 */
+   shapeScore?: number;
+   /** 仅 waitEaseWeight > 0 且打出后听牌（或 1 向听全量模式）时有值：按本仓真实被打出概率加权的待牌分 */
+   waitEaseScore?: number;
++  /** 仅 oneShantenWaitLookahead > 0 且打出后 1 向听时有值：有效牌摸进后最佳听口听期望按剩余张数加权 */
++  waitLookaheadScore?: number;
+   /** 仅 earlyShapeTiebreak > 0 时有值：手牌活邻张联络、搭子质量与缺一门潜质（越高越好） */
+   shapeQuality?: number;
+   /** 仅 opponentDefenseModel > 0 时有值：按分家现物+副露威胁算出的放铳危险度（越低越安全） */
+   oppDanger?: number;
+ }
+ 
+ const SUIT_MAX: Partial<Record<TileType, number>> = {
+   [TileType.WAN]: 9,
+   [TileType.TIAO]: 9,
+   [TileType.TONG]: 9,
+@@ -124,20 +126,65 @@
+       tried.add(dropKey);
+       const tenpai = trial.filter((_, i) => i !== j);
+       if (calculateShanten(tenpai, meldCount, ghost) !== 0) continue;
+       best = Math.max(best, countUkeireForHand(tenpai, meldCount, 0, seenAfter, ghost));
+     }
+     total += left * best;
+   }
+   return total;
+ }
+ 
++/** 1 向听残手：对每种有效牌，摸进后取听期望最高的听牌打法，按剩余张数加权。听口质量用 countWaitEaseForHand，不是听牌张数。 */
++function waitLookaheadScoreForHand(
++  rest: Tile[],
++  revealedSets: TileSet[],
++  meldCount: number,
++  seen: Map<string, number>,
++  discardSeen: Map<string, number>,
++  ghost: GhostIdentity | null,
++  waitEaseWeight: number
++): number {
++  let total = 0;
++  const trial = [...rest, ALL_KINDS[0]];
++  for (const drawn of ALL_KINDS) {
++    trial[rest.length] = drawn;
++    const key = tileKey(drawn);
++    const left = Math.max(0, 4 - (seen.get(key) ?? 0));
++    if (left === 0 || calculateShanten(trial, meldCount, ghost) >= 1) continue;
++    const seenAfter = new Map(seen).set(key, (seen.get(key) ?? 0) + 1);
++    let best = 0;
++    const tried = new Set<string>();
++    for (let j = 0; j < trial.length; j++) {
++      const dropKey = tileKey(trial[j]);
++      if (tried.has(dropKey)) continue;
++      tried.add(dropKey);
++      const tenpai = trial.filter((_, i) => i !== j);
++      if (calculateShanten(tenpai, meldCount, ghost) !== 0) continue;
++      best = Math.max(
++        best,
++        countWaitEaseForHand(
++          tenpai,
++          revealedSets,
++          meldCount,
++          0,
++          seenAfter,
++          discardSeen,
++          ghost,
++          waitEaseWeight
++        )
++      );
++    }
++    total += left * best;
++  }
++  return total;
++}
++
+ function tileKey(t: Tile): string {
+   return `${t.type}-${t.value}`;
+ }
+ 
+ function scoreDanger(tile: Tile, visibleDiscards: Tile[] | undefined, params: P1Params): number {
+   const seen = new Set((visibleDiscards ?? []).map(tileKey));
+   if (seen.has(tileKey(tile))) return 0;
+   if (tile.type === TileType.FENG || tile.type === TileType.JIAN) return params.dangerHonor;
+   if (tile.value === 1 || tile.value === 9) return params.dangerSuit;
+   return params.dangerMiddle;
+@@ -347,21 +394,21 @@
+ /** 听期望接近：绝对差 ≤ 1 或相对差 ≤ 0.1；双方为 0 视为接近。始终用未折算听期望。 */
+ function waitEaseClose(a: number, b: number): boolean {
+   const delta = Math.abs(a - b);
+   if (delta <= 1) return true;
+   const scale = Math.max(Math.abs(a), Math.abs(b));
+   return scale === 0 || delta / scale <= 0.1;
+ }
+ 
+ /**
+  * 候选排序：硬防守（defenseDangerWeight=0）时危险度第一；软防守（>0）时先保向听，同向听按 ukeire - danger*w 折算；
+- * 否则向听 →（tenpaiNearSafe 且双方听牌、听期望接近则先比危险度）→ 综合进攻分（有效牌 / 易胡度 + 好形权重折算）→ 差距在容差内则危险度（earlyShapeTiebreak=2 在 2~3 向听时先比联络）→ 综合进攻分 → 联络/旧权重 → 下标。
++ * 否则向听 →（tenpaiNearSafe 且双方听牌、听期望接近则先比危险度）→（oneShantenWaitLookahead 且双方 1 向听、有效牌差 ≤ 1 则先比前瞻听口）→ 综合进攻分（有效牌 / 易胡度 + 好形权重折算）→ 差距在容差内则危险度（earlyShapeTiebreak=2 在 2~3 向听时先比联络）→ 综合进攻分 → 联络/旧权重 → 下标。
+  * ponytail: 容差比较不满足传递性，排序结果依赖输入顺序但仍确定；需要严格全序时改为按有效牌分桶。
+  */
+ export function compareDiscardCandidates(
+   a: DiscardCandidateScore,
+   b: DiscardCandidateScore,
+   defense: boolean,
+   params: P1Params,
+   midGameFold = false
+ ): number {
+   if (midGameFold && a.oppDanger !== undefined && b.oppDanger !== undefined) {
+@@ -377,20 +424,32 @@
+     !midGameFold &&
+     params.tenpaiNearSafe &&
+     a.shantenAfter === 0 &&
+     b.shantenAfter === 0 &&
+     a.waitEaseScore !== undefined &&
+     b.waitEaseScore !== undefined &&
+     waitEaseClose(a.waitEaseScore, b.waitEaseScore) &&
+     a.danger !== b.danger
+   ) {
+     return a.danger - b.danger;
++  }
++  if (
++    !defense &&
++    params.oneShantenWaitLookahead &&
++    a.shantenAfter === 1 &&
++    b.shantenAfter === 1 &&
++    Math.abs(a.ukeire - b.ukeire) <= 1 &&
++    a.waitLookaheadScore !== undefined &&
++    b.waitLookaheadScore !== undefined &&
++    a.waitLookaheadScore !== b.waitLookaheadScore
++  ) {
++    return b.waitLookaheadScore - a.waitLookaheadScore;
+   }
+   const ua = defense ? a.ukeire : attackUkeire(a, params);
+   const ub = defense ? b.ukeire : attackUkeire(b, params);
+   if (defense && params.defenseDangerWeight > 0) {
+     const scoreA = a.ukeire - a.danger * params.defenseDangerWeight;
+     const scoreB = b.ukeire - b.danger * params.defenseDangerWeight;
+     if (scoreA !== scoreB) return scoreB - scoreA;
+   } else if (Math.abs(ua - ub) > params.ukeireTolerance) {
+     return ub - ua;
+   }
+@@ -411,38 +470,42 @@
+ }
+ 
+ export function scoreDiscardCandidates(
+   ctx: DiscardRankContext,
+   legacyValueAt: (index: number, tile: Tile) => number = () => 0
+ ): DiscardCandidateScore[] {
+   const params = ctx.params ?? DEFAULT_P1_PARAMS;
+   const { handTiles, revealedSets } = ctx;
+   const ghost = ctx.ghost ?? null;
+   const seen = countSeen(ctx);
+-  const discardSeen = params.waitEaseWeight > 0 ? countDiscardSeen(ctx.visibleDiscards) : null;
++  const discardSeen =
++    params.waitEaseWeight > 0 || params.oneShantenWaitLookahead > 0
++      ? countDiscardSeen(ctx.visibleDiscards)
++      : null;
+   const useOppModel =
+     params.opponentDefenseModel > 0 &&
+     Array.isArray(ctx.opponentSnapshots) &&
+     ctx.opponentSnapshots.length > 0;
+   const tilesLeft = ctx.tilesLeft ?? 50;
+   const oppThreat = useOppModel
+     ? assessOpponentThreat(ctx.opponentSnapshots!, tilesLeft)
+     : undefined;
+   const meldCount = revealedSets.length;
+   const byKind = new Map<
+     string,
+     {
+       shantenAfter: number;
+       ukeire: number;
+       danger: number;
+       shapeScore?: number;
+       waitEaseScore?: number;
++      waitLookaheadScore?: number;
+       shapeQuality?: number;
+       oppDanger?: number;
+     }
+   >();
+   const scores: DiscardCandidateScore[] = handTiles.map((tile, index) => {
+     let cached = byKind.get(tileKey(tile));
+     if (!cached) {
+       const rest = handTiles.filter((_, i) => i !== index);
+       const shantenAfter = calculateShanten(rest, meldCount, ghost);
+       const ukeire = countUkeireForHand(rest, meldCount, shantenAfter, seen, ghost);
+@@ -475,38 +538,52 @@
+           : undefined;
+       cached = {
+         shantenAfter,
+         ukeire,
+         danger: discardDanger,
+         shapeScore:
+           params.shapeLookahead > 0 && shantenAfter === 1
+             ? shapeScoreForHand(rest, meldCount, seen, ghost)
+             : undefined,
+         waitEaseScore,
++        waitLookaheadScore:
++          params.oneShantenWaitLookahead > 0 && shantenAfter === 1 && discardSeen !== null
++            ? waitLookaheadScoreForHand(
++                rest,
++                revealedSets,
++                meldCount,
++                seen,
++                discardSeen,
++                ghost,
++                params.waitEaseWeight
++              )
++            : undefined,
+         shapeQuality:
+           params.earlyShapeTiebreak > 0 ? scoreHandShapeQuality(rest, revealedSets, seen) : undefined,
+         oppDanger: useOppModel
+           ? scoreOpponentDanger(tile, ctx.opponentSnapshots!, seen, tilesLeft, oppThreat)
+           : undefined,
+       };
+       byKind.set(tileKey(tile), cached);
+     }
+-    const { shantenAfter, ukeire, danger, shapeScore, waitEaseScore, shapeQuality, oppDanger } = cached;
++    const { shantenAfter, ukeire, danger, shapeScore, waitEaseScore, waitLookaheadScore, shapeQuality, oppDanger } =
++      cached;
+     return {
+       index,
+       tile,
+       shantenAfter,
+       ukeire,
+       danger,
+       legacyValue: legacyValueAt(index, tile),
+       shapeScore,
+       waitEaseScore,
++      waitLookaheadScore,
+       shapeQuality,
+       oppDanger,
+     };
+   });
+ 
+   let midGameFold = false;
+   if (useOppModel && oppThreat && params.opponentDefenseModel >= 2 && scores.length > 0) {
+     let minSh = Infinity;
+     let bestUkAtMin = 0;
+     let bestAtMin: DiscardCandidateScore = scores[0];
+
+### p1-tenpai-ev-switches.test.ts
+--- .superpowers/sdd/2026-01-02-majiang-p1-tenpai-ev-switches/snap-t3-before/p1-tenpai-ev-switches.test.ts	2027-01-02 23:31:29
++++ tests/majiang/p1-tenpai-ev-switches.test.ts	2027-01-02 23:34:42
+@@ -1,15 +1,16 @@
+ import { expect } from 'chai';
+ import { Tile, TileType } from '../../src/majiang/core/tile';
+ import {
+   compareDiscardCandidates,
+   DiscardCandidateScore,
++  scoreDiscardCandidates,
+ } from '../../src/majiang/strategy/heuristics/discard-ranker';
+ import { DEFAULT_P1_PARAMS } from '../../src/majiang/strategy/heuristics/p1-params';
+ 
+ let nextId = 1;
+ const dummyTile = () => new Tile(TileType.WAN, 5, nextId++);
+ 
+ const cand = (
+   index: number,
+   waitEaseScore: number,
+   danger: number,
+@@ -70,10 +71,114 @@
+   });
+ 
+   it('中盘弃和排序即使听期望接近也不插入第一刀', () => {
+     const a = cand(0, 8.2, 2);
+     const b = cand(1, 8.0, 0);
+     expect(
+       compareDiscardCandidates(a, b, false, { ...DEFAULT_P1_PARAMS, tenpaiNearSafe: 1 }, true)
+     ).to.be.below(0);
+   });
+ });
++
++const W = TileType.WAN;
++const S = TileType.TIAO;
++const P = TileType.TONG;
++const oneShantenHand = (spec: Array<[TileType, number]>) => spec.map(([t, v]) => new Tile(t, v, nextId++));
++
++const oneShantenCand = (
++  index: number,
++  waitLookaheadScore: number,
++  extra: Partial<DiscardCandidateScore> = {}
++): DiscardCandidateScore => ({
++  index,
++  tile: dummyTile(),
++  shantenAfter: 1,
++  ukeire: 10,
++  danger: 1,
++  legacyValue: 0,
++  waitLookaheadScore,
++  ...extra,
++});
++
++describe('p1-tenpai-ev-switches · 第二刀 1 向听看将来听口质量', () => {
++  // 与 p1-params 好形夹具同一手：打 7万 后为 1 向听
++  const oneShantenTiles = () =>
++    oneShantenHand([
++      [W, 6], [W, 7], [W, 7],
++      [S, 1], [S, 1], [S, 1], [S, 2], [S, 3],
++      [P, 2], [P, 3], [P, 4], [P, 5], [P, 5], [P, 6],
++    ]);
++
++  it('开关关时双方 1 向听有效牌相同仍按下标序', () => {
++    const a = oneShantenCand(0, 20);
++    const b = oneShantenCand(1, 40);
++    expect(DEFAULT_P1_PARAMS.shapeLookahead).to.equal(0);
++    expect(
++      compareDiscardCandidates(a, b, false, {
++        ...DEFAULT_P1_PARAMS,
++        oneShantenWaitLookahead: 0,
++        shapeLookahead: 0,
++      })
++    ).to.be.below(0);
++  });
++
++  it('开关开且好形权重为 0 时有效牌接近则高前瞻分胜', () => {
++    const a = oneShantenCand(0, 20);
++    const b = oneShantenCand(1, 40);
++    expect(DEFAULT_P1_PARAMS.shapeLookahead).to.equal(0);
++    expect(
++      compareDiscardCandidates(a, b, false, {
++        ...DEFAULT_P1_PARAMS,
++        oneShantenWaitLookahead: 1,
++        shapeLookahead: 0,
++      })
++    ).to.be.above(0);
++  });
++
++  it('开关开且有效牌只差 1 张时仍由高前瞻分胜', () => {
++    const a = oneShantenCand(0, 20, { ukeire: 11 });
++    const b = oneShantenCand(1, 40, { ukeire: 10 });
++    expect(
++      compareDiscardCandidates(a, b, false, {
++        ...DEFAULT_P1_PARAMS,
++        oneShantenWaitLookahead: 1,
++        shapeLookahead: 0,
++      })
++    ).to.be.above(0);
++  });
++
++  it('开关开但有效牌差得远时仍由更高有效牌胜出', () => {
++    const a = oneShantenCand(0, 20, { ukeire: 20 });
++    const b = oneShantenCand(1, 40, { ukeire: 10 });
++    expect(
++      compareDiscardCandidates(a, b, false, {
++        ...DEFAULT_P1_PARAMS,
++        oneShantenWaitLookahead: 1,
++        shapeLookahead: 0,
++      })
++    ).to.be.below(0);
++  });
++
++  it('开关关时即使打出后 1 向听也不计算前瞻分', () => {
++    const scores = scoreDiscardCandidates({
++      handTiles: oneShantenTiles(),
++      revealedSets: [],
++      params: { ...DEFAULT_P1_PARAMS, oneShantenWaitLookahead: 0, shapeLookahead: 0 },
++    });
++    expect(scores.every((s) => s.waitLookaheadScore === undefined)).to.equal(true);
++  });
++
++  it('开关开且好形权重为 0 时打出后 1 向听前瞻分有值', () => {
++    const scores = scoreDiscardCandidates({
++      handTiles: oneShantenTiles(),
++      revealedSets: [],
++      params: { ...DEFAULT_P1_PARAMS, oneShantenWaitLookahead: 1, shapeLookahead: 0 },
++    });
++    const drop7 = scores.find((s) => s.tile.type === W && s.tile.value === 7)!;
++    expect(drop7.shantenAfter).to.equal(1);
++    expect(drop7.waitLookaheadScore).to.be.a('number');
++    expect(drop7.waitLookaheadScore).to.not.equal(232);
++    expect(scores.filter((s) => s.shantenAfter !== 1).every((s) => s.waitLookaheadScore === undefined)).to.equal(
++      true
++    );
++  });
++});

@@ -1,0 +1,133 @@
+# Review package: task 1 working-tree (no commits; BASE HEAD e7dd034)
+
+## Commits
+(none — repo default is not to commit)
+
+## Files changed
+ src/majiang/strategy/heuristics/p1-default-params.ts |  4 ++++
+ src/majiang/strategy/heuristics/p1-params.ts         | 12 ++++++++++++
+ tests/majiang/p1-params.test.ts                      |  8 ++++++++
+ 3 files changed, 24 insertions(+)
+
+## Diff
+### p1-params.ts
+--- /Users/felix/Desktop/AIUse/majiang/majiang1/.superpowers/sdd/2026-01-02-majiang-p1-tenpai-ev-switches/snap-t1-before/p1-params.ts	2027-01-02 23:21:20
++++ src/majiang/strategy/heuristics/p1-params.ts	2027-01-02 23:22:45
+@@ -19,20 +19,28 @@
+   /** 1 向听候选的好形权重：0 关，1~4 为综合进攻分中平均听牌张数的权重 */
+   shapeLookahead: number;
+   /** 吃碰杠质量与杠风险门槛：0 关闭（旧逻辑），1 标准，2 严格 */
+   callQualityGate: number;
+   /** 听牌易胡度加权：0 关闭（旧逻辑），1 适度校准，2 全量校准 */
+   waitEaseWeight: number;
+   /** 中前盘联络与改良破平：0 关闭（旧 legacyValue），1 替换旧破平，2 在 2~3 向听非防守时联络优先于危险度 */
+   earlyShapeTiebreak: number;
+   /** 分家现物与中盘听牌防守模型：0 关闭（旧全局熟张），1 软避铳，2 叠加 2+ 向听中盘弃和，3 叠加弱 1 向听弃和 */
+   opponentDefenseModel: number;
++  /** 听牌近分先避炮：0 关闭，1 开启 */
++  tenpaiNearSafe: number;
++  /** 一向听听口预看：0 关闭，1 开启 */
++  oneShantenWaitLookahead: number;
++  /** 剩余巡数折算听期望：0 关闭，1 开启 */
++  waitTurnsScale: number;
++  /** 吃牌听牌同尺：0 关闭，1 开启 */
++  chiTenpaiWaitEase: number;
+ }
+ 
+ export interface ParamRange {
+   min: number;
+   max: number;
+   step: number;
+ }
+ 
+ export const P1_PARAM_SPACE: Record<keyof P1Params, ParamRange> = {
+   defenseTilesLeftMax: { min: 12, max: 84, step: 4 },
+@@ -41,13 +49,17 @@
+   dangerHonor: { min: 0, max: 3, step: 1 },
+   dangerSuit: { min: 1, max: 3, step: 1 },
+   dangerMiddle: { min: 1, max: 5, step: 1 },
+   ukeireTolerance: { min: 0, max: 4, step: 1 },
+   defenseDangerWeight: { min: 0, max: 6, step: 1 },
+   shapeLookahead: { min: 0, max: 4, step: 1 },
+   callQualityGate: { min: 0, max: 2, step: 1 },
+   waitEaseWeight: { min: 0, max: 2, step: 1 },
+   earlyShapeTiebreak: { min: 0, max: 2, step: 1 },
+   opponentDefenseModel: { min: 0, max: 3, step: 1 },
++  tenpaiNearSafe: { min: 0, max: 1, step: 1 },
++  oneShantenWaitLookahead: { min: 0, max: 1, step: 1 },
++  waitTurnsScale: { min: 0, max: 1, step: 1 },
++  chiTenpaiWaitEase: { min: 0, max: 1, step: 1 },
+ };
+ 
+ export { DEFAULT_P1_PARAMS } from './p1-default-params';
+
+### p1-default-params.ts
+--- /Users/felix/Desktop/AIUse/majiang/majiang1/.superpowers/sdd/2026-01-02-majiang-p1-tenpai-ev-switches/snap-t1-before/p1-default-params.ts	2027-01-02 23:21:20
++++ src/majiang/strategy/heuristics/p1-default-params.ts	2027-01-02 23:22:43
+@@ -8,11 +8,15 @@
+   dangerHonor: 1,
+   dangerSuit: 2,
+   dangerMiddle: 2,
+   ukeireTolerance: 0,
+   defenseDangerWeight: 0,
+   shapeLookahead: 0,
+   callQualityGate: 1,
+   waitEaseWeight: 1,
+   earlyShapeTiebreak: 1,
+   opponentDefenseModel: 2,
++  tenpaiNearSafe: 0,
++  oneShantenWaitLookahead: 0,
++  waitTurnsScale: 0,
++  chiTenpaiWaitEase: 0,
+ };
+
+### p1-params.test.ts
+--- /Users/felix/Desktop/AIUse/majiang/majiang1/.superpowers/sdd/2026-01-02-majiang-p1-tenpai-ev-switches/snap-t1-before/p1-params.test.ts	2027-01-02 23:21:20
++++ tests/majiang/p1-params.test.ts	2027-01-02 23:22:16
+@@ -24,38 +24,46 @@
+       dangerHonor: 1,
+       dangerSuit: 2,
+       dangerMiddle: 2,
+       ukeireTolerance: 0,
+       defenseDangerWeight: 0,
+       shapeLookahead: 0,
+       callQualityGate: 1,
+       waitEaseWeight: 1,
+       earlyShapeTiebreak: 1,
+       opponentDefenseModel: 2,
++      tenpaiNearSafe: 0,
++      oneShantenWaitLookahead: 0,
++      waitTurnsScale: 0,
++      chiTenpaiWaitEase: 0,
+     });
+   });
+ 
+   it('搜索范围与设计文档一致，且默认值落在范围内、在步长格点上', () => {
+     expect(P1_PARAM_SPACE).to.deep.equal({
+       defenseTilesLeftMax: { min: 12, max: 84, step: 4 },
+       defenseOpponentMeldsMin: { min: 1, max: 3, step: 1 },
+       defenseOwnShantenMin: { min: 1, max: 4, step: 1 },
+       dangerHonor: { min: 0, max: 3, step: 1 },
+       dangerSuit: { min: 1, max: 3, step: 1 },
+       dangerMiddle: { min: 1, max: 5, step: 1 },
+       ukeireTolerance: { min: 0, max: 4, step: 1 },
+       defenseDangerWeight: { min: 0, max: 6, step: 1 },
+       shapeLookahead: { min: 0, max: 4, step: 1 },
+       callQualityGate: { min: 0, max: 2, step: 1 },
+       waitEaseWeight: { min: 0, max: 2, step: 1 },
+       earlyShapeTiebreak: { min: 0, max: 2, step: 1 },
+       opponentDefenseModel: { min: 0, max: 3, step: 1 },
++      tenpaiNearSafe: { min: 0, max: 1, step: 1 },
++      oneShantenWaitLookahead: { min: 0, max: 1, step: 1 },
++      waitTurnsScale: { min: 0, max: 1, step: 1 },
++      chiTenpaiWaitEase: { min: 0, max: 1, step: 1 },
+     });
+     for (const k of Object.keys(P1_PARAM_SPACE) as Array<keyof P1Params>) {
+       const { min, max, step } = P1_PARAM_SPACE[k];
+       const v = DEFAULT_P1_PARAMS[k];
+       expect(v >= min && v <= max && (v - min) % step === 0, k).to.equal(true);
+     }
+   });
+ });
+ 
+ describe('p1-params · 策略读参数', () => {

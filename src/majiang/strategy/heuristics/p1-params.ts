@@ -26,6 +26,14 @@ export interface P1Params {
   earlyShapeTiebreak: number;
   /** 分家现物与中盘听牌防守模型：0 关闭（旧全局熟张），1 软避铳，2 叠加 2+ 向听中盘弃和，3 叠加弱 1 向听弃和 */
   opponentDefenseModel: number;
+  /** 听牌近分先避炮：0 关闭，1 开启 */
+  tenpaiNearSafe: number;
+  /** 一向听听口预看：0 关闭，1 开启 */
+  oneShantenWaitLookahead: number;
+  /** 剩余巡数折算听期望：0 关闭，1 开启 */
+  waitTurnsScale: number;
+  /** 吃牌听牌同尺：0 关闭，1 开启 */
+  chiTenpaiWaitEase: number;
 }
 
 export interface ParamRange {
@@ -48,6 +56,10 @@ export const P1_PARAM_SPACE: Record<keyof P1Params, ParamRange> = {
   waitEaseWeight: { min: 0, max: 2, step: 1 },
   earlyShapeTiebreak: { min: 0, max: 2, step: 1 },
   opponentDefenseModel: { min: 0, max: 3, step: 1 },
+  tenpaiNearSafe: { min: 0, max: 1, step: 1 },
+  oneShantenWaitLookahead: { min: 0, max: 1, step: 1 },
+  waitTurnsScale: { min: 0, max: 1, step: 1 },
+  chiTenpaiWaitEase: { min: 0, max: 1, step: 1 },
 };
 
 export { DEFAULT_P1_PARAMS } from './p1-default-params';

@@ -15,4 +15,8 @@ export const DEFAULT_P1_PARAMS: P1Params = {
   waitEaseWeight: 1,
   earlyShapeTiebreak: 1,
   opponentDefenseModel: 2,
+  tenpaiNearSafe: 0,
+  oneShantenWaitLookahead: 0,
+  waitTurnsScale: 0,
+  chiTenpaiWaitEase: 0,
 };
