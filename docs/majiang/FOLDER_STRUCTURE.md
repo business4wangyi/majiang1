@@ -21,6 +21,7 @@ majiang/
 - [查看AI策略](#2-strategy---ai策略和算法)
 - [查看依赖关系](#-依赖关系)
 - [查看文件清单](#-文件清单)
+- [长评测怎么盯进度](LONG_EVAL_EVENT_MONITOR.md)
 
 ## 📁 目录结构
 

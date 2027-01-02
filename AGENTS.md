@@ -12,6 +12,8 @@
 
 碰训练、黑白棋、井字棋或其他游戏时，**须用户明示**。另开显式会话；大改可用 git worktree。
 
+训练、自博弈或长评测开工前，**MUST Read** `.cursor/rules/91-majiang-long-eval-event-monitor.mdc`：先打印进度文件绝对路径，只在事件发生时叫醒，不要定期在聊天里报进度。
+
 ## 隐身 ≠ 删除
 
 仓库用 `.cursorignore` 对 Agent「隐身」非麻将面；代码仍在仓内，不是删除，也不是物理分仓。回滚：去掉对应屏蔽行 / 删除 `91-majiang-agent-domain` 即可。
